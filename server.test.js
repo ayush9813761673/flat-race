@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
-import { createServer } from './server.js';
+import { readFile } from 'node:fs/promises';
+import { createServer, MAPS, CARS, LAPS } from './server.js';
 
 async function setup(t, { email = true } = {}) {
   const mails = [];
@@ -113,6 +114,48 @@ test('friends share a room, race and see each other', async (t) => {
   assert.equal(server.rooms.size, 0);
 });
 
+test('the game and the server know the same maps, cars and laps', async () => {
+  const page = await readFile(new URL('index.html', import.meta.url), 'utf8');
+  assert.deepEqual(Object.fromEntries([...page.matchAll(/id: '(\w+)', name: '[^']+', length: (\d+)/g)].map((m) => [m[1], +m[2]])), MAPS);
+  assert.deepEqual([...page.matchAll(/id: '(\w+)', name: '[^']+', kind:/g)].map((m) => m[1]), CARS);
+  assert.deepEqual(JSON.parse(/LAPS = (\[[\d, ]+\])/.exec(page)[1]), LAPS);
+});
+
+test('the host picks the map and laps, everyone their own car', async (t) => {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code });
+  await b.next((m) => m.t === 'room');
+  b.say({ t: 'set', map: 'gp', laps: 3 });                          // not the host
+  a.say({ t: 'set', map: 'moon', laps: 3 });
+  a.say({ t: 'set', map: 'constructor', laps: 3 });
+  a.say({ t: 'set', map: 'city', laps: 400 });
+  b.say({ t: 'car', car: 'tank' });
+  await quiet();
+  const room = server.rooms.get(code);
+  assert.deepEqual([room.map, room.laps], ['winter', 2]);
+  a.say({ t: 'set', map: 'gp', laps: 3 });
+  assert.equal((await b.next((m) => m.t === 'room' && m.map === 'gp')).laps, 3);
+  b.say({ t: 'car', car: 'hyper' });
+  assert.deepEqual((await a.next((m) => m.t === 'room' && m.players[1]?.car === 'hyper')).players.map((p) => p.car), ['rally', 'hyper']);
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  a.say({ t: 'set', map: 'city', laps: 1 });                        // too late
+  b.say({ t: 'car', car: 'rally' });
+  await quiet();
+  assert.deepEqual([room.map, room.players.get(1).car], ['gp', 'hyper']);
+  room.goAt = Date.now() - 200_000;
+  b.say({ t: 'cars', c: [[1, 0, 3600, 0, 50, 0, 0]] });             // one lap of three is not the finish
+  b.say({ t: 'done', seat: 1, time: 199 });
+  await quiet();
+  assert.equal(room.done.size, 0);
+  b.say({ t: 'cars', c: [[1, 0, 10799, 0, 50, 0, 0]] });
+  b.say({ t: 'done', seat: 1, time: 199 });
+  assert.equal((await a.next((m) => m.t === 'done')).seat, 1);
+});
+
 test('finishing counts, ends the race and opens the lobby', async (t) => {
   const { login, connect, server } = await setup(t);
   const a = await connect(await login('ana')), b = await connect(await login('bo'));
@@ -122,9 +165,9 @@ test('finishing counts, ends the race and opens the lobby', async (t) => {
   await b.next((m) => m.t === 'room');
   a.say({ t: 'start' });
   await b.next((m) => m.t === 'go');
-  server.rooms.get(code).goAt = Date.now() - 60_000;                // a minute later
-  for (const [p, seat] of [[a, 0], [b, 1]]) { p.say({ t: 'cars', c: [[seat, 0, 2999, 0, 50, 0, 0]] }); p.say({ t: 'done', seat, time: 59 + seat }); }
-  assert.equal((await b.next((m) => m.t === 'done')).time, 59);
+  server.rooms.get(code).goAt = Date.now() - 100_000;               // some time later
+  for (const [p, seat] of [[a, 0], [b, 1]]) { p.say({ t: 'cars', c: [[seat, 0, 5999, 0, 50, 0, 0]] }); p.say({ t: 'done', seat, time: 99 + seat }); }
+  assert.equal((await b.next((m) => m.t === 'done')).time, 99);
   assert.deepEqual((await b.next((m) => m.t === 'room' && m.state === 'lobby')).racing, []);
 });
 

@@ -14,7 +14,11 @@ import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
 
-const SEATS = 4, FINISH = 3000, COUNTDOWN = 3000, TOP_SPEED = 75, DAY = 86400_000;
+const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
+/** The maps with the length of one lap in metres, the cars and the laps to choose from. The same as in index.html; a test compares them. */
+export const MAPS = { winter: 3000, desert: 3400, coast: 3600, city: 3200, alps: 3400, gp: 3600 };
+export const CARS = ['rally', 'coupe', 'muscle', 'super', 'hyper', 'electric', 'formula'];
+export const LAPS = [1, 2, 3, 5];
 
 /** Sends the code by email, through Resend. */
 async function resend({ key, from }, to, code) {
@@ -152,15 +156,15 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const tell = (ws, msg) => { if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(msg)); };
   const all = (room, msg, except) => { for (const p of room.players.values()) if (p !== except) tell(p.ws, msg); };
   const news = (room) => { for (const p of room.players.values()) tell(p.ws, {
-    t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing],
-    players: [...room.players.values()].map((o) => ({ seat: o.seat, name: o.name })),
+    t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing], map: room.map, laps: room.laps,
+    players: [...room.players.values()].map((o) => ({ seat: o.seat, name: o.name, car: o.car })),
   }); };
 
   function open() {
     const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     let code;
     do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
-    const room = { code, players: new Map(), host: 0, state: 'lobby', racing: new Set(), done: new Map(), last: new Map(), goAt: 0, timer: null };
+    const room = { code, players: new Map(), host: 0, state: 'lobby', map: 'winter', laps: 2, racing: new Set(), done: new Map(), last: new Map(), goAt: 0, timer: null };
     rooms.set(code, room);
     return room;
   }
@@ -199,6 +203,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const inside = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
   /** May this player speak for this car? */
   const drives = (p, seat) => p.room.racing.has(p.seat) && (seat === p.seat || (p.room.host === p.seat && inside(seat, 0, SEATS - 1) && Number.isInteger(seat) && !p.room.racing.has(seat)));
+  const goal = (room) => MAPS[room.map] * room.laps;
   const possible = (room, s) => s <= Math.max(0, Date.now() - room.goAt + 500) / 1000 * TOP_SPEED;
 
   const talk = {
@@ -210,6 +215,19 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       if (room !== p.room) enter(p, room);
     },
     leave(p) { leave(p); tell(p.ws, { t: 'left' }); },
+    /** The host picks the map and the laps. */
+    set(p, m) {
+      const room = p.room;
+      if (!room || room.host !== p.seat || room.state !== 'lobby' || !Object.hasOwn(MAPS, m.map) || !LAPS.includes(m.laps)) return;
+      room.map = m.map; room.laps = m.laps;
+      news(room);
+    },
+    /** Everyone picks their own car, but not in the middle of a race. */
+    car(p, m) {
+      if (!CARS.includes(m.car) || p.room?.racing.has(p.seat)) return;
+      p.car = m.car;
+      if (p.room) news(p.room);
+    },
     start(p) {
       const room = p.room;
       if (!room || room.host !== p.seat || room.state !== 'lobby') return;
@@ -218,15 +236,15 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       room.done.clear(); room.last.clear();
       room.goAt = Date.now() + COUNTDOWN;
       clearTimeout(room.timer);
-      room.timer = setTimeout(() => lobby(room), 5 * 60_000);
+      room.timer = setTimeout(() => lobby(room), 120_000 + goal(room) / 15 * 1000);
       news(room);
       all(room, { t: 'go' });
     },
     /** Where cars are: [seat, d, s, psi, u, w, steer] each. */
     cars(p, m) {
       if (p.room?.state !== 'race' || !Array.isArray(m.c) || m.c.length > SEATS) return;
-      const good = m.c.filter((c) => Array.isArray(c) && c.length === 7 && drives(p, c[0]) && inside(c[1], -9, 9) && inside(c[2], -200, 3700)
-        && inside(c[3], -100, 100) && inside(c[4], -20, 80) && inside(c[5], -60, 60) && inside(c[6], -1, 1) && possible(p.room, c[2]));
+      const good = m.c.filter((c) => Array.isArray(c) && c.length === 7 && drives(p, c[0]) && inside(c[1], -16, 16) && inside(c[2], -200, goal(p.room) + 3000)
+        && inside(c[3], -100, 100) && inside(c[4], -20, 120) && inside(c[5], -60, 60) && inside(c[6], -1, 1) && possible(p.room, c[2]));
       for (const c of good) p.room.last.set(c[0], c[2]);
       if (good.length) all(p.room, { t: 'cars', c: good }, p);
     },
@@ -234,7 +252,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       const room = p.room;
       if (room?.state !== 'race' || !drives(p, m.seat) || room.done.has(m.seat)) return;
       const clock = (Date.now() - room.goAt) / 1000;
-      if (!inside(m.time, FINISH / TOP_SPEED, clock + 1.5) || m.time < clock - 5 || !((room.last.get(m.seat) ?? 0) > FINISH - 100)) return;
+      if (!inside(m.time, goal(room) / TOP_SPEED, clock + 1.5) || m.time < clock - 5 || !((room.last.get(m.seat) ?? 0) > goal(room) - 100)) return;
       room.done.set(m.seat, m.time);
       all(room, { t: 'done', seat: m.seat, time: m.time }, p);
       if (room.racing.has(m.seat) && [...room.done.keys()].filter((s) => room.racing.has(s)).length === 1) {
@@ -245,7 +263,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
     },
   };
   function welcome(ws, user, ip) {
-    const p = { ws, ip, name: user.name, seat: 0, room: null };
+    const p = { ws, ip, name: user.name, car: 'rally', seat: 0, room: null };
     let budget = 80, at = Date.now();
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
