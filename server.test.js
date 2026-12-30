@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { createServer } from './server.js';
 
-async function setup(t) {
+async function setup(t, { email = true } = {}) {
   const mails = [];
-  const server = createServer({ secret: 'test-secret', sendCode: async (to, code) => { if (to.startsWith('broken')) throw new Error('no mail'); mails.push([to, code]); } });
+  const server = createServer({ secret: 'test-secret', sendCode: email ? async (to, code) => { if (to.startsWith('broken')) throw new Error('no mail'); mails.push([to, code]); } : null });
   await new Promise((r) => server.listen(0, r));
   t.after(() => server.stop());
   const host = `localhost:${server.address().port}`;
@@ -40,8 +40,9 @@ test('a code from the email signs a player in, once', async (t) => {
   assert.match(cookie, /HttpOnly; SameSite=Lax/);
   assert.ok(!Buffer.from(cookie.slice(5).split('.')[0], 'base64url').toString().includes('example'));
   const me = (c) => fetch(`http://${host}/api/me`, { headers: { cookie: c } }).then((r) => r.json());
-  assert.deepEqual(await me(cookie.split(';')[0]), { name: 'Ana' });
-  assert.deepEqual(await me(cookie.split(';')[0] + 'x'), { name: null });
+  assert.deepEqual(await me(cookie.split(';')[0]), { name: 'Ana', login: 'email' });
+  assert.deepEqual(await me(cookie.split(';')[0] + 'x'), { name: null, login: 'email' });
+  assert.equal((await post('/api/name', { name: 'Ana' })).status, 404);      // no way around the email
   assert.equal((await post('/api/verify', { email, code, name: 'Ana' })).status, 400);
 });
 
@@ -61,6 +62,18 @@ test('bad addresses, too many codes and failed emails are refused', async (t) =>
   assert.equal(mails.length, 5);
   assert.equal((await post('/api/login', { email: 'broken@example.com' })).status, 502);
   assert.equal((await post('/api/login', {}, { 'content-type': 'text/plain' })).status, 415);
+});
+
+test('without email, a name is enough', async (t) => {
+  const { host, post, connect } = await setup(t, { email: false });
+  assert.deepEqual(await (await fetch(`http://${host}/api/me`)).json(), { name: null, login: 'name' });
+  for (const name of ['', ' A ', null, '\u200b\u200b\u200b']) assert.equal((await post('/api/name', { name })).status, 400);
+  assert.equal((await post('/api/login', { email: 'a@example.com' })).status, 404);
+  const res = await post('/api/name', { name: '  Bo   <b>R</b> and more ' });
+  assert.deepEqual(await res.json(), { name: 'Bo <b>R</b> and ' .slice(0, 16) });
+  const p = await connect(res.headers.get('set-cookie').split(';')[0]);
+  p.say({ t: 'create' });
+  assert.equal((await p.next((m) => m.t === 'room')).seat, 0);
 });
 
 test('only signed in players on our own page get a connection', async (t) => {

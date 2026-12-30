@@ -11,7 +11,7 @@ npm install
 npm start        # http://localhost:3000
 ```
 
-Without email settings, the login code is printed in the terminal, so you can try everything on one computer.
+Open a room and send the link: friends pick a name and they're in. To try it alone, open the link in a private window.
 
 ## Putting it online
 
@@ -20,10 +20,18 @@ Run `npm start` on any Node host that allows WebSockets, one copy only (rooms li
 | Setting | What it is |
 |---|---|
 | `NODE_ENV` | `production` |
-| `SESSION_SECRET` | a random text of 32 letters or more; signs the login cookie |
+| `TRUST_PROXY` | `1` when the host puts a proxy in front, as Render does |
+| `SESSION_SECRET` | optional: a random text of 32 letters or more. Without it, players pick their name again after a restart |
+
+To have players sign in with a code sent by email instead, also set:
+
+| Setting | What it is |
+|---|---|
 | `RESEND_API_KEY` | key from resend.com, sends the login codes |
 | `MAIL_FROM` | sender on a domain you verified there, such as `Flat race <play@example.com>` |
-| `TRUST_PROXY` | `1` when the host puts a proxy in front, as Render does |
+| `SESSION_SECRET` | needed in this case |
+
+`LOGIN=email npm start` tries the email login on your own computer; the code is printed in the terminal.
 
 Email addresses are not stored. Every player's own computer drives their car, and the server only refuses impossible
 positions and times, so this is made for friends, not for prizes.

@@ -1,11 +1,13 @@
-// The Flat race server: hands out the game, signs players in by email and passes cars between them.
+// The Flat race server: hands out the game, signs players in and passes cars between them.
 //
 // Settings (environment variables):
 //   PORT             where to listen (3000)
-//   NODE_ENV         "production" needs SESSION_SECRET and sends real email
-//   SESSION_SECRET   a long random text that signs the login cookie
-//   RESEND_API_KEY   key from resend.com, sends the login codes
+//   NODE_ENV         "production" when it runs online, over https
+//   SESSION_SECRET   a long random text that signs the login cookie; without it, a restart signs everyone out
+//   RESEND_API_KEY   key from resend.com, sends login codes
 //   MAIL_FROM        sender, such as "Flat race <play@example.com>"
+//                    With these two, players sign in by email. Without them, they only pick a name.
+//   LOGIN            "email" tries the email login on your own computer: codes are printed here
 //   TRUST_PROXY      "1" when a host such as Render stands in front (then the visitor's address comes from it)
 import http from 'node:http';
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
@@ -36,7 +38,8 @@ function limiter(most, per) {
   };
 }
 
-export function createServer({ secret, sendCode, secure = false, trustProxy = false }) {
+/** Without `sendCode`, players sign in with just a name. */
+export function createServer({ secret, sendCode = null, secure = false, trustProxy = false }) {
   const sign = (text) => createHmac('sha256', secret).update(text).digest('base64url');
   const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 
@@ -45,7 +48,7 @@ export function createServer({ secret, sendCode, secure = false, trustProxy = fa
   // The cookie holds a scrambled id and the player's name, never the email address.
   const codes = new Map();
   setInterval(() => { for (const [k, v] of codes) if (v.until < Date.now()) codes.delete(k); }, 60_000).unref();
-  const mailOne = limiter(5, 3600_000), mailIp = limiter(15, 3600_000), mailAll = limiter(300, 3600_000), tryIp = limiter(40, 3600_000);
+  const mailOne = limiter(5, 3600_000), mailIp = limiter(15, 3600_000), mailAll = limiter(300, 3600_000), tryIp = limiter(40, 3600_000), nameIp = limiter(60, 3600_000);
 
   const token = (user) => { const body = Buffer.from(JSON.stringify(user)).toString('base64url'); return `${body}.${sign('session:' + body)}`; };
   function userOf(req) {
@@ -60,7 +63,20 @@ export function createServer({ secret, sendCode, secure = false, trustProxy = fa
   const cleanName = (v) => String(v ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
   const api = {
-    async 'GET /api/me'(req) { const u = userOf(req); return [200, { name: u?.name ?? null }]; },
+    async 'GET /api/me'(req) { const u = userOf(req); return [200, { name: u?.name ?? null, login: sendCode ? 'email' : 'name' }]; },
+    async 'POST /api/logout'() { return [200, { ok: true }, { 'set-cookie': cookie('', 0) }]; },
+  };
+  const signIn = (id, name) => [200, { name }, { 'set-cookie': cookie(token({ id, name, until: Date.now() + 30 * DAY }), 30 * 86400) }];
+  const SHORT = [400, { error: 'Pick a name with at least 2 letters.' }];
+  const byName = {
+    async 'POST /api/name'(req, body) {
+      const name = cleanName(body.name);
+      if (name.length < 2) return SHORT;
+      if (!nameIp(ipOf(req))) return [429, { error: 'Too many tries. Try again in an hour.' }];
+      return signIn(randomBytes(16).toString('base64url'), name);
+    },
+  };
+  const byEmail = {
     async 'POST /api/login'(req, body) {
       const email = cleanEmail(body.email);
       if (!email) return [400, { error: 'That does not look like an email address.' }];
@@ -77,16 +93,16 @@ export function createServer({ secret, sendCode, secure = false, trustProxy = fa
     },
     async 'POST /api/verify'(req, body) {
       const email = cleanEmail(body.email), name = cleanName(body.name), code = String(body.code ?? '').replace(/\s/g, '');
-      if (name.length < 2) return [400, { error: 'Pick a name with at least 2 letters.' }];
+      if (name.length < 2) return SHORT;
       if (!tryIp(ipOf(req))) return [429, { error: 'Too many tries. Try again in an hour.' }];
       const id = email && sign('player:' + email), found = id && codes.get(id);
       if (!found || found.until < Date.now() || found.left-- <= 0) return [400, { error: 'This code no longer works. Ask for a new one.' }];
       if (!same(found.mac, sign(`code:${id}:${code}`))) return [400, { error: 'That is not the code from the email.' }];
       codes.delete(id);
-      return [200, { name }, { 'set-cookie': cookie(token({ id: id.slice(0, 22), name, until: Date.now() + 30 * DAY }), 30 * 86400) }];
+      return signIn(id.slice(0, 22), name);
     },
-    async 'POST /api/logout'() { return [200, { ok: true }, { 'set-cookie': cookie('', 0) }]; },
   };
+  Object.assign(api, sendCode ? byEmail : byName);
 
   const HEADERS = {
     'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin',
@@ -253,15 +269,16 @@ export function createServer({ secret, sendCode, secure = false, trustProxy = fa
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
-  const { PORT = 3000, NODE_ENV, SESSION_SECRET, RESEND_API_KEY, MAIL_FROM, TRUST_PROXY } = process.env;
+  const { PORT = 3000, NODE_ENV, SESSION_SECRET, RESEND_API_KEY, MAIL_FROM, LOGIN, TRUST_PROXY } = process.env;
   const live = NODE_ENV === 'production';
-  if (live && !(SESSION_SECRET?.length >= 32 && RESEND_API_KEY && MAIL_FROM)) {
-    console.error('In production, set SESSION_SECRET (32 letters or more), RESEND_API_KEY and MAIL_FROM.');
-    process.exit(1);
-  }
-  const mail = RESEND_API_KEY && MAIL_FROM
+  const stop = (why) => { console.error(why); process.exit(1); };
+  if (!RESEND_API_KEY !== !MAIL_FROM) stop('Email login needs both RESEND_API_KEY and MAIL_FROM.');
+  if (live && LOGIN === 'email' && !RESEND_API_KEY) stop('Email login in production needs RESEND_API_KEY and MAIL_FROM.');
+  if (live && RESEND_API_KEY && !SESSION_SECRET) stop('Email login in production needs SESSION_SECRET.');
+  if (SESSION_SECRET && SESSION_SECRET.length < 32) stop('SESSION_SECRET needs 32 letters or more.');
+  const mail = RESEND_API_KEY
     ? (to, code) => resend({ key: RESEND_API_KEY, from: MAIL_FROM }, to, code)
-    : async (to, code) => console.log(`\n  No email is set up, so here is the code for ${to}: ${code}\n`);
-  createServer({ secret: SESSION_SECRET || randomBytes(32).toString('hex'), sendCode: mail, secure: live, trustProxy: TRUST_PROXY === '1' })
-    .listen(PORT, () => console.log(`Flat race is on http://localhost:${PORT}`));
+    : LOGIN === 'email' && (async (to, code) => console.log(`\n  No email is set up, so here is the code for ${to}: ${code}\n`));
+  createServer({ secret: SESSION_SECRET || randomBytes(32).toString('hex'), sendCode: mail || null, secure: live, trustProxy: TRUST_PROXY === '1' })
+    .listen(PORT, () => console.log(`Flat race is on http://localhost:${PORT} (sign in by ${mail ? 'email' : 'name'})`));
 }

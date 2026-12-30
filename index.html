@@ -81,6 +81,10 @@
     </dl>
     <div class="row"><button id="go" disabled>Loading&hellip;</button><button id="friends" class="plain" hidden>Race friends</button></div>
   </div>
+  <form data-view="name" hidden>
+    <label>Your name in the race<input name="name" minlength="2" maxlength="16" autocomplete="nickname" required></label>
+    <div class="row"><button>Continue</button><button type="button" class="plain" data-home>Back</button></div>
+  </form>
   <form data-view="email" hidden>
     <label>Your email<input name="email" type="email" autocomplete="email" required></label>
     <div class="row"><button>Send me a code</button><button type="button" class="plain" data-home>Back</button></div>
@@ -1092,7 +1096,7 @@ function advance(dt) {
 // ── Friends ─────────────────────────────────────────────────────────────────
 // Needs the server (server.js). Everyone drives their own car and sends it 20 times a second;
 // the host also drives the empty seats. Opened as a plain file, the game is for one player.
-const online = { ws: null, room: null, name: null, email: '', since: 0, invite: new URLSearchParams(location.search).get('room') };
+const online = { ws: null, room: null, name: null, login: 'name', email: '', since: 0, invite: new URLSearchParams(location.search).get('room') };
 const say = (m) => { if (online.ws?.readyState === 1) online.ws.send(JSON.stringify(m)); };
 const seatOf = (c) => cars.indexOf(c);
 /** Does this computer drive this car? */
@@ -1131,7 +1135,7 @@ function view(name, text) {
   if (text !== undefined) $('say').textContent = text;
   for (const v of document.querySelectorAll('[data-view]')) v.hidden = v.dataset.view !== name;
   if (name === 'lobby') showLobby();
-  if (['email', 'verify', 'online'].includes(name)) document.querySelector(`[data-view="${name}"] input`).focus();
+  if (['name', 'email', 'verify', 'online'].includes(name)) document.querySelector(`[data-view="${name}"] input`).focus();
 }
 const HOME = 'Three rivals, three kilometres of snow.';
 async function ask(path, body) {
@@ -1218,13 +1222,18 @@ function showTags() {
   });
 }
 async function toFriends() {
-  if (online.name) { connect(); if (!online.invite) view('online', `Signed in as ${online.name}.`); }
+  const { name, login } = await ask('/api/me');                            // a server that restarted may not know us any more
+  Object.assign(online, { name, login });
+  $('out').textContent = login === 'name' ? 'Change name' : 'Sign out';
+  if (name) { connect(); if (!online.invite) view('online', login === 'name' ? `You race as ${name}.` : `Signed in as ${name}.`); }
+  else if (login === 'name') view('name', online.invite ? 'Pick a name to join the race.' : 'Pick a name to race friends.');
   else view('email', 'Sign in to race friends. We email you a code, no password needed.');
 }
 for (const b of document.querySelectorAll('[data-home]')) b.onclick = () => view('home', HOME);
 document.querySelector('[data-go="email"]').onclick = () => view('email');
-$('friends').onclick = () => { wakeSound(); toFriends(); };
+$('friends').onclick = () => { wakeSound(); act($('friends').parentElement, toFriends); };
 const form = (name, work) => { const f = document.querySelector(`form[data-view="${name}"]`); f.onsubmit = (e) => { e.preventDefault(); act(f, () => work(f.elements)); }; };
+form('name', async (f) => { await ask('/api/name', { name: f.name.value }); await toFriends(); });
 form('email', async (f) => {
   await ask('/api/login', { email: f.email.value });
   online.email = f.email.value;
@@ -1238,7 +1247,7 @@ form('verify', async (f) => {
 $('join').onsubmit = (e) => { e.preventDefault(); $('oops').textContent = ''; connect(); const code = e.target.elements.room.value; whenOpen({ t: 'join', code }); };
 $('create').onclick = () => { $('oops').textContent = ''; connect(); whenOpen({ t: 'create' }); };
 function whenOpen(m) { if (online.ws.readyState === 1) say(m); else online.ws.addEventListener('open', () => say(m), { once: true }); }
-$('out').onclick = () => act($('join'), async () => { await ask('/api/logout', {}); online.name = null; const ws = online.ws; online.ws = online.room = null; ws?.close(); view('home', HOME); });
+$('out').onclick = () => act($('join'), async () => { await ask('/api/logout', {}); online.name = null; const ws = online.ws; online.ws = online.room = null; ws?.close(); if (online.login === 'name') await toFriends(); else view('home', HOME); });
 $('begin').onclick = () => { wakeSound(); say({ t: 'start' }); };
 $('quit').onclick = () => say({ t: 'leave' });
 $('copy').onclick = async () => {
@@ -1251,7 +1260,7 @@ async function findServer() {
   if (!location.protocol.startsWith('http')) return;
   try { online.name = (await ask('/api/me')).name; } catch { return; }
   $('friends').hidden = false;
-  if (online.invite) toFriends();
+  if (online.invite) toFriends().catch(() => {});
 }
 
 // ── Numbers on the screen ───────────────────────────────────────────────────
