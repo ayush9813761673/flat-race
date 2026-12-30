@@ -7,7 +7,8 @@ import { online, race } from '../state.js';
 import { camera } from '../render/renderer.js';
 import { cars, me } from '../cars/cars.js';
 import { wakeSound } from '../audio/sound.js';
-import { clockText } from '../race/rules.js';
+import { clockText, placeOf } from '../race/rules.js';
+import { mode } from '../modes/index.js';
 import { say } from '../net/cars.js';
 import { view, HOME, act } from './card.js';
 import { toFriends, ask, connect, whenOpen } from '../net/room.js';
@@ -24,9 +25,10 @@ export function showLobby() {
     li.append(p ? p.name + (seat === r.seat ? ' (you)' : '') : over ? 'Computer' : 'Free seat');
     if (p && !over) { const k = document.createElement('small'); k.textContent = carOf(p.car).name; li.append(k); }
     if (!p) li.className = 'empty';
-    note.textContent = over ? (c.done ? clockText(c.done) : 'on the road') : seat === r.host ? 'host' : p ? '' : 'the computer drives';
+    note.textContent = over ? mode().note?.(c) ?? (c.done ? clockText(c.done) : 'on the road') : seat === r.host ? 'host' : p ? '' : mode().alone ? '' : 'the computer drives';
     li.append(note);
-    list.push([over ? c.done || 1e9 : seat, li]);
+    if (over && c.out) return;
+    list.push([over ? placeOf(c) : seat, li]);
   });
   $('seats').replaceChildren(...list.sort((a, b) => a[0] - b[0]).map((x) => x[1]));
   const ready = r.host === r.seat && r.state === 'lobby';

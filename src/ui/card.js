@@ -1,11 +1,14 @@
 // The card with the menu, the forms and the results.
 import { $ } from '../env.js';
-import { online } from '../state.js';
+import { online, race } from '../state.js';
+import { stopPlay } from '../modes/replay.js';
+import { openCareer } from '../modes/career.js';
 import { showResult } from './result.js';
 import { say } from '../net/cars.js';
 import { toMenu } from '../net/room.js';
 import { showLobby } from './friends.js';
 import { showPick } from './menu.js';
+import { openPhoto, photo } from '../modes/photo.js';
 
 /** Shows one page of the card, with a line of text above it. */
 export function view(name, text) {
@@ -14,6 +17,7 @@ export function view(name, text) {
   if (text !== undefined) $('say').textContent = text;
   for (const v of document.querySelectorAll('[data-view]')) v.hidden = v.dataset.view !== name;
   if (name === 'lobby') showLobby();
+  document.body.classList.toggle('career', name === 'career');
   if (name === 'result') showResult();
   $('pick').hidden = name !== 'home' && name !== 'lobby';
   $('card').scrollTop = 0;
@@ -31,7 +35,10 @@ export async function act(from, work) {
 }
 /** Leaves the race for the menu. */
 export function quit() {
+  if (photo.on) return openPhoto(false);
+  if (race.state === 'replay') return stopPlay();
   if (online.room) return say({ t: 'leave' });
+  const back = race.event;
   toMenu();
-  view('home', HOME);
+  if (back) openCareer(); else view('home', HOME);
 }

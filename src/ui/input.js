@@ -9,6 +9,9 @@ import { quit } from './card.js';
 import { pad, readPad, rumble } from './gamepad.js';
 import { me } from '../cars/cars.js';
 import { SURFACES } from '../physics/surface.js';
+import { openPhoto, photo } from '../modes/photo.js';
+import { play, replay } from '../modes/replay.js';
+import { inCareer } from '../modes/career.js';
 import { WORDS, setWord, toggleAll } from './effects.js';
 
 export const keys = new Set(), touch = { gas: 0, brake: 0, hand: 0, steer: 0 };
@@ -41,7 +44,7 @@ export function readButtons() {
   if (asks.down) shift = -1;
   if (asks.view) nextView();
   if (asks.menu && race.state !== 'ready') quit();
-  if (asks.go && !online.room && race.state !== 'go' && race.state !== 'count' && !$('card').hidden && !$(race.state === 'done' ? 'again' : 'go').disabled) start();
+  if (asks.go && !online.room && (!inCareer() || race.event) && race.state !== 'replay' && race.state !== 'go' && race.state !== 'count' && !$('card').hidden && !$(race.state === 'done' ? 'again' : 'go').disabled) start();
 }
 
 addEventListener('keydown', (e) => {
@@ -51,8 +54,9 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   wakeSound();
   keys.add(e.code);
-  if (!online.room && (e.code === 'KeyR' || (race.state === 'ready' && e.code === 'ArrowUp' && !document.querySelector('[data-view="home"]').hidden && !$('card').hidden))) start();
-  if (e.code === 'KeyC') nextView();
+  if (!online.room && !photo.on && (!inCareer() || race.event) && race.state !== 'replay' && (e.code === 'KeyR' || (race.state === 'ready' && e.code === 'ArrowUp' && !document.querySelector('[data-view="home"]').hidden && !$('card').hidden))) start();
+  if (e.code === 'KeyP') openPhoto();
+  if (e.code === 'KeyC' && !photo.on) nextView();
   if (e.code === 'KeyE') shift = 1;
   if (e.code === 'KeyQ') shift = -1;
   if (e.code === 'Escape' && race.state !== 'ready') quit();
@@ -84,3 +88,9 @@ document.body.classList.toggle('phone', phone);
   $('t-sound').onclick = () => { wakeSound(); sound.on = !sound.on; $('t-sound').setAttribute('aria-pressed', sound.on); };
   $('t-menu').onclick = quit;
 }
+// The bar under a replay.
+$('f-slow').onclick = () => { replay.speed = replay.speed === 1 ? 0.3 : 1; $('f-slow').setAttribute('aria-pressed', replay.speed !== 1); };
+$('f-view').onclick = nextView;
+$('f-photo').onclick = $('t-photo').onclick = () => openPhoto();
+$('f-again').onclick = play;
+$('f-close').onclick = quit;

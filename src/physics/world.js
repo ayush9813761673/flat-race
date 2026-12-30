@@ -1,7 +1,7 @@
 // Joins the cars of the game to their bodies in body.js, and moves all of them in fixed steps.
 import { abs, cos, hypot, mix, sin } from '../util/math.js';
 import { road } from '../maps/course.js';
-import { settings } from '../state.js';
+import { race, settings } from '../state.js';
 import { me, racers } from '../cars/cars.js';
 import { TUNING } from './tuning/index.js';
 import { ASSISTS, createBody, locate, placeBody, STEP, stepBody } from './body.js';
@@ -12,7 +12,7 @@ export { STEP };
 /** The body of a car this computer drives. It starts where the car is now. */
 export function simOf(c) {
   if (c.sim) return c.sim;
-  const b = c.sim = createBody(TUNING[c.spec.id], c === me ? settings : undefined);
+  const b = c.sim = createBody(c.tune ?? TUNING[c.spec.id], c === me ? settings : undefined);
   placeBody(b, c.d, c.s, c.psi, c.u);
   return b;
 }
@@ -23,7 +23,7 @@ function read(c) {
 }
 export function moveCar(c, input, own) {
   const b = simOf(c);
-  if (c === me) b.assist = own ? settings : ASSISTS;
+  if (c === me) b.assist = own ? race.assist ?? settings : ASSISTS;
   stepBody(b, input);
   read(c);
 }
@@ -40,7 +40,7 @@ const outline = (c) => {
 };
 /** Lets the cars bump into each other. */
 export function hitAll() {
-  const all = racers();
+  const all = racers().filter((c) => !c.gone);
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
     if (!a.sim && !b.sim) continue;

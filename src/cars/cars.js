@@ -17,7 +17,8 @@ export let me = cars[0];                    // your car
 export function setMe(c) { me = c; }
 /** Puts a player into another car. */
 export function giveCar(c, id) {
-  if (c.spec?.id === id) return;
+  if (c.spec?.id === id && !c.renew) return;
+  c.renew = c.clear = null;
   if (c.root) {
     scene.remove(c.root);
     c.root.traverse((o) => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); });

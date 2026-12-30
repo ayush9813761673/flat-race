@@ -235,3 +235,58 @@ test('a car may say how high it flies, and an old page that does not is still he
   a.say({ t: 'cars', c: [[0, 1, 52, 0, 20, 0, 0]] });
   assert.equal((await b.next((m) => m.t === 'cars')).c[0][2], 52);
 });
+
+/** Two friends in a race of this kind, `ago` seconds after the start. */
+async function racing(t, mode, ago) {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code });
+  await b.next((m) => m.t === 'room');
+  b.say({ t: 'set', map: 'coast', laps: 1, mode });                 // not the host
+  a.say({ t: 'set', map: 'coast', laps: 1, mode: 'career' });       // not for rooms
+  a.say({ t: 'set', map: 'coast', laps: 1, mode });
+  assert.equal((await b.next((m) => m.t === 'room' && m.map === 'coast' && m.mode !== 'race')).mode, mode);
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  server.rooms.get(code).goAt = Date.now() - ago * 1000;
+  return { a, b, room: server.rooms.get(code) };
+}
+
+test('knockout: only the host says who is out', async (t) => {
+  const { a, b, room } = await racing(t, 'knockout', 60);
+  b.say({ t: 'done', seat: 0, time: 60 });
+  b.say({ t: 'done', seat: 1, time: 60 });
+  a.say({ t: 'done', seat: 9, time: 60 });
+  a.say({ t: 'done', seat: 3, time: 20 });                          // long ago
+  await quiet();
+  assert.equal(room.done.size, 0);
+  a.say({ t: 'done', seat: 3, time: 60 });
+  a.say({ t: 'done', seat: 1, time: 60 });
+  assert.equal((await b.next((m) => m.t === 'done' && m.seat === 1)).time, 60);
+  assert.equal(room.state, 'race');
+  a.say({ t: 'done', seat: 0, time: 60 });
+  assert.equal((await b.next((m) => m.t === 'room' && m.state === 'lobby')).mode, 'knockout');
+});
+
+test('drift: points are passed on, but only your own and only real numbers', async (t) => {
+  const { a, b } = await racing(t, 'drift', 90);
+  b.say({ t: 'score', seat: 0, score: 5 });
+  b.say({ t: 'score', seat: 1, score: 'many' });
+  b.say({ t: 'score', seat: 1, score: -4 });
+  b.say({ t: 'score', seat: 1, score: 1234.6 });
+  assert.deepEqual(await a.next((m) => m.t === 'score'), { t: 'score', seat: 1, score: 1235 });
+  b.say({ t: 'cars', c: [[1, 0, MAPS.coast, 0, 30, 0, 0]] });
+  b.say({ t: 'done', seat: 1, time: 90, score: 2000 });
+  assert.equal((await a.next((m) => m.t === 'done')).score, 2000);
+});
+
+test('checkpoint rush: nobody gets further than a car can drive', async (t) => {
+  const { a, b, room } = await racing(t, 'rush', 50);
+  b.say({ t: 'done', seat: 1, time: 50, score: 90_000 });
+  await quiet();
+  assert.equal(room.done.size, 0);
+  b.say({ t: 'done', seat: 1, time: 50, score: 1800 });
+  assert.equal((await a.next((m) => m.t === 'done')).score, 1800);
+});

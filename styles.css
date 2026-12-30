@@ -57,6 +57,14 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 #seats li, #places li { display: flex; gap: 10px; align-items: center; }
 #seats li::before, #places li::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
 #seats small { color: var(--soft); } #seats li.empty { color: var(--soft); } #seats span, #places span { margin-left: auto; color: var(--soft); }
+#c-parts { margin: 10px 0 16px; display: grid; gap: 4px; } .part { display: grid; grid-template-columns: 62px 1fr 84px; align-items: center; gap: 8px; } .part small { color: var(--soft); } #card .part button { padding: 6px 8px; font-size: 14px; }
+#events { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
+#card #events button { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; width: 100%; padding: 8px 12px; background: #fff; color: var(--ink); text-align: left; font-weight: 500; } #card #events button:disabled { background: #ffffff70; color: var(--soft); }
+#events b { font-size: 16px; } #events small { grid-row: 2; color: var(--soft); font-size: 13px; } #events i { font-style: normal; text-align: right; letter-spacing: .1em; } #events span { text-align: right; color: var(--soft); font-size: 13px; }
+#film, #shoot { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px); padding: 10px 12px; background: var(--paper); border-radius: 4px; font-size: 14px; }
+#film button, #shoot button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 3px; background: #fff; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; } #film button[aria-pressed="true"], #shoot #p-save { background: var(--ink); color: #fff; } #shoot label { display: flex; gap: 8px; align-items: center; } #shoot span { flex-basis: 100%; text-align: center; color: var(--soft); font-size: 13px; }
+.replay:not(.photo) #film, .photo #shoot { display: flex; }
+.replay #plan, .replay #speed, .replay #race, .replay #note, .replay #touch, .replay #tools, .photo #plan, .photo #speed, .photo #race, .photo #note, .photo #count, .photo #words, .photo #card, .photo .tag, .phone.photo #touch, .phone.photo #tools { display: none !important; }
 .tag { position: fixed; top: 0; left: 0; padding: 1px 8px; border-radius: 3px; background: var(--paper); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; will-change: transform; }
 #tools { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: none; gap: 8px; }
 #tools button { min-width: 44px; height: 40px; padding: 0 12px; border: 0; border-radius: 3px; background: #ffffffb8; color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; }

@@ -13,7 +13,7 @@ import http from 'node:http';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
-import { MAPS, CARS, LAPS, HANDLING, TIMES, WEATHERS } from './shared/catalog.js';
+import { MAPS, CARS, LAPS, HANDLING, TIMES, WEATHERS, ROOM_MODES, ENDLESS } from './shared/catalog.js';
 
 const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
 /** The files of the game. Only plain names in these folders are handed out, so nobody can walk to another one. */
@@ -160,7 +160,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const tell = (ws, msg) => { if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(msg)); };
   const all = (room, msg, except) => { for (const p of room.players.values()) if (p !== except) tell(p.ws, msg); };
   const news = (room) => { for (const p of room.players.values()) tell(p.ws, {
-    t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing], map: room.map, laps: room.laps, physics: room.physics, weather: room.weather, time: room.time,
+    t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing], map: room.map, laps: room.laps, physics: room.physics, weather: room.weather, time: room.time, mode: room.mode,
     players: [...room.players.values()].map((o) => ({ seat: o.seat, name: o.name, car: o.car })),
   }); };
 
@@ -168,7 +168,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
     const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     let code;
     do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
-    const room = { code, players: new Map(), host: 0, state: 'lobby', map: 'winter', laps: 2, physics: 'new', weather: 'usual', time: 'usual', racing: new Set(), done: new Map(), last: new Map(), goAt: 0, timer: null };
+    const room = { code, players: new Map(), host: 0, state: 'lobby', map: 'winter', laps: 2, physics: 'new', weather: 'usual', time: 'usual', mode: 'race', racing: new Set(), done: new Map(), last: new Map(), goAt: 0, timer: null };
     rooms.set(code, room);
     return room;
   }
@@ -207,7 +207,8 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const inside = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
   /** May this player speak for this car? */
   const drives = (p, seat) => p.room.racing.has(p.seat) && (seat === p.seat || (p.room.host === p.seat && inside(seat, 0, SEATS - 1) && Number.isInteger(seat) && !p.room.racing.has(seat)));
-  const goal = (room) => MAPS[room.map] * room.laps;
+  const endless = (room) => ENDLESS.includes(room.mode);
+  const goal = (room) => endless(room) ? 1e5 : MAPS[room.map] * room.laps;
   const possible = (room, s) => s <= Math.max(0, Date.now() - room.goAt + 500) / 1000 * TOP_SPEED;
 
   const talk = {
@@ -227,6 +228,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       if (HANDLING.includes(m.physics)) room.physics = m.physics;
       if (WEATHERS.includes(m.weather)) room.weather = m.weather;
       if (TIMES.includes(m.time)) room.time = m.time;
+      if (ROOM_MODES.includes(m.mode)) room.mode = m.mode;
       news(room);
     },
     /** Everyone picks their own car, but not in the middle of a race. */
@@ -243,7 +245,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       room.done.clear(); room.last.clear();
       room.goAt = Date.now() + COUNTDOWN;
       clearTimeout(room.timer);
-      room.timer = setTimeout(() => lobby(room), 120_000 + goal(room) / 15 * 1000);
+      room.timer = setTimeout(() => lobby(room), 120_000 + (endless(room) ? 780_000 : goal(room) / 15 * 1000));
       news(room);
       all(room, { t: 'go' });
     },
@@ -255,14 +257,21 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       for (const c of good) p.room.last.set(c[0], c[2]);
       if (good.length) all(p.room, { t: 'cars', c: good }, p);
     },
+    /** Drift: how many points somebody has so far. */
+    score(p, m) {
+      const room = p.room;
+      if (room?.state === 'race' && room.mode === 'drift' && m.seat === p.seat && room.racing.has(p.seat) && inside(m.score, 0, 1e7)) all(room, { t: 'score', seat: p.seat, score: Math.round(m.score) }, p);
+    },
     done(p, m) {
       const room = p.room;
-      if (room?.state !== 'race' || !drives(p, m.seat) || room.done.has(m.seat)) return;
-      const clock = (Date.now() - room.goAt) / 1000;
-      if (!inside(m.time, goal(room) / TOP_SPEED, clock + 1.5) || m.time < clock - 5 || !((room.last.get(m.seat) ?? 0) > goal(room) - 100)) return;
+      const judge = room?.mode === 'knockout' && room.host === p.seat && Number.isInteger(m.seat) && inside(m.seat, 0, SEATS - 1);       // the host says who is out
+      if (room?.state !== 'race' || !(judge || drives(p, m.seat) && room.mode !== 'knockout') || room.done.has(m.seat)) return;
+      const clock = (Date.now() - room.goAt) / 1000, score = inside(m.score, 0, 1e7) ? Math.round(m.score) : 0;
+      if (!inside(m.time, endless(room) ? 0 : goal(room) / TOP_SPEED, clock + 1.5) || m.time < clock - 5 || !endless(room) && !((room.last.get(m.seat) ?? 0) > goal(room) - 100)) return;
+      if (room.mode === 'rush' && !possible(room, score)) return;
       room.done.set(m.seat, m.time);
-      all(room, { t: 'done', seat: m.seat, time: m.time }, p);
-      if (room.racing.has(m.seat) && [...room.done.keys()].filter((s) => room.racing.has(s)).length === 1) {
+      all(room, { t: 'done', seat: m.seat, time: m.time, score }, p);
+      if (!endless(room) && room.racing.has(m.seat) && [...room.done.keys()].filter((s) => room.racing.has(s)).length === 1) {
         clearTimeout(room.timer);
         room.timer = setTimeout(() => lobby(room), 60_000);       // the rest get another minute
       }

@@ -10,7 +10,7 @@ import { G } from '../physics/body.js';
 function laneOf(c, far, all) {
   const inner = ROAD - 1.4;
   let lane = clamp(c.grid.d * 0.8 + road(c.s + far).k * 90, -inner, inner);
-  for (const o of all) if (o !== c && o.s > c.s && o.s - c.s < 22 && abs(o.d - lane) < 2 && o.u < c.u + 1) lane = o.d > 0 ? o.d - 3 : o.d + 3;
+  for (const o of all) if (o !== c && !o.gone && o.s > c.s && o.s - c.s < 22 && abs(o.d - lane) < 2 && o.u < c.u + 1) lane = o.d > 0 ? o.d - 3 : o.d + 3;
   return c.done ? c.grid.d : clamp(lane, -inner, inner);
 }
 const nearPlayer = (c, you) => you && c !== you && !you.out ? clamp(1 - (c.s - you.s - 15) * 0.0012, 0.86, 1.07) : 1;       // stay near the player
@@ -20,7 +20,7 @@ export function pilotClassic(c, all, you) {
   const hold = gripOf(c, false), stop = (M.snow ? 13 : c.spec.brakes) * 0.62;
   let speed = c.spec.top * 0.95;
   for (let a = 4; a < 24 + c.u * 2.4; a += 10) speed = min(speed, sqrt(12.2 * hold / max(abs(road(c.s + a).k), 1e-4) + 2 * stop * max(0, a - 8)));
-  speed *= c.grid.skill;
+  speed *= (c.skill ?? c.grid.skill);
   speed *= nearPlayer(c, you);
   if (c.done) speed = min(speed, 22);
   const lane = laneOf(c, 25, all), k = road(c.s + c.u * 0.12).k, u = max(c.u, 1);
@@ -51,7 +51,7 @@ export function speedPlan(id) {
 /** For the new handling. It aims at a point ahead on its lane, and knows how fast it may be everywhere. */
 export function pilot(c, all, you) {
   const b = c.sim, t = TUNING[c.spec.id], plan = speedPlan(c.spec.id), v = max(c.u, 1);
-  let speed = min(plan[Math.floor(wrap(c.s + v * 0.08))], plan[Math.floor(wrap(c.s + v * 0.2))]) * c.grid.skill * nearPlayer(c, you);
+  let speed = min(plan[Math.floor(wrap(c.s + v * 0.08))], plan[Math.floor(wrap(c.s + v * 0.2))]) * (c.skill ?? c.grid.skill) * nearPlayer(c, you);
   const far = 5 + v * 0.42, lane = c.lane = mix(laneOf(c, far + 8, all), c.lane ?? c.d, exp(-1.6 / 60)), r = road(c.s), q = road(c.s + far);
   const dx = q.x + cos(q.a) * lane - r.x - cos(r.a) * c.d, dz = q.z + sin(q.a) * lane - r.z - sin(r.a) * c.d, yaw = r.a + c.psi;
   const right = dx * cos(yaw) + dz * sin(yaw), ahead = dx * sin(yaw) - dz * cos(yaw), k = 2 * right / max(dx * dx + dz * dz, 9);

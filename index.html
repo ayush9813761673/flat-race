@@ -89,6 +89,16 @@
 <link rel="modulepreload" href="/src/race/advance.js">
 <link rel="modulepreload" href="/src/ui/hud.js">
 <link rel="modulepreload" href="/src/race/rules.js">
+<link rel="modulepreload" href="/src/modes/index.js">
+<link rel="modulepreload" href="/src/modes/medals.js">
+<link rel="modulepreload" href="/src/modes/knockout.js">
+<link rel="modulepreload" href="/src/modes/drift.js">
+<link rel="modulepreload" href="/src/modes/rush.js">
+<link rel="modulepreload" href="/src/modes/ghost.js">
+<link rel="modulepreload" href="/src/modes/career.js">
+<link rel="modulepreload" href="/src/modes/garage.js">
+<link rel="modulepreload" href="/src/modes/replay.js">
+<link rel="modulepreload" href="/src/modes/photo.js">
 <link rel="modulepreload" href="/src/render/camera.js">
 <link rel="modulepreload" href="/src/main.js">
 </head>
@@ -99,7 +109,9 @@
 <div id="words"></div>
 <div id="count" role="status"></div>
 <div id="note" class="num" role="status"></div>
-<div id="tools"><button id="t-menu">Menu</button><button id="t-view">Camera</button><button id="t-sound" aria-pressed="true">Sound</button><button id="t-look">Effects</button></div>
+<div id="tools"><button id="t-menu">Menu</button><button id="t-view">Camera</button><button id="t-sound" aria-pressed="true">Sound</button><button id="t-look">Effects</button><button id="t-photo">Photo</button></div>
+<div id="film"><button id="f-slow" aria-pressed="false">Slow</button><button id="f-view">Camera</button><button id="f-photo">Photo</button><button id="f-again">From the start</button><button id="f-close">Close</button></div>
+<div id="shoot"><label>Zoom<input type="range" id="p-zoom" min="10" max="68" value="38"></label><button id="p-save">Save picture</button><button id="p-close">Close</button><span>Drag to look around, scroll or pinch to come closer</span></div>
 <div id="touch"><div id="pad"><div id="knob"></div></div><button id="hand">Drift</button><button id="brake">Brake</button><button id="gas">Gas</button></div>
 <div id="wait" hidden>Building the map&hellip;</div>
 <div id="card">
@@ -107,13 +119,13 @@
   <p id="say">Pick a place and a car.</p>
   <p id="oops" role="alert"></p>
   <div id="pick">
+    <div class="turn"><button type="button" data-mode="-1" aria-label="Previous kind of race">&lsaquo;</button><div aria-live="polite"><b id="modename"></b><small id="modeabout"></small></div><button type="button" data-mode="1" aria-label="Next kind of race">&rsaquo;</button></div>
     <div class="turn" id="place"><button type="button" data-map="-1" aria-label="Previous map">&lsaquo;</button><div aria-live="polite"><b id="mapname"></b><small id="mapabout"></small></div><button type="button" data-map="1" aria-label="Next map">&rsaquo;</button></div>
-    <div class="turn"><button type="button" data-car="-1" aria-label="Previous car">&lsaquo;</button><div aria-live="polite"><b id="carname"></b><small id="carkind"></small></div><button type="button" data-car="1" aria-label="Next car">&rsaquo;</button></div>
+    <div class="turn" id="carturn"><button type="button" data-car="-1" aria-label="Previous car">&lsaquo;</button><div aria-live="polite"><b id="carname"></b><small id="carkind"></small></div><button type="button" data-car="1" aria-label="Next car">&rsaquo;</button></div>
     <div id="bars"><div id="b-speed">Top speed<span></span></div><div id="b-pull">Pull<span></span></div><div id="b-grip">Grip on tarmac<span></span></div><div id="b-dirt">Grip on snow<span></span></div></div>
     <div class="choice"><span>Laps</span><div id="laps"></div></div>
-    <div class="choice"><span>Weather</span><div id="weather"></div></div>
-    <div class="choice"><span>Time</span><div id="time"></div></div>
-    <div class="choice" id="modes-row"><div id="modes"></div></div>
+    <div class="choice" id="skyrow"><span>Weather</span><div id="weather"></div></div>
+    <div class="choice" id="timerow"><span>Time</span><div id="time"></div></div>
   </div>
   <div data-view="home">
     <div class="row"><button id="go" disabled>Loading&hellip;</button><button id="friends" class="plain" hidden>Race friends</button><button type="button" class="plain" data-settings>Settings</button></div>
@@ -123,6 +135,7 @@
       <dt>Space</dt><dd>handbrake</dd><dt>Esc</dt><dd>menu</dd>
       <dt>M</dt><dd>sound</dd><dt>H</dt><dd>picture switches</dd>
       <dt>E Q</dt><dd>gears, if manual</dd><dt>B</dt><dd>look back</dd>
+      <dt>P</dt><dd>photo</dd><dt>F3</dt><dd>driving data</dd>
     </dl>
   </div>
   <div data-view="settings" hidden>
@@ -131,7 +144,14 @@
   </div>
   <div data-view="result" hidden>
     <ol id="places"></ol>
-    <div class="row"><button id="again">Race again</button><button class="plain" id="home">Menu</button></div>
+    <div class="row"><button id="again">Race again</button><button class="plain" id="watch">Watch replay</button><button class="plain" id="home">Menu</button></div>
+  </div>
+  <div data-view="career" hidden>
+    <p id="credits" class="num"></p>
+    <div class="turn"><button type="button" data-shop="-1" aria-label="Previous car">&lsaquo;</button><div aria-live="polite"><b id="c-name"></b><small id="c-kind"></small></div><button type="button" data-shop="1" aria-label="Next car">&rsaquo;</button></div>
+    <div id="c-parts"></div>
+    <ul id="events"></ul>
+    <div class="row"><button type="button" class="plain" data-home>Back</button></div>
   </div>
   <form data-view="name" hidden>
     <label>Your name in the race<input name="name" minlength="2" maxlength="16" autocomplete="nickname" required></label>

@@ -8,6 +8,7 @@ import { showDebug } from './debug.js';
 import { racers, me } from '../cars/cars.js';
 import { spray } from '../render/spray.js';
 import { clockText, nth, placeOf } from '../race/rules.js';
+import { mode } from '../modes/index.js';
 import { showTags } from './friends.js';
 
 /** The plan of the track, with a dot for every car. */
@@ -39,9 +40,9 @@ const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 export function show() {
   const on = race.state !== 'ready', alone = racers().length === 1;
   if (on) showDial();
-  put($('race').children[0], !on ? '' : alone ? clockText(me.done || race.clock) : nth(placeOf(me)));
-  put($('race').children[1], !on ? '' : `Lap ${clamp(floor(me.s / LOOP) + 1, 1, race.laps)} of ${race.laps}`);
-  put($('race').children[2], !on ? '' : alone ? (me.best ? `Best lap ${clockText(me.best)}` : '') : clockText(me.done || race.clock));
+  const lap = `Lap ${clamp(floor(me.s / LOOP) + 1, 1, race.laps)} of ${race.laps}`;
+  const lines = !on ? ['', '', ''] : mode().hud?.(lap) ?? [alone ? clockText(me.done || race.clock) : nth(placeOf(me)), lap, alone ? (me.best ? `Best lap ${clockText(me.best)}` : '') : clockText(me.done || race.clock)];
+  lines.forEach((text, i) => put($('race').children[i], text));
   put($('count'), race.state === 'count' ? String(Math.ceil(race.count)) : race.state === 'go' && race.clock < 0.8 ? 'Go' : '');
   put($('note'), race.state === 'go' && cos(me.psi) < -0.2 && me.u > 3 ? 'Wrong way' : race.state === 'go' && race.news && spray.time < race.news.until ? race.news.text : '');
   document.body.classList.toggle('menu', !on);

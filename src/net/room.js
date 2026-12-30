@@ -1,12 +1,13 @@
 // Sign-in, rooms, and what the server tells us.
 import { $ } from '../env.js';
 import { online, race, picked, settings } from '../state.js';
-import { setMe, cars, toGrid } from '../cars/cars.js';
-import { lineUp, setMap, start } from '../race/rules.js';
+import { setMe, cars, toGrid, me } from '../cars/cars.js';
+import { endFor, endMode, lineUp, setMap, start } from '../race/rules.js';
 import { say, mine } from './cars.js';
 import { view, HOME } from '../ui/card.js';
 import { showLobby } from '../ui/friends.js';
 import { showPick } from '../ui/menu.js';
+import { mode, MODES } from '../modes/index.js';
 
 export async function ask(path, body) {
   const res = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -30,7 +31,8 @@ export function connect() {
 }
 export function toMenu() {
   setMe(cars[0]);
-  race.cup = null;
+  endMode();
+  race.cup = race.event = null;
   race.state = 'ready';
   document.body.classList.remove('racing');
   lineUp();
@@ -57,7 +59,13 @@ function hear(m) {
     const c = cars[seat];
     if (!mine(c)) c.far = { d, s, psi, u, w, steer, lift, age: 0 };
   }
-  if (m.t === 'done') { cars[m.seat].done = m.time; if (!$('card').hidden) showLobby(); }
+  if (m.t === 'score') cars[m.seat].points = m.score;
+  if (m.t === 'done') {
+    const c = cars[m.seat];
+    if (c === me && !c.done && mode().heard) endFor(c); else c.done = m.time;                 // knockout: the host says who is out
+    if (mode() === MODES.drift) c.points = m.score ?? c.points;
+    if (mode() === MODES.rush) c.reached = m.score ?? c.s;
+    mode().heard?.(); if (!$('card').hidden) showLobby(); }
 }
 export async function toFriends() {
   const { name, login } = await ask('/api/me');                            // a server that restarted may not know us any more

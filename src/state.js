@@ -2,23 +2,22 @@
 import { asked } from './env.js';
 import { mapOf } from './maps/data.js';
 import { carOf } from './cars/specs.js';
-import { LAPS, TIMES, WEATHERS } from '../shared/catalog.js';
+import { LAPS, MODES, TIMES, WEATHERS } from '../shared/catalog.js';
 
 export const cam = { yaw: 0, back: 7, up: 2.4, fast: 0, rush: false, jump: true, view: 0 };
 export const VIEWS = ['Behind', 'Far behind', 'Bonnet', 'Driver'];
 
-export const race = { state: 'ready', clock: 0, count: 0, laps: 1, cup: null };       // ready, count, go, done
+export const race = { state: 'ready', clock: 0, count: 0, laps: 1, cup: null, event: null, assist: null };       // ready, count, go, done, replay
 export let auto = asked.has('auto');        // ?auto drives by itself
 export function setAuto(on) { auto = on; }
 /** What the player picked in the menu. It is remembered on this device. */
-export const MODES = { race: 'Race', cup: 'Cup', time: 'Time trial' };
 export const store = { get(k) { try { return JSON.parse(localStorage.getItem('flat-race:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('flat-race:' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 export const picked = { map: 'winter', car: 'rally', laps: 2, mode: 'race', weather: 'usual', time: 'usual', ...store.get('picked') };
 for (const k of ['map', 'car', 'mode', 'weather', 'time']) if (asked.has(k)) picked[k] = asked.get(k);
 if (asked.has('laps')) picked.laps = +asked.get('laps');
 picked.map = mapOf(picked.map).id; picked.car = carOf(picked.car).id;
 if (!LAPS.includes(picked.laps)) picked.laps = 2;
-if (!MODES[picked.mode]) picked.mode = 'race';
+if (!MODES.includes(picked.mode)) picked.mode = 'race';
 if (!WEATHERS.includes(picked.weather)) picked.weather = 'usual';
 if (!TIMES.includes(picked.time)) picked.time = 'usual';
 /** How the player likes it. `physics`: 'new' has tires, springs and gears, 'classic' is the first, simple handling. */
@@ -28,10 +27,10 @@ export function saveSettings(change) { Object.assign(settings, change); store.se
 /** Metres a second in the unit the player likes. */
 export const inUnits = (v) => v * (settings.units === 'mph' ? 2.23694 : 3.6);
 /** The handling of this race. In a room the host decides for everybody. */
-export const physics = () => online.room?.physics ?? settings.physics;
+export const physics = () => online.room?.physics ?? (race.event ? 'new' : settings.physics);
 
 // Needs the server (server.js). Everyone drives their own car and sends it 20 times a second;
 // the host also drives the empty seats. Opened as a plain file, the game is for one player.
 export const online = { ws: null, room: null, name: null, login: 'name', email: '', since: 0, invite: asked.get('room') };
 /** The weather and the time of day of this race. */
-export const sky_ = () => { const { weather = 'usual', time = 'usual' } = online.room ?? picked; return [weather, time]; };
+export const sky_ = () => { const { weather = 'usual', time = 'usual' } = online.room ?? race.event ?? picked; return [weather, time]; };

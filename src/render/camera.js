@@ -9,6 +9,7 @@ import { looksBack } from '../ui/input.js';
 import { camera, cam_ } from './renderer.js';
 import { far } from './horizon.js';
 import { me, cars } from '../cars/cars.js';
+import { filmCamera, replay } from '../modes/replay.js';
 import { tellMe } from '../race/rules.js';
 
 const _eye = new THREE.Vector3();
@@ -24,6 +25,7 @@ function setLens(fov, aside) {
   camera.updateProjectionMatrix();
 }
 export function follow(dt) {
+  if (race.state === 'replay' && replay.tv) { for (const c of cars) { c.shell.visible = true; c.inside.visible = false; if (c.glass) c.glass.visible = true; c.detail(camera); } filmCamera(); cam_.wide = 0; far.position.set(camera.position.x, 0, camera.position.z); return; }
   const r = road(me.s), slide = Math.atan2(me.w, max(me.u, 6)), p = me.root.position, inCar = race.state !== 'ready' && cam.view === 3;
   // How the car feels goes into the picture: it falls back when you speed up, comes closer when you brake, and shakes with the road.
   const push = dt > 0 ? clamp((me.u - (cam.lastU ?? me.u)) / dt, -30, 25) : 0, b = me.sim;
@@ -71,6 +73,7 @@ const _look = new THREE.Vector3();
 
 /** The next camera: behind, far behind, on the bonnet, in the driver's seat. */
 export function nextView() {
+  if (race.state === 'replay') { if (replay.tv) { replay.tv = false; cam.jump = true; return; } if (cam.view === VIEWS.length - 1) { replay.tv = true; replay.shot = null; cam.view = 0; return; } }
   cam.view = (cam.view + 1) % VIEWS.length;
   cam.jump = true;
   store.set('view', cam.view);

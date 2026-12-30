@@ -25,6 +25,11 @@ import { findServer } from './net/room.js';
 import { pick } from './ui/menu.js';
 import { drawPlan, show } from './ui/hud.js';
 import { measuring, countPicture } from './ui/stats.js';
+import { photo, photoCamera } from './modes/photo.js';
+import * as modes from './modes/index.js';
+import { career } from './modes/career.js';
+import { tuned } from './modes/garage.js';
+import { play, replay } from './modes/replay.js';
 import { setUpEffects, WORDS, setWord, quality } from './ui/effects.js';
 
 buildMap(dressed(mapOf(picked.map), ...sky_()));
@@ -57,6 +62,7 @@ renderer.setAnimationLoop((now) => {
   if (paused) return;
   if (measuring) countPicture(dt); else keepUp(dt);
   readButtons();
+  if (photo.on) { photoCamera(); draw(); return; }
   advance(dt);
   if (online.room && race.state === 'go') race.clock = max(race.clock, (now - race.zero) / 1000);   // everyone shares real time
   show();
@@ -64,10 +70,11 @@ renderer.setAnimationLoop((now) => {
   shakePad();
   draw();
 });
-if (auto) start();
+if (auto && picked.mode !== 'career') start();
 
 /** For tests and pictures, from the console: game.pause(), game.run(10) drives ten seconds and draws. */
 window.game = {
+  modes, photo, replay, play, tuned, get career() { return career; },
   THREE, scene, camera, renderer, cars, skies, light, icy, passes: { pic, shadePass, beamPass, join, grade }, get me() { return me; }, online, race, WORDS, setWord, start, ground, place, road, MAPS, CARS, WORDS_: WORDS, cam, picked, settings, setMap, lineUp, toGrid, get M() { return M; }, touch, view, pick, nextView,
   auto(on = true) { setAuto(on); },
   jump(by) { for (const c of cars) moveTo(c, c.s + by); },
