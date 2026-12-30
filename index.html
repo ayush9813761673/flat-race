@@ -51,6 +51,10 @@
 <link rel="modulepreload" href="/src/audio/sound.js">
 <link rel="modulepreload" href="/src/ui/dial.js">
 <link rel="modulepreload" href="/src/physics/surface.js">
+<link rel="modulepreload" href="/src/maps/weather.js">
+<link rel="modulepreload" href="/src/render/weather.js">
+<link rel="modulepreload" href="/src/render/ground.js">
+<link rel="modulepreload" href="/src/maps/plants.js">
 <link rel="modulepreload" href="/src/physics/tire.js">
 <link rel="modulepreload" href="/src/physics/drivetrain.js">
 <link rel="modulepreload" href="/src/physics/contact.js">
@@ -107,6 +111,8 @@
     <div class="turn"><button type="button" data-car="-1" aria-label="Previous car">&lsaquo;</button><div aria-live="polite"><b id="carname"></b><small id="carkind"></small></div><button type="button" data-car="1" aria-label="Next car">&rsaquo;</button></div>
     <div id="bars"><div id="b-speed">Top speed<span></span></div><div id="b-pull">Pull<span></span></div><div id="b-grip">Grip on tarmac<span></span></div><div id="b-dirt">Grip on snow<span></span></div></div>
     <div class="choice"><span>Laps</span><div id="laps"></div></div>
+    <div class="choice"><span>Weather</span><div id="weather"></div></div>
+    <div class="choice"><span>Time</span><div id="time"></div></div>
     <div class="choice" id="modes-row"><div id="modes"></div></div>
   </div>
   <div data-view="home">
@@ -115,7 +121,7 @@
       <dt>&uarr; &darr;</dt><dd>gas, brake</dd><dt>C</dt><dd>camera</dd>
       <dt>&larr; &rarr;</dt><dd>steer</dd><dt>R</dt><dd>start again</dd>
       <dt>Space</dt><dd>handbrake</dd><dt>Esc</dt><dd>menu</dd>
-      <dt>M</dt><dd>sound</dd><dt>H</dt><dd>hide the switches</dd>
+      <dt>M</dt><dd>sound</dd><dt>H</dt><dd>picture switches</dd>
       <dt>E Q</dt><dd>gears, if manual</dd><dt>B</dt><dd>look back</dd>
     </dl>
   </div>

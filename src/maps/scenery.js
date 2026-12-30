@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { floor, dice, mix, abs, sin, sign, PI } from '../util/math.js';
 import { phone } from '../env.js';
-import { road, wrap, LOOP, roomAt, lakeAt, seaside, M, path } from './course.js';
+import { road, wrap, LOOP, ROAD, roomAt, lakeAt, seaside, M, path } from './course.js';
 import { place } from './place.js';
 import { mat, col, matte } from '../render/materials.js';
 import { shape, cube } from './shapes.js';
 import { world } from './build.js';
+import { clearPlants, growPlants, isPlant } from './plants.js';
 
 export const props = [];     // { mesh, list: [{ d, s, up, turn, size: [x, y, z] }] }
 /** Puts every tree, rock and pole on the ground. Call it again when ground() changes. */
@@ -42,6 +43,7 @@ export function seatProps() {
 function addProps(name, material, all, quiet) {
   const parts = new Map(), group = new THREE.Group();
   if (!all.length) return group;
+  if (isPlant(name) || name === 'grass') { growPlants(name, mat.leaf, all, (mesh, list) => { props.push({ mesh, list }); group.add(mesh); }); world.add(group); return group; }
   for (const o of all) { const k = floor(wrap(o.s) / 250); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }
   for (const list of parts.values()) {
     const mesh = new THREE.InstancedMesh(shape(name), material, list.length);
@@ -71,7 +73,7 @@ export function furnish() {
   const stones = (n, from, to, big) => scatter(n, from, to, 2, () => { const r = mix(0.35, big, rnd() ** 2); return { up: r * 0.15, tilt: rnd(), size: [r * 1.3, r * 0.8, r] }; }, (d, s) => lakeAt(d, s) > 1.1);
   const land = (d, s) => !seaside(d) || abs(d) < 28;
   const forest = (o) => rnd() < 0.42 + 0.4 * sin(o.s / 62 + sign(o.d) * 2) + 0.25 * sin(o.s / 23 + o.d / 19);
-  props.lumps = null;
+  props.lumps = null; clearPlants();
 
   if (M.id === 'winter') {
     // The forest comes in groups: a slow wave along the road decides how thick it is.
@@ -127,6 +129,13 @@ export function furnish() {
     addProps('bush', mat.tree, scatter(1300, 10.4, 60, 1.5, () => { const r = mix(0.35, 0.9, rnd()); return { size: [r, r, r], color: pick(reds) }; }));
     addProps('stone', mat.rock, stones(700, 10.6, 80, 2.8));
     addProps('rail', mat.tree, even(4, M.wall + 1.2, (e) => ({ turn: e > 0 ? 0 : PI })));
+  }
+  // Grass and small plants along the road.
+  const GRASS = { coast: ['#7f9c4a', '#a9ab5c', 26000, 2.2, 0.9], alps: ['#8e8d4a', '#b08a48', 30000, 1.2, 1.1], gp: ['#6f9a45', '#86a552', 15000, 7.6, 0.6], desert: ['#a8935a', '#8d8450', 5200, 5.6, 1] }[M.id];
+  if (GRASS && !phone) {
+    const [a, b, n, from, high] = GRASS, A = col(a), B = col(b), tufts = [];
+    for (let i = 0; i < n; i++) { const s = rnd() * LOOP, d = either() * (ROAD + from + 13 * rnd() ** 1.7), h = high * mix(0.5, 1.15, rnd()); if (!seaside(d) || abs(d) < 15) tufts.push({ d, s, up: 0, turn: rnd() * 6.28, size: [mix(0.8, 1.3, rnd()), h, mix(0.8, 1.3, rnd())], color: A.clone().lerp(B, rnd()).multiplyScalar(mix(0.8, 1.15, rnd())) }); }
+    addProps('grass', mat.leaf, tufts, true);
   }
   // ── What every place has near its start: lamps, flags and people behind the barrier ──
   const SHIRTS = ['#d8382b', '#2467b8', '#f0b323', '#2f8f5b', '#ffffff', '#e86aa6', '#20262e', '#f07a2a', '#58b4e0', '#8a5bd0', '#c9d64a'].map(col);

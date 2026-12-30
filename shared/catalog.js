@@ -5,3 +5,6 @@ export const CARS = ['rally', 'coupe', 'muscle', 'super', 'hyper', 'electric', '
 export const LAPS = [1, 2, 3, 5];
 /** The kinds of handling a race can have. Everybody in a room has the same. */
 export const HANDLING = ['new', 'classic'];
+/** What the host can pick for a race: 'usual' is how the map was made. */
+export const WEATHERS = ['usual', 'clear', 'rain', 'fog', 'snow'];
+export const TIMES = ['usual', 'day', 'sunset', 'night'];

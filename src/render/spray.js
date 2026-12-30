@@ -60,7 +60,7 @@ export function throwSnow(c, dt) {
   c.inBank = inBank;
   if (v < 3) return;
   // Off the snow: dust beside the road, smoke from sliding tires, fine water in the wet city.
-  const beside = abs(c.d) > ROAD + 0.2, much = M.snow ? 1 : beside ? 0.9 : c.slip > 2.4 ? min(c.slip / 7, 0.9) : M.wet ? 0.28 : 0;
+  const beside = abs(c.d) > ROAD + 0.2, much = M.snow ? 1 : beside ? 0.9 : M.fall === 'rain' ? 0.75 : c.slip > 2.4 ? min(c.slip / 7, 0.9) : M.wet ? 0.28 : M.cover ? 0.5 : 0;
   if (!much) return;
   const slick = snowUniforms.uShine.value * icy(c.d, c.s);
   c.debt = (c.debt ?? 0) + dt * min(v / 40, 1) * (420 + 800 * wild) * (1 - 0.85 * slick) * much * (phone ? 0.5 : 1) + hit;
@@ -85,7 +85,7 @@ export function showSnow() {
   if (!spray.on) return;
   camera.updateMatrixWorld();
   mesh.material.uniforms.uSunny.value = +light.evening;
-  mesh.material.uniforms.uTint.value.set(M.spray).multiplyScalar(M.night && light.evening ? 0.3 : M.snow ? 1 : 1.25);
+  mesh.material.uniforms.uTint.value.set(M.fall === 'rain' ? '#b4c0cc' : M.cover ? '#ffffff' : M.spray).multiplyScalar(M.night && light.evening ? 0.3 : M.snow ? 1 : 1.25);
   const at = (n) => {                                        // place now, and how far it has come
     const i = n * F, t = time - f[i + 6], drag = f[i + 10] === 0 ? 2.6 : 0.9, slow = (1 - exp(-drag * t)) / drag;
     return [f[i] + f[i + 3] * slow, f[i + 1] + f[i + 4] * slow - [0.18, 4.4, 4.9][f[i + 10]] * t * t, f[i + 2] + f[i + 5] * slow, t / f[i + 7]];

@@ -4,7 +4,8 @@ import { $ } from '../env.js';
 import { mapOf, MAPS } from '../maps/data.js';
 import { LOOP, M } from '../maps/course.js';
 import { rivals } from '../cars/specs.js';
-import { race, online, picked, store, auto, physics } from '../state.js';
+import { race, online, picked, store, auto, physics, sky_ } from '../state.js';
+import { dressed } from '../maps/weather.js';
 import { buildMap } from '../maps/build.js';
 import { racers, cars, giveCar, toGrid, me } from '../cars/cars.js';
 import { moveOne, hits, stand } from '../physics/drive.js';
@@ -20,8 +21,8 @@ import { WORDS } from '../ui/effects.js';
 const goal = () => LOOP * race.laps;
 export const placeOf = (c) => 1 + racers().filter((o) => o !== c && (c.done ? o.done && o.done < c.done : o.done || o.s > c.s)).length;
 export const clockText = (t) => `${floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-/** Where the best lap of a map is kept: each handling has its own. */
-export const bestKey = (map) => physics() === 'classic' ? `best:${map}` : `best2:${map}`;
+/** Where the best lap of a map is kept: each handling, weather and time of day has its own. */
+export const bestKey = (map) => { const look = sky_().join(':'); return `${physics() === 'classic' ? 'best' : 'best2'}:${map}${look === 'usual:usual' ? '' : ':' + look}`; };
 export const nth = (n) => n + ['st', 'nd', 'rd', 'th'][n - 1];
 
 /** Who drives what. Alone: the computer gets cars of the same league. With friends: the server says. */
@@ -40,14 +41,15 @@ export function lineUp() {
 let building = 0;
 /** Goes to another map. Building it takes a moment, so the page says so first. */
 export async function setMap(id, now) {
-  if (M.id === id) return;
+  const look = sky_();
+  if (M.id === id && M.look === look.join(':')) return;
   const mine_ = ++building;
   if (!now) {
     $('wait').hidden = false;
     await new Promise((r) => setTimeout(r, 60));
     if (mine_ !== building) return;
   }
-  buildMap(mapOf(id));
+  buildMap(dressed(mapOf(id), ...look));
   for (const w of WORDS) w.set(w.on);
   drawPlan();
   toGrid();

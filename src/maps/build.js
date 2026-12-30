@@ -10,6 +10,7 @@ import { buildLake } from '../render/lake.js';
 import { neonPower, seaTime } from '../render/propMaterials.js';
 import { props, furnish, gate } from './scenery.js';
 import { raiseMountains } from '../render/horizon.js';
+import { setWeather } from './weather.js';
 import { beamPass } from '../render/passes.js';
 
 export let world = new THREE.Group(), snow = null, lake = null;
@@ -19,6 +20,7 @@ export function buildMap(m) {
   world.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); } else if (o.isMesh) { o.geometry.dispose(); for (const x of [o.material].flat()) if (x.map) { x.map.dispose(); x.dispose(); } } });
   props.length = 0;
   setCourse(m);
+  setWeather(m);
   scene.add(world = new THREE.Group());
   world.add(snow = buildGround());
   lake = m.lake ? buildLake() : null;

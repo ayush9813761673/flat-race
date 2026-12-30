@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { TUNING } from '../src/physics/tuning/index.js';
 import { ASSISTS, createBody, placeBody, STEP, stepBody } from '../src/physics/body.js';
 import { SURFACES, surfaceAt } from '../src/physics/surface.js';
+import { dressed, setWeather } from '../src/maps/weather.js';
 import { hitCars } from '../src/physics/contact.js';
 import { M, road, setCourse } from '../src/maps/course.js';
 import { MAPS, mapOf } from '../src/maps/data.js';
@@ -139,4 +140,35 @@ test('the ground under the wheels knows its kind', () => {
   assert.equal(surfaceAt(0, 300), SURFACES.tarmac);
   assert.equal(surfaceAt(9, 300), SURFACES.sand);
   assert.ok(road(0));
+});
+
+test('rain and snow take grip away, and the computer still gets round', () => {
+  const stop = (sort) => {
+    const m = dressed({ ...mapOf('gp'), kerbs: false }, sort);
+    setCourse(m); setWeather(m);
+    const b = createBody(TUNING.coupe); placeBody(b, 0, 40, 0, 30);
+    let n = 0;
+    while (b.u > 0.3 && n++ < 5000) stepBody(b, { gas: 0, brake: 1, steer: 0, hand: 0, gear: 0 });
+    return b.s - 40;
+  };
+  const dry = stop('clear'), rain = stop('rain'), snow = stop('snow');
+  assert.ok(rain > dry * 1.15 && snow > rain * 1.05, `${dry}, ${rain} and ${snow} m to stop`);
+  for (const sort of ['rain', 'snow']) for (const id of ['rally', 'super']) {
+    const m = dressed(mapOf('coast'), sort, 'night'), b = createBody(TUNING[id]), c = { spec: CARS.find((x) => x.id === id), sim: b, grid: { d: 1.7, skill: 0.97 }, stuck: 0, done: 0 };
+    setCourse(m); setWeather(m); placeBody(b, 1.7, -20);
+    let t = 0, n = 0, off = 0, input;
+    while (b.s < m.length && t < 260) {
+      if (n++ % 4 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c); }
+      stepBody(b, input); t += STEP; off += Math.abs(b.d) > m.road + 0.6;
+    }
+    assert.ok(t < 200 && off / n < 0.05, `${id} in ${sort}: ${t.toFixed(0)} s, ${(off / n * 100).toFixed(1)}% beside the road`);
+  }
+  setWeather(dressed(mapOf('coast')));
+});
+
+test('a map as usual is the map as it was made', () => {
+  for (const m of MAPS) { const { look, fall, cover, ...rest } = dressed(m); assert.deepEqual(rest, m); assert.deepEqual([look, fall, cover], ['usual:usual', null, 0]); }
+  assert.equal(dressed(mapOf('coast'), 'snow').cover > 0, true);
+  assert.equal(dressed(mapOf('winter'), 'snow').cover, 0);
+  assert.equal(dressed(mapOf('city'), 'clear', 'day').night, false);
 });

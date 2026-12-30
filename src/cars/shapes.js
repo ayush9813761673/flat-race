@@ -28,6 +28,22 @@ async function load(tries = 2) {
   } catch (e) { if (tries > 1) return load(tries - 1); throw e; }
 }
 await load();
+/** The wheel of the model was saved while it steered. This turns it straight: the way in which the tire is narrowest. */
+{
+  const P = parts.wheel_tire_near.p, turned = (a, b) => { const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b); return (x, y, z) => { const x1 = x * ca + z * sa, z1 = z * ca - x * sa; return [x1 * cb - y * sb, x1 * sb + y * cb, z1]; }; };
+  let best = [9, 0, 0];
+  for (const [from, step] of [[0.6, 0.05], [0.05, 0.005], [0.005, 0.0005]]) {
+    const [, a0, b0] = best;
+    for (let a = a0 - from; a <= a0 + from; a += step) for (let b = b0 - Math.min(from, 0.1); b <= b0 + Math.min(from, 0.1); b += step) {
+      const t = turned(a, b); let low = 9, high = -9;
+      for (let i = 0; i < P.length; i += 9) { const x = t(P[i], P[i + 1], P[i + 2])[0]; low = Math.min(low, x); high = Math.max(high, x); }
+      if (high - low < best[0] - 1e-6) best = [high - low, a, b];
+    }
+  }
+  const t = turned(best[1], best[2]);
+  let low = 9, high = -9; for (let i = 0; i < P.length; i += 3) { const x = t(P[i], P[i + 1], P[i + 2])[0]; low = Math.min(low, x); high = Math.max(high, x); }
+  for (const name in parts) if (name.startsWith('wheel_')) for (const list of [parts[name].p, parts[name].q]) for (let i = 0; i < list.length; i += 3) { const v = t(list[i], list[i + 1], list[i + 2]); if (list === parts[name].p) v[0] -= (low + high) / 2; list.set(v, i); }
+}
 
 /** A smooth curve through points that never swings past them. */
 function curve(points) {

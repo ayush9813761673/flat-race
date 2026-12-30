@@ -58,6 +58,7 @@ const dome = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(5
 dome.add(ball);
 ball.material = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: sky.material.vertexShader, fragmentShader: 'varying vec3 vDir; void main() { gl_FragColor = vec4(mix(vec3(0.95, 0.98, 1.0), vec3(0.18, 0.42, 0.85), smoothstep(0.0, 0.7, normalize(vDir).y)), 1.0); }' });
 skies.day = { light: pmrem.fromScene(dome, 0, 0.1, 100).texture, lightPower: 0.45 };
+const keyOf = (m) => JSON.stringify([m.sky.photo, m.sky.side, m.sky.view, m.sky.light, m.sky.near, !!m.night]);
 /** Turns the sun and paints the sky for the map we are on. */
 export function paintSky() {
   const { side, up, paint: [low, warm, high] } = M.sky, a = side * PI / 180, b = up * PI / 180;
@@ -72,15 +73,19 @@ export function paintSky() {
       return low.map((l, c) => mix(mix(l, warm[c], near), high[c], t) + warm[c] * glow);
     }, 1);
   } };
-  skies.photo = skies.photos[M.id] ?? null;
-  if (!skies.photo) loadSky(M).catch(() => {});            // without the photograph the painted sky stays
+  const key = keyOf(M);
+  skies.photo = skies.photos[key] ?? null;
+  if (skies.photo) { delete skies.photos[key]; skies.photos[key] = skies.photo; }           // the last one used goes to the end
+  for (const k of Object.keys(skies.photos).slice(0, -4)) if (skies.photos[k]) { skies.photos[k].map.dispose(); skies.photos[k].target.dispose(); delete skies.photos[k]; }
+  if (!skies.photo && M.sky.photo) loadSky(M).catch(() => {});            // without the photograph the painted sky stays
 }
 /** Fetches a photograph, finds the sun in it, turns it to where our sun stands and measures how bright it is. */
 async function loadSky(m) {
-  if (skies.photos[m.id] === null) return;                 // already on its way
-  skies.photos[m.id] = null;
+  const key = keyOf(m);
+  if (skies.photos[key] === null) return;                  // already on its way
+  skies.photos[key] = null;
   let map;
-  try { map = await new HDRLoader().loadAsync(skyPhoto(m.sky.photo)); } catch (e) { delete skies.photos[m.id]; throw e; }
+  try { map = await new HDRLoader().loadAsync(skyPhoto(m.sky.photo)); } catch (e) { delete skies.photos[key]; throw e; }
   const { data, width: w, height: h } = map.image, half = THREE.DataUtils.fromHalfFloat, toward = m.sky.side * PI / 180;
   let best = 0, sunAt = 0, sum = 0, weight = 0;
   for (let y = 0; y < h / 2; y += 2) {                     // the upper half; the first row looks straight up
@@ -99,11 +104,12 @@ async function loadSky(m) {
   const turn = angle(sunAt) - toward;
   // The colours of the horizon are read now, so the big picture need not stay in memory twice.
   const rim = [0.01, 0.04, 0.08].map((up) => { const y = floor((0.5 - up / PI) * h); return Float32Array.from({ length: w * 3 }, (_, i) => min(half(data[(y * w + floor(i / 3)) * 4 + i % 3]), bright * 2.6)); });
-  skies.photos[m.id] = { map, turn, power: m.sky.view / bright, light: pmrem.fromEquirectangular(map).texture, lightPower: m.sky.light / bright, haze() {
+  const target = pmrem.fromEquirectangular(map);
+  skies.photos[key] = { map, target, turn, power: m.sky.view / bright, light: target.texture, lightPower: m.sky.light / bright, haze() {
     mixHaze((a, up) => {
       const x = floor((((a + turn + PI / 2) / (2 * PI)) % 1 + 1) % 1 * w), row = rim[up < 0.02 ? 0 : up < 0.05 ? 1 : 2], sunny = max(0, cos(a - toward)) ** 4;
-      return m.sky.near.map((warm, c) => row[x * 3 + c] * mix(1, warm, sunny) + (m.night ? [0.16, 0.10, 0.24][c] * bright / m.sky.view * 0.35 : 0));   // over a city the sky glows
+      return m.sky.near.map((warm, c) => row[x * 3 + c] * mix(1, warm, sunny) + (m.night ? [0.16, 0.10, 0.24][c] * bright / m.sky.view * (m.id === 'city' ? 0.35 : 0.05) : 0));   // over a city the sky glows
     }, m.sky.view / bright);
   } };
-  if (m === M) { skies.photo = skies.photos[m.id]; skies.arrived?.(); }
+  if (m === M) { skies.photo = skies.photos[key]; skies.arrived?.(); }
 }

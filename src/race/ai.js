@@ -31,7 +31,7 @@ export function pilotClassic(c, all, you) {
 const plans = new Map();
 /** The fastest a car can be at every metre of this map: what its tires hold in the bend, and what its brakes can still do before it. */
 export function speedPlan(id) {
-  const key = `${M.id}:${id}:${weather.wet.toFixed(1)}:${weather.snowy.toFixed(1)}`, known = plans.get(key);
+  const key = `${M.id}:${M.look}:${id}:${weather.wet.toFixed(1)}:${weather.snowy.toFixed(1)}`, known = plans.get(key);
   if (known) return known;
   const t = TUNING[id], v = new Float32Array(LOOP), holds = new Float32Array(LOOP);
   for (let s = 0; s < LOOP; s++) {

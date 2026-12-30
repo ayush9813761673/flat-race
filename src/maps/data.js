@@ -26,7 +26,7 @@ export const MAPS = [
   {
     id: 'city', name: 'Neon city', length: LENGTHS.city, about: 'Night streets, wet tarmac, square corners',
     points: [[0, 0], [0, -330], [60, -440], [330, -450], [420, -520], [430, -720], [530, -800], [720, -790], [800, -690], [800, -330], [720, -240], [540, -230], [470, -140], [460, 50], [370, 150], [110, 160], [15, 100]],
-    road: 6, wall: 8.4, grip: 1.15, neon: 2.2, beams: 1, up: [1.2], hills: 0, night: true, wet: true,
+    road: 6, wall: 8.4, grip: 1.15, neon: 2.2, beams: 1, up: [1.2], hills: 0, night: true, wet: true, mirror: true,
     field: ['#5c6068', '#50545c'], tar: '#33363c', ripple: 0.05, rough: [0.7, 0.34], spray: '#a9b4c8', stone: '#666a72', peaks: null,
     sky: { photo: 'qwantani_night_puresky', side: 60, up: 38, lamp: '#9db8ff', power: 0.8, view: 0.06, light: 0.13, near: [1, 1, 1], haze: 0.0011, paint: [[0.045, 0.05, 0.1], [0.1, 0.06, 0.12], [0.006, 0.01, 0.03]], fog: 0.5 },
   },
@@ -45,4 +45,7 @@ export const MAPS = [
     sky: { photo: 'qwantani_dusk_2_puresky', side: 52, up: 14, lamp: '#ffb27a', power: 5.4, view: 0.34, light: 0.4, near: [1, 0.86, 0.7], haze: 0.0003, paint: [[0.4, 0.44, 0.58], [1, 0.62, 0.42], [0.1, 0.17, 0.38]], fog: 0.05 },
   },
 ];
+// The photographs under our feet: beside the road, and how many metres one picture covers.
+const UNDER = { desert: ['sand', 3.4], coast: ['grass', 2.6], city: ['paving', 2.4], alps: ['leaves', 2.6], gp: ['grass', 2.4] };
+for (const m of MAPS) m.under = UNDER[m.id] ?? null;
 export const mapOf = (id) => MAPS.find((m) => m.id === id) ?? MAPS[0];

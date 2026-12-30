@@ -39,4 +39,4 @@ export function heightAt(d, s, x, z) {
   return h + smooth(ROAD + 1, ROAD + 7, a) * (M.id === 'desert' ? 0.4 * fbm(x / 9 + 90, z / 9 + 90) : 0.35 * fbm(x / 6 + 90, z / 6 + 90));
 }
 /** How much a kind of ground is changed by the weather. */
-export const weatherGrip = (surface) => surface.loose ? 1 - 0.12 * weather.wet : 1 - 0.34 * min(weather.snowy, 1);
+export const weatherGrip = (surface) => surface.loose ? 1 - 0.12 * weather.wet : 1 - 0.52 * min(weather.snowy, 1);

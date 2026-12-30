@@ -166,8 +166,15 @@ test('the host picks the map and laps, everyone their own car', async (t) => {
   assert.equal(room.physics, 'new');
   a.say({ t: 'set', map: 'winter', laps: 2, physics: 'classic' });
   assert.equal((await b.next((m) => m.t === 'room' && m.physics === 'classic')).map, 'winter');
+  a.say({ t: 'set', map: 'winter', laps: 2, weather: 'frogs', time: 'constructor' });
+  b.say({ t: 'set', map: 'winter', laps: 2, weather: 'rain' });         // not the host
+  await quiet();
+  assert.deepEqual([room.weather, room.time], ['usual', 'usual']);
+  a.say({ t: 'set', map: 'winter', laps: 2, weather: 'rain', time: 'night' });
+  assert.equal((await b.next((m) => m.t === 'room' && m.weather === 'rain')).time, 'night');
   a.say({ t: 'set', map: 'gp', laps: 3 });
-  assert.equal((await b.next((m) => m.t === 'room' && m.map === 'gp')).laps, 3);
+  const now = await b.next((m) => m.t === 'room' && m.map === 'gp');
+  assert.deepEqual([now.laps, now.weather, now.time], [3, 'rain', 'night']);
   b.say({ t: 'car', car: 'hyper' });
   assert.deepEqual((await a.next((m) => m.t === 'room' && m.players[1]?.car === 'hyper')).players.map((p) => p.car), ['rally', 'hyper']);
   a.say({ t: 'start' });

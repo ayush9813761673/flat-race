@@ -2,6 +2,7 @@
 import { clamp, max } from '../util/math.js';
 import { camera } from '../render/renderer.js';
 import { snowUniforms } from '../render/groundShader.js';
+import { detailPlants } from '../maps/plants.js';
 import { seaTime } from '../render/propMaterials.js';
 import { snow } from '../maps/build.js';
 import { physics } from '../state.js';
@@ -42,7 +43,7 @@ export function advance(dt) {
   seaTime.value += dt;
   for (const c of cars) throwSnow(c, dt);
   follow(dt);
-  snow.detail(camera.position);
+  snow.detail(camera.position); detailPlants(camera.position);
   aimSun();
   aimBeams();
   view_.dt += dt;

@@ -16,11 +16,13 @@ import { pressMarks } from './marks.js';
 import { drawMirror, mirror } from './lake.js';
 import { me, cars } from '../cars/cars.js';
 import { showSnow, spray } from './spray.js';
+import { letFall } from './weather.js';
 
 /** Draws one picture. */
 export function draw() {
   pressMarks();
   showSnow();
+  letFall();
   drawMirror();
   composer.render();
   remember();
@@ -135,7 +137,7 @@ beamPass.before = () => {
 /** Sets the fog of this map. Only the winter map has a dark, misty wood. */
 beamPass.fit = () => {
   const u = beamPass.uniforms;
-  u.uWood.value.forEach((v, i) => { if (M.id === 'winter') place(0, 253 + i * 67, 0, v); else v.set(1e5, 0, 1e5); });
+  u.uWood.value.forEach((v, i) => { if (M.id === 'winter' && !M.look.includes('fog')) place(0, 253 + i * 67, 0, v); else v.set(1e5, 0, 1e5); });
   u.uFog.value = M.sky.fog; u.uCone.value = M.beams;
 };
 

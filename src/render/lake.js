@@ -75,7 +75,7 @@ export let drawMirror;
 {
   const frustum = new THREE.Frustum(), m = new THREE.Matrix4(), v = new THREE.Vector3(), plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4();
   drawMirror = () => {
-    const eye = mirror.eye, wet = M.wet && mirror.on, sheet = M.wet ? snow : lake, level = M.wet ? M.up[0] : LAKE.y;
+    const eye = mirror.eye, wet = M.mirror && mirror.on, sheet = M.mirror ? snow : lake, level = M.mirror ? M.up[0] : LAKE.y;
     snowUniforms.uWet.value = 0; snowUniforms.uMirrorMap.value = null;
     if (lamp.castShadow && !lamp.shadow.map) return;                     // the first picture has no shadows yet
     if (!mirror.on || !sheet || camera.position.y < level + 0.1) return;

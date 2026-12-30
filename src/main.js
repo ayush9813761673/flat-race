@@ -5,7 +5,8 @@ import { $ } from './env.js';
 import { mapOf, MAPS } from './maps/data.js';
 import { icy, ground, road, M } from './maps/course.js';
 import { CARS } from './cars/specs.js';
-import { picked, online, race, auto, cam, setAuto } from './state.js';
+import { picked, online, race, auto, cam, setAuto, sky_ } from './state.js';
+import { dressed } from './maps/weather.js';
 import { place } from './maps/place.js';
 import { sharp, setSharp, renderer, scene, camera, light } from './render/renderer.js';
 import { skies } from './render/sky.js';
@@ -24,9 +25,9 @@ import { findServer } from './net/room.js';
 import { pick } from './ui/menu.js';
 import { drawPlan, show } from './ui/hud.js';
 import { measuring, countPicture } from './ui/stats.js';
-import { setUpEffects, WORDS, setWord } from './ui/effects.js';
+import { setUpEffects, WORDS, setWord, quality } from './ui/effects.js';
 
-buildMap(mapOf(picked.map));
+buildMap(dressed(mapOf(picked.map), ...sky_()));
 lineUp();
 toGrid();
 drawPlan();
@@ -46,6 +47,7 @@ function keepUp(dt) {
   const each = slow / seen, behind = each > 0.022;
   slow = seen = 0;
   if (!behind) late = 0;
+  else if (quality.now === 'ultra') return;           // asked for everything
   else if (sharp > 0.6) { setSharp(max(0.6, sharp * clamp(sqrt(0.017 / each), 0.6, 0.9))); }
   else if (++late % 2 === 0) { const w = ['Volumetric light', 'Ambient occlusion', 'Planar reflection', 'Motion blur'].map((n) => WORDS.find((x) => x.name === n)).find((x) => x.on && !x.picked); if (w) setWord(w, false); }
 }

@@ -4,10 +4,12 @@ import { online, physics, race, saveSettings, settings } from '../state.js';
 import { toGrid } from '../cars/cars.js';
 import { say } from '../net/cars.js';
 import { view, HOME } from './card.js';
+import { QUALITY, quality, setQuality } from './effects.js';
 
 const ON = [[true, 'On'], [false, 'Off']];
 // key, name, choices, what it does.
 const ROWS = [
+  ['quality', 'Picture', Object.entries(QUALITY).map(([id, q]) => [id, q.name]), 'Lower it if the game does not run smoothly. H shows a switch for every effect.'],
   ['physics', 'Handling', [['new', 'New'], ['classic', 'Classic']], 'New has tires, springs and gears. Classic is the first, simple handling.'],
   ['gears', 'Gears', [['auto', 'Automatic'], ['manual', 'Manual']], 'Manual: E and Q, or B and X on a gamepad.'],
   ['abs', 'ABS', ON, 'Keeps the wheels from locking.'],
@@ -34,6 +36,7 @@ function change(key, value) {
   if (key === 'physics' && r) say({ t: 'set', map: r.map, laps: r.laps, physics: value });
   else {
     saveSettings({ [key]: value });
+    if (key === 'quality') setQuality(value);
     if (key === 'physics') { if (race.state === 'done') race.state = 'ready'; toGrid(); }
   }
   showSettings();
@@ -41,7 +44,7 @@ function change(key, value) {
 export function showSettings() {
   const r = online.room;
   for (const row of box.querySelectorAll('[data-key]')) {
-    const { key } = row.dataset, now = key === 'physics' ? physics() : settings[key];
+    const { key } = row.dataset, now = key === 'physics' ? physics() : key === 'quality' ? quality.now : settings[key];
     for (const b of row.querySelectorAll('button')) { b.setAttribute('aria-pressed', b.value === String(now)); b.disabled = key === 'physics' && !!r && (r.host !== r.seat || r.state !== 'lobby'); }
   }
 }

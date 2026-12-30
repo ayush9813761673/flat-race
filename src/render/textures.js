@@ -51,3 +51,44 @@ export const rockPic = slopePicture(256, 256, 1.6, 1.6, (x, y) => 0.16 * layers(
 export const ICE_W = 14;
 export const icePic = new THREE.DataTexture(new Uint8Array(128 * 2048), 128, 2048, THREE.RedFormat);
 icePic.minFilter = THREE.LinearMipmapLinearFilter; icePic.magFilter = THREE.LinearFilter; icePic.generateMipmaps = true; icePic.anisotropy = 16;
+/** Leaves, needles, a palm frond and grass on one sheet of 1024 points: four pictures of 512, white where the colour of the plant goes. */
+export const leafPic = (() => {
+  const N = 1024, H = N / 2, c = document.createElement('canvas'), dice = (() => { let a = 7; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; })();
+  c.width = c.height = N;
+  const pen = c.getContext('2d', { willReadFrequently: true }), gray = (v) => `rgb(${v * 255 | 0},${v * 255 | 0},${v * 255 | 0})`;
+  const part = (x, y, draw) => { pen.save(); pen.beginPath(); pen.rect(x * H, y * H, H, H); pen.clip(); pen.translate(x * H, y * H); draw(); pen.restore(); };
+  const leaf = (x, y, l, w, a, v) => { pen.save(); pen.translate(x, y); pen.rotate(a); pen.fillStyle = gray(v); pen.beginPath(); pen.moveTo(0, 0); pen.quadraticCurveTo(l * 0.4, -w, l, 0); pen.quadraticCurveTo(l * 0.4, w, 0, 0); pen.fill(); pen.strokeStyle = gray(v * 0.8); pen.lineWidth = 1.2; pen.beginPath(); pen.moveTo(0, 0); pen.lineTo(l * 0.9, 0); pen.stroke(); pen.restore(); };
+  const twig = (x0, y0, x1, y1, w) => { pen.strokeStyle = gray(0.45); pen.lineWidth = w; pen.lineCap = 'round'; pen.beginPath(); pen.moveTo(x0, y0); pen.lineTo(x1, y1); pen.stroke(); };
+  // A bunch of leaves.
+  part(0, 0, () => {
+    for (let i = 0; i < 7; i++) { const a = i / 7 * 2 * PI + 0.3; twig(256, 256, 256 + sin(a) * 170, 256 + sin(a + PI / 2) * 170, 4); }
+    for (let i = 0; i < 230; i++) { const a = dice() * 2 * PI, r = Math.sqrt(dice()) * 195; leaf(256 + sin(a) * r, 256 + sin(a + PI / 2) * r, 34 + dice() * 24, 13 + dice() * 5, dice() * 2 * PI, 0.55 + 0.45 * dice()); }
+  });
+  // A branch with needles, from the left (at the trunk) to the right.
+  part(1, 0, () => {
+    const branch = (x, y, l, a, w) => {
+      const ex = x + Math.cos(a) * l, ey = y + sin(a) * l; twig(x, y, ex, ey, w);
+      for (let t = 0.04; t < 1; t += 5.5 / l) for (const e of [-1, 1]) { const px = x + (ex - x) * t, py = y + (ey - y) * t, b = a + e * (0.75 + dice() * 0.35), n = (26 + dice() * 14) * (1 - t * 0.45); pen.strokeStyle = gray(0.5 + 0.5 * dice()); pen.lineWidth = 3.6; pen.beginPath(); pen.moveTo(px, py); pen.lineTo(px + Math.cos(b) * n, py + sin(b) * n); pen.stroke(); }
+    };
+    branch(4, 256, 490, 0, 9);
+    for (let i = 0; i < 8; i++) for (const e of [-1, 1]) branch(30 + i * 52, 256, (225 - i * 23) * (0.85 + 0.25 * dice()), e * (0.72 - i * 0.02), 5);
+  });
+  // A palm frond, from the left to the right.
+  part(0, 1, () => {
+    twig(0, 256, 505, 256, 8);
+    for (let i = 0; i < 62; i++) for (const e of [-1, 1]) { const t = i / 62, l = 235 * sin(PI * min_(0.16 + t * 0.86, 1)) ** 0.6 * (0.88 + 0.2 * dice()); leaf(6 + t * 480, 256, max(l, 30), 7.5, e * (0.95 - 0.35 * t), 0.6 + 0.4 * dice()); }
+  });
+  // Grass, growing from the lower edge.
+  part(1, 1, () => {
+    for (let i = 0; i < 95; i++) { const x = 60 + dice() * 392, h = 200 + dice() * 290, bend = (dice() - 0.5) * 230, w = 5 + dice() * 5, v = 0.5 + 0.5 * dice(); pen.fillStyle = gray(v); pen.beginPath(); pen.moveTo(x - w, 512); pen.quadraticCurveTo(x - w * 0.5, 512 - h * 0.6, x + bend, 512 - h); pen.quadraticCurveTo(x + w * 0.9, 512 - h * 0.55, x + w, 512); pen.fill(); }
+  });
+  // A small white square in a corner for wood: its colour comes from the shape.
+  pen.fillStyle = '#fff'; pen.fillRect(0, 0, 24, 24);
+  // Without colour the empty places would be black, and every leaf would get a dark edge.
+  const px = pen.getImageData(0, 0, N, N).data, out = new Uint8Array(px.length);
+  for (let i = 0; i < px.length; i += 4) { const v = px[i + 3] > 8 ? px[i] : 190; out[i] = out[i + 1] = out[i + 2] = v; out[i + 3] = px[i + 3]; }
+  const t = new THREE.DataTexture(out, N, N);
+  t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+})();
+function min_(a, b) { return a < b ? a : b; }

@@ -13,7 +13,7 @@ import http from 'node:http';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
-import { MAPS, CARS, LAPS, HANDLING } from './shared/catalog.js';
+import { MAPS, CARS, LAPS, HANDLING, TIMES, WEATHERS } from './shared/catalog.js';
 
 const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
 /** The files of the game. Only plain names in these folders are handed out, so nobody can walk to another one. */
@@ -160,7 +160,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const tell = (ws, msg) => { if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(msg)); };
   const all = (room, msg, except) => { for (const p of room.players.values()) if (p !== except) tell(p.ws, msg); };
   const news = (room) => { for (const p of room.players.values()) tell(p.ws, {
-    t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing], map: room.map, laps: room.laps, physics: room.physics,
+    t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing], map: room.map, laps: room.laps, physics: room.physics, weather: room.weather, time: room.time,
     players: [...room.players.values()].map((o) => ({ seat: o.seat, name: o.name, car: o.car })),
   }); };
 
@@ -168,7 +168,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
     const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     let code;
     do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
-    const room = { code, players: new Map(), host: 0, state: 'lobby', map: 'winter', laps: 2, physics: 'new', racing: new Set(), done: new Map(), last: new Map(), goAt: 0, timer: null };
+    const room = { code, players: new Map(), host: 0, state: 'lobby', map: 'winter', laps: 2, physics: 'new', weather: 'usual', time: 'usual', racing: new Set(), done: new Map(), last: new Map(), goAt: 0, timer: null };
     rooms.set(code, room);
     return room;
   }
@@ -219,12 +219,14 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       if (room !== p.room) enter(p, room);
     },
     leave(p) { leave(p); tell(p.ws, { t: 'left' }); },
-    /** The host picks the map, the laps and the handling. */
+    /** The host picks the map, the laps, the handling, the weather and the time of day. */
     set(p, m) {
       const room = p.room;
       if (!room || room.host !== p.seat || room.state !== 'lobby' || !Object.hasOwn(MAPS, m.map) || !LAPS.includes(m.laps)) return;
       room.map = m.map; room.laps = m.laps;
       if (HANDLING.includes(m.physics)) room.physics = m.physics;
+      if (WEATHERS.includes(m.weather)) room.weather = m.weather;
+      if (TIMES.includes(m.time)) room.time = m.time;
       news(room);
     },
     /** Everyone picks their own car, but not in the middle of a race. */
