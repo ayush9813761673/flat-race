@@ -1,0 +1,267 @@
+// The Flat race server: hands out the game, signs players in by email and passes cars between them.
+//
+// Settings (environment variables):
+//   PORT             where to listen (3000)
+//   NODE_ENV         "production" needs SESSION_SECRET and sends real email
+//   SESSION_SECRET   a long random text that signs the login cookie
+//   RESEND_API_KEY   key from resend.com, sends the login codes
+//   MAIL_FROM        sender, such as "Flat race <play@example.com>"
+//   TRUST_PROXY      "1" when a host such as Render stands in front (then the visitor's address comes from it)
+import http from 'node:http';
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { WebSocketServer } from 'ws';
+
+const SEATS = 4, FINISH = 3000, COUNTDOWN = 3000, TOP_SPEED = 75, DAY = 86400_000;
+
+/** Sends the code by email, through Resend. */
+async function resend({ key, from }, to, code) {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from, to, subject: `${code} is your Flat race code`, text: `Your code is ${code}. It works for 10 minutes.\n\nIf you didn't ask for it, you can ignore this email.` }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`Resend answered ${res.status}`);
+}
+
+/** Counts events for each key and says no after `most` of them in `per` milliseconds. */
+function limiter(most, per) {
+  const seen = new Map();
+  setInterval(() => { const now = Date.now(); for (const [k, v] of seen) if (v.until < now) seen.delete(k); }, 60_000).unref();
+  return (key) => {
+    const now = Date.now(), v = seen.get(key);
+    if (!v || v.until < now) { seen.set(key, { n: 1, until: now + per }); return true; }
+    return ++v.n <= most;
+  };
+}
+
+export function createServer({ secret, sendCode, secure = false, trustProxy = false }) {
+  const sign = (text) => createHmac('sha256', secret).update(text).digest('base64url');
+  const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+
+  // ── Login ─────────────────────────────────────────────────────────────────
+  // Nothing is stored for good: a code lives 10 minutes in memory, and the login itself is a signed cookie.
+  // The cookie holds a scrambled id and the player's name, never the email address.
+  const codes = new Map();
+  setInterval(() => { for (const [k, v] of codes) if (v.until < Date.now()) codes.delete(k); }, 60_000).unref();
+  const mailOne = limiter(5, 3600_000), mailIp = limiter(15, 3600_000), mailAll = limiter(300, 3600_000), tryIp = limiter(40, 3600_000);
+
+  const token = (user) => { const body = Buffer.from(JSON.stringify(user)).toString('base64url'); return `${body}.${sign('session:' + body)}`; };
+  function userOf(req) {
+    const [body, mac] = (/(?:^|;\s*)race=([^;]+)/.exec(req.headers.cookie ?? '')?.[1] ?? '').split('.');
+    if (!body || !mac || !same(mac, sign('session:' + body))) return null;
+    const user = JSON.parse(Buffer.from(body, 'base64url'));
+    return user.until > Date.now() ? user : null;
+  }
+  const cookie = (value, age) => `race=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure ? '; Secure' : ''}`;
+  const ipOf = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',')[0].trim()) || req.socket.remoteAddress;
+  const cleanEmail = (v) => { const e = String(v ?? '').trim().toLowerCase(); return e.length <= 254 && /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(e) ? e : null; };
+  const cleanName = (v) => String(v ?? '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
+
+  const api = {
+    async 'GET /api/me'(req) { const u = userOf(req); return [200, { name: u?.name ?? null }]; },
+    async 'POST /api/login'(req, body) {
+      const email = cleanEmail(body.email);
+      if (!email) return [400, { error: 'That does not look like an email address.' }];
+      const id = sign('player:' + email);
+      if (!mailIp(ipOf(req)) || !mailOne(id) || !mailAll('all')) return [429, { error: 'Too many codes were asked for. Try again in an hour.' }];
+      const code = String(randomInt(1e6)).padStart(6, '0');
+      codes.set(id, { mac: sign(`code:${id}:${code}`), left: 5, until: Date.now() + 600_000 });
+      try { await sendCode(email, code); } catch (e) {
+        codes.delete(id);
+        console.error('The code could not be sent:', e.message);
+        return [502, { error: 'The email could not be sent. Try again in a moment.' }];
+      }
+      return [200, { ok: true }];
+    },
+    async 'POST /api/verify'(req, body) {
+      const email = cleanEmail(body.email), name = cleanName(body.name), code = String(body.code ?? '').replace(/\s/g, '');
+      if (name.length < 2) return [400, { error: 'Pick a name with at least 2 letters.' }];
+      if (!tryIp(ipOf(req))) return [429, { error: 'Too many tries. Try again in an hour.' }];
+      const id = email && sign('player:' + email), found = id && codes.get(id);
+      if (!found || found.until < Date.now() || found.left-- <= 0) return [400, { error: 'This code no longer works. Ask for a new one.' }];
+      if (!same(found.mac, sign(`code:${id}:${code}`))) return [400, { error: 'That is not the code from the email.' }];
+      codes.delete(id);
+      return [200, { name }, { 'set-cookie': cookie(token({ id: id.slice(0, 22), name, until: Date.now() + 30 * DAY }), 30 * 86400) }];
+    },
+    async 'POST /api/logout'() { return [200, { ok: true }, { 'set-cookie': cookie('', 0) }]; },
+  };
+
+  const HEADERS = {
+    'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin',
+    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net; frame-ancestors 'none'",
+  };
+  async function readBody(req) {
+    let text = '';
+    for await (const part of req) if ((text += part).length > 2000) throw new Error('too long');
+    const body = JSON.parse(text || '{}');
+    if (!body || typeof body !== 'object') throw new Error('not an object');
+    return body;
+  }
+  const server = http.createServer(async (req, res) => {
+    const path = req.url.split('?')[0];
+    const send = (status, body, more) => { res.writeHead(status, { ...HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store', ...more }); res.end(JSON.stringify(body)); };
+    try {
+      if (req.method === 'GET' && path === '/') {
+        const page = await readFile(new URL('index.html', import.meta.url));
+        res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+        return res.end(page);
+      }
+      if (path === '/healthz') return send(200, { ok: true });
+      const run = Object.hasOwn(api, `${req.method} ${path}`) && api[`${req.method} ${path}`];
+      if (!run) return send(404, { error: 'Not found' });
+      if (req.method === 'POST' && !req.headers['content-type']?.startsWith('application/json')) return send(415, { error: 'Send JSON' });
+      let body = {};
+      if (req.method === 'POST') try { body = await readBody(req); } catch { return send(400, { error: 'Bad request' }); }
+      send(...await run(req, body));
+    } catch (e) {
+      console.error(e);
+      if (!res.headersSent) send(500, { error: 'Something went wrong' }); else res.end();
+    }
+  });
+
+  // ── Rooms ─────────────────────────────────────────────────────────────────
+  // Every player drives their own car and tells the others where it is. The host also drives the empty seats.
+  const rooms = new Map(), wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
+  const joinIp = limiter(60, 600_000);
+  server.on('upgrade', (req, socket, head) => {
+    const user = userOf(req);
+    let origin = null;
+    try { origin = new URL(req.headers.origin).host; } catch { /* no origin */ }
+    if (req.url !== '/ws' || !user || origin !== req.headers.host) return socket.end(`HTTP/1.1 ${user ? 403 : 401} No\r\nConnection: close\r\n\r\n`);
+    wss.handleUpgrade(req, socket, head, (ws) => welcome(ws, user, ipOf(req)));
+  });
+
+  const tell = (ws, msg) => { if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(msg)); };
+  const all = (room, msg, except) => { for (const p of room.players.values()) if (p !== except) tell(p.ws, msg); };
+  const news = (room) => { for (const p of room.players.values()) tell(p.ws, {
+    t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing],
+    players: [...room.players.values()].map((o) => ({ seat: o.seat, name: o.name })),
+  }); };
+
+  function open() {
+    const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    let code;
+    do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
+    const room = { code, players: new Map(), host: 0, state: 'lobby', racing: new Set(), done: new Map(), last: new Map(), goAt: 0, timer: null };
+    rooms.set(code, room);
+    return room;
+  }
+  function enter(p, room) {
+    if (room.players.size >= SEATS) return tell(p.ws, { t: 'error', text: 'This room is full.' });
+    // A newcomer does not take a seat that the computer is driving in a running race: they wait for the next one.
+    leave(p);
+    p.seat = 0;
+    while (room.players.has(p.seat)) p.seat++;
+    p.room = room;
+    if (!room.players.size) room.host = p.seat;
+    room.players.set(p.seat, p);
+    news(room);
+  }
+  function leave(p) {
+    const room = p.room;
+    if (!room) return;
+    p.room = null;
+    room.players.delete(p.seat);
+    room.racing.delete(p.seat);
+    if (!room.players.size) { clearTimeout(room.timer); rooms.delete(room.code); return; }
+    if (room.host === p.seat) room.host = [...room.racing, ...room.players.keys()][0];
+    news(room);
+    settle(room);
+  }
+  /** Opens the lobby again when every player who races is through. */
+  function settle(room) {
+    if (room.state === 'race' && [...room.racing].every((seat) => room.done.has(seat))) lobby(room);
+  }
+  function lobby(room) {
+    clearTimeout(room.timer);
+    room.state = 'lobby';
+    room.racing.clear();
+    news(room);
+  }
+  const inside = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+  /** May this player speak for this car? */
+  const drives = (p, seat) => p.room.racing.has(p.seat) && (seat === p.seat || (p.room.host === p.seat && inside(seat, 0, SEATS - 1) && Number.isInteger(seat) && !p.room.racing.has(seat)));
+  const possible = (room, s) => s <= Math.max(0, Date.now() - room.goAt + 500) / 1000 * TOP_SPEED;
+
+  const talk = {
+    create(p) { leave(p); enter(p, open()); },
+    join(p, m) {
+      if (!joinIp(p.ip)) return tell(p.ws, { t: 'error', text: 'Too many tries. Wait a few minutes.' });
+      const room = rooms.get(String(m.code ?? '').trim().toUpperCase());
+      if (!room) return tell(p.ws, { t: 'error', text: 'There is no room with this code.' });
+      if (room !== p.room) enter(p, room);
+    },
+    leave(p) { leave(p); tell(p.ws, { t: 'left' }); },
+    start(p) {
+      const room = p.room;
+      if (!room || room.host !== p.seat || room.state !== 'lobby') return;
+      room.state = 'race';
+      room.racing = new Set(room.players.keys());
+      room.done.clear(); room.last.clear();
+      room.goAt = Date.now() + COUNTDOWN;
+      clearTimeout(room.timer);
+      room.timer = setTimeout(() => lobby(room), 5 * 60_000);
+      news(room);
+      all(room, { t: 'go' });
+    },
+    /** Where cars are: [seat, d, s, psi, u, w, steer] each. */
+    cars(p, m) {
+      if (p.room?.state !== 'race' || !Array.isArray(m.c) || m.c.length > SEATS) return;
+      const good = m.c.filter((c) => Array.isArray(c) && c.length === 7 && drives(p, c[0]) && inside(c[1], -9, 9) && inside(c[2], -200, 3700)
+        && inside(c[3], -100, 100) && inside(c[4], -20, 80) && inside(c[5], -60, 60) && inside(c[6], -1, 1) && possible(p.room, c[2]));
+      for (const c of good) p.room.last.set(c[0], c[2]);
+      if (good.length) all(p.room, { t: 'cars', c: good }, p);
+    },
+    done(p, m) {
+      const room = p.room;
+      if (room?.state !== 'race' || !drives(p, m.seat) || room.done.has(m.seat)) return;
+      const clock = (Date.now() - room.goAt) / 1000;
+      if (!inside(m.time, FINISH / TOP_SPEED, clock + 1.5) || m.time < clock - 5 || !((room.last.get(m.seat) ?? 0) > FINISH - 100)) return;
+      room.done.set(m.seat, m.time);
+      all(room, { t: 'done', seat: m.seat, time: m.time }, p);
+      if (room.racing.has(m.seat) && [...room.done.keys()].filter((s) => room.racing.has(s)).length === 1) {
+        clearTimeout(room.timer);
+        room.timer = setTimeout(() => lobby(room), 60_000);       // the rest get another minute
+      }
+      settle(room);
+    },
+  };
+  function welcome(ws, user, ip) {
+    const p = { ws, ip, name: user.name, seat: 0, room: null };
+    let budget = 80, at = Date.now();
+    ws.alive = true;
+    ws.on('pong', () => { ws.alive = true; });
+    ws.on('error', () => {});
+    ws.on('close', () => leave(p));
+    ws.on('message', (data, binary) => {
+      const now = Date.now();
+      budget = Math.min(80, budget + (now - at) * 0.04); at = now;     // 40 messages a second
+      if (binary || --budget < 0) return ws.close(1008, 'too much');
+      let m;
+      try { m = JSON.parse(data); } catch { return; }
+      if (m && typeof m.t === 'string' && Object.hasOwn(talk, m.t)) talk[m.t](p, m);
+    });
+    tell(ws, { t: 'hello', name: user.name });
+  }
+  const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, 20_000);
+  server.on('close', () => clearInterval(pulse));
+  server.rooms = rooms;
+  server.stop = () => { for (const ws of wss.clients) ws.terminate(); server.close(); };
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+  const { PORT = 3000, NODE_ENV, SESSION_SECRET, RESEND_API_KEY, MAIL_FROM, TRUST_PROXY } = process.env;
+  const live = NODE_ENV === 'production';
+  if (live && !(SESSION_SECRET?.length >= 32 && RESEND_API_KEY && MAIL_FROM)) {
+    console.error('In production, set SESSION_SECRET (32 letters or more), RESEND_API_KEY and MAIL_FROM.');
+    process.exit(1);
+  }
+  const mail = RESEND_API_KEY && MAIL_FROM
+    ? (to, code) => resend({ key: RESEND_API_KEY, from: MAIL_FROM }, to, code)
+    : async (to, code) => console.log(`\n  No email is set up, so here is the code for ${to}: ${code}\n`);
+  createServer({ secret: SESSION_SECRET || randomBytes(32).toString('hex'), sendCode: mail, secure: live, trustProxy: TRUST_PROXY === '1' })
+    .listen(PORT, () => console.log(`Flat race is on http://localhost:${PORT}`));
+}

@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { WebSocket } from 'ws';
+import { createServer } from './server.js';
+
+async function setup(t) {
+  const mails = [];
+  const server = createServer({ secret: 'test-secret', sendCode: async (to, code) => { if (to.startsWith('broken')) throw new Error('no mail'); mails.push([to, code]); } });
+  await new Promise((r) => server.listen(0, r));
+  t.after(() => server.stop());
+  const host = `localhost:${server.address().port}`;
+  const post = (path, body, headers) => fetch(`http://${host}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const login = async (n) => {
+    const email = `${n}@example.com`;
+    await post('/api/login', { email });
+    const res = await post('/api/verify', { email, code: mails.at(-1)[1], name: n });
+    assert.equal(res.status, 200);
+    return res.headers.get('set-cookie').split(';')[0];
+  };
+  const connect = (cookie, origin = `http://${host}`) => new Promise((ok, no) => {
+    const ws = new WebSocket(`ws://${host}/ws`, { headers: { cookie }, origin }), got = [], wait = [];
+    ws.on('message', (d) => { got.push(JSON.parse(d)); wait.splice(0).forEach((f) => f()); });
+    ws.on('error', no);
+    ws.on('open', () => ok({
+      ws, got, say: (m) => ws.send(JSON.stringify(m)),
+      async next(pick) { for (;;) { const i = got.findIndex(pick); if (i >= 0) return got.splice(0, i + 1).at(-1); await new Promise((r, f) => { const x = setTimeout(() => f(new Error('nothing came')), 2000); wait.push(() => { clearTimeout(x); r(); }); }); } },
+    }));
+  });
+  return { server, host, mails, post, login, connect };
+}
+const quiet = () => new Promise((r) => setTimeout(r, 80));
+
+test('a code from the email signs a player in, once', async (t) => {
+  const { host, mails, post } = await setup(t), email = 'Ana@Example.com ';
+  assert.equal((await post('/api/login', { email })).status, 200);
+  const [to, code] = mails[0];
+  assert.equal(to, 'ana@example.com');
+  assert.match(code, /^\d{6}$/);
+  const res = await post('/api/verify', { email, code, name: ' Ana ' }), cookie = res.headers.get('set-cookie');
+  assert.match(cookie, /HttpOnly; SameSite=Lax/);
+  assert.ok(!Buffer.from(cookie.slice(5).split('.')[0], 'base64url').toString().includes('example'));
+  const me = (c) => fetch(`http://${host}/api/me`, { headers: { cookie: c } }).then((r) => r.json());
+  assert.deepEqual(await me(cookie.split(';')[0]), { name: 'Ana' });
+  assert.deepEqual(await me(cookie.split(';')[0] + 'x'), { name: null });
+  assert.equal((await post('/api/verify', { email, code, name: 'Ana' })).status, 400);
+});
+
+test('a code dies after five wrong tries', async (t) => {
+  const { mails, post } = await setup(t), email = 'a@example.com';
+  await post('/api/login', { email });
+  const code = mails[0][1], wrong = code === '000000' ? '000001' : '000000';
+  for (let i = 0; i < 5; i++) assert.equal((await post('/api/verify', { email, code: wrong, name: 'Ana' })).status, 400);
+  assert.equal((await post('/api/verify', { email, code, name: 'Ana' })).status, 400);
+});
+
+test('bad addresses, too many codes and failed emails are refused', async (t) => {
+  const { post, mails } = await setup(t);
+  for (const email of ['', 'nope', 'a@b', 'a@example.com, b@example.com', null]) assert.equal((await post('/api/login', { email })).status, 400);
+  for (let i = 0; i < 5; i++) assert.equal((await post('/api/login', { email: 'a@example.com' })).status, 200);
+  assert.equal((await post('/api/login', { email: 'a@example.com' })).status, 429);
+  assert.equal(mails.length, 5);
+  assert.equal((await post('/api/login', { email: 'broken@example.com' })).status, 502);
+  assert.equal((await post('/api/login', {}, { 'content-type': 'text/plain' })).status, 415);
+});
+
+test('only signed in players on our own page get a connection', async (t) => {
+  const { login, connect } = await setup(t), cookie = await login('ana');
+  await assert.rejects(connect(''));
+  await assert.rejects(connect(cookie, 'https://evil.example'));
+  assert.equal((await (await connect(cookie)).next((m) => m.t === 'hello')).name, 'ana');
+});
+
+test('friends share a room, race and see each other', async (t) => {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code: 'XXXXX0' });
+  await b.next((m) => m.t === 'error');
+  b.say({ t: 'join', code: code.toLowerCase() });
+  const room = await b.next((m) => m.t === 'room');
+  assert.deepEqual([room.seat, room.host, room.players.map((p) => p.name)], [1, 0, ['ana', 'bo']]);
+  b.say({ t: 'start' });
+  await quiet();
+  assert.equal(server.rooms.get(code).state, 'lobby');             // only the host starts
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  const at = (seat, s = -20) => [seat, 1, s, 0, 10, 0, 0];
+  a.say({ t: 'cars', c: [at(0), at(1), at(2)] });                  // own car, someone else's, an empty seat
+  assert.deepEqual((await b.next((m) => m.t === 'cars')).c.map((c) => c[0]), [0, 2]);
+  b.say({ t: 'cars', c: [at(1, 2990), at(2), [1, 'x', 0, 0, 0, 0, 0]] });   // too far too soon, not the host, nonsense
+  b.say({ t: 'done', seat: 1, time: 1 });
+  await quiet();
+  assert.ok(!a.got.some((m) => m.t === 'cars' || m.t === 'done'));
+  a.ws.close();                                                     // the host leaves: the other one takes over
+  assert.equal((await b.next((m) => m.t === 'room' && m.host === 1)).state, 'race');
+  b.say({ t: 'cars', c: [at(0)] });
+  b.say({ t: 'leave' });
+  await b.next((m) => m.t === 'left');
+  assert.equal(server.rooms.size, 0);
+});
+
+test('finishing counts, ends the race and opens the lobby', async (t) => {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code });
+  await b.next((m) => m.t === 'room');
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  server.rooms.get(code).goAt = Date.now() - 60_000;                // a minute later
+  for (const [p, seat] of [[a, 0], [b, 1]]) { p.say({ t: 'cars', c: [[seat, 0, 2999, 0, 50, 0, 0]] }); p.say({ t: 'done', seat, time: 59 + seat }); }
+  assert.equal((await b.next((m) => m.t === 'done')).time, 59);
+  assert.deepEqual((await b.next((m) => m.t === 'room' && m.state === 'lobby')).racing, []);
+});
+
+test('a fifth player finds the room full', async (t) => {
+  const { login, connect } = await setup(t), a = await connect(await login('p0'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  for (let i = 1; i < 5; i++) {
+    const p = await connect(await login('p' + i));
+    p.say({ t: 'join', code });
+    assert.equal((await p.next((m) => m.t === 'room' || m.t === 'error')).t, i < 4 ? 'room' : 'error');
+  }
+});

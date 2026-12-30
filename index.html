@@ -1,0 +1,1357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat race</title>
+<style>
+  :root { --ink: #16324a; --soft: #5b7389; --paper: #ffffffd9; --red: #d8382b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fc3ec; color: var(--ink);
+    font: 500 15px/1.4 "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+  canvas { position: fixed; inset: 0; display: block; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  #track { position: fixed; top: 22px; left: 24px; right: 270px; max-width: 760px; height: 14px; }
+  #track::before { content: ""; position: absolute; top: 6px; left: 0; right: 0; height: 2px; background: var(--ink); opacity: .35; }
+  #track i { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; border: 2px solid #fff; }
+  #track i.me { top: -1px; width: 16px; height: 16px; margin-left: -8px; }
+
+  #speed { position: fixed; left: 24px; bottom: 16px; line-height: .9; }
+  #speed b { font-size: 84px; font-weight: 700; letter-spacing: -.04em; }
+  #speed span { font-size: 18px; margin-left: 6px; }
+  #race { position: fixed; right: 24px; bottom: 20px; text-align: right; font-size: 18px; }
+  #race b { display: block; font-size: 40px; line-height: 1; }
+
+  #words { position: fixed; top: 16px; right: 16px; width: 224px; padding: 12px 14px; background: var(--paper); border-radius: 4px; font-size: 14px; }
+  #words button { display: flex; gap: 10px; width: 100%; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  #words button::before { content: ""; flex: none; width: 12px; height: 12px; margin-top: 4px; border: 2px solid var(--ink); border-radius: 2px; }
+  #words button[aria-pressed="true"]::before { background: var(--ink); }
+  #words button[aria-pressed="false"] { color: var(--soft); }
+  button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+  #count { position: fixed; top: 6%; left: 0; right: 0; text-align: center; font-size: 120px; font-weight: 700; line-height: 1; pointer-events: none; }
+  #card { position: fixed; left: 24px; top: 50%; transform: translateY(-50%); width: min(380px, calc(100vw - 48px)); padding: 28px; background: var(--paper); border-radius: 4px; }
+  #card h1 { margin: 0 0 6px; font-size: 44px; line-height: 1; letter-spacing: -.03em; }
+  #card p { margin: 0 0 16px; }
+  #card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 20px; }
+  #card dt { font-weight: 700; } #card dd { margin: 0; color: var(--soft); }
+  #card form { display: grid; gap: 10px; }
+  #card label { display: grid; gap: 4px; font-size: 14px; color: var(--soft); }
+  #card input { width: 100%; padding: 10px 12px; border: 2px solid #b9c8d6; border-radius: 3px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+  #card input:focus { outline: none; border-color: var(--ink); }
+  #card button { padding: 11px 18px; border: 0; border-radius: 3px; background: var(--red); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  #card button.plain { background: none; color: var(--ink); padding: 11px 6px; text-decoration: underline; text-underline-offset: 3px; }
+  #card button:disabled { background: var(--soft); cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #oops { color: #a8231a; font-weight: 600; } #oops:empty { display: none; }
+  #code { font-size: 38px; font-weight: 700; letter-spacing: .14em; line-height: 1.1; user-select: all; }
+  #seats { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; gap: 8px; }
+  #seats li { display: flex; gap: 10px; align-items: center; }
+  #seats li::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
+  #seats li.empty { color: var(--soft); } #seats span { margin-left: auto; color: var(--soft); }
+  .tag { position: fixed; top: 0; left: 0; padding: 1px 8px; border-radius: 3px; background: var(--paper); font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; will-change: transform; }
+  [hidden] { display: none !important; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.185.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.185.1/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="track" aria-hidden="true"></div>
+<div id="speed" class="num"><b>0</b><span>mph</span></div>
+<div id="race" class="num"><b></b><span></span></div>
+<div id="words"></div>
+<div id="count" role="status"></div>
+<div id="card">
+  <h1>Flat race</h1>
+  <p id="say">Three rivals, three kilometres of snow.</p>
+  <p id="oops" role="alert"></p>
+  <div data-view="home">
+    <dl>
+      <dt>&uarr; &darr;</dt><dd>gas, brake</dd>
+      <dt>&larr; &rarr;</dt><dd>steer</dd>
+      <dt>Space</dt><dd>handbrake</dd>
+      <dt>R</dt><dd>start again</dd>
+      <dt>M</dt><dd>sound on or off</dd>
+      <dt>H</dt><dd>hide the switches</dd>
+    </dl>
+    <div class="row"><button id="go" disabled>Loading&hellip;</button><button id="friends" class="plain" hidden>Race friends</button></div>
+  </div>
+  <form data-view="email" hidden>
+    <label>Your email<input name="email" type="email" autocomplete="email" required></label>
+    <div class="row"><button>Send me a code</button><button type="button" class="plain" data-home>Back</button></div>
+  </form>
+  <form data-view="verify" hidden>
+    <label>Code from the email<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" title="Six digits" required></label>
+    <label>Your name in the race<input name="name" minlength="2" maxlength="16" autocomplete="nickname" required></label>
+    <div class="row"><button>Sign in</button><button type="button" class="plain" data-go="email">Other email</button></div>
+  </form>
+  <div data-view="online" hidden>
+    <form id="join">
+      <button type="button" id="create">Open a room</button>
+      <label>or type a friend's room code<input name="room" maxlength="5" autocomplete="off" autocapitalize="characters" required></label>
+      <div class="row"><button>Join</button><button type="button" class="plain" data-home>Back</button><button type="button" class="plain" id="out">Sign out</button></div>
+    </form>
+  </div>
+  <div data-view="lobby" hidden>
+    <div id="code"></div>
+    <ul id="seats"></ul>
+    <div class="row"><button id="begin">Start the race</button><button class="plain" id="copy">Copy link</button><button class="plain" id="quit">Leave</button></div>
+  </div>
+</div>
+
+<script type="module" onerror="document.getElementById('say').textContent = 'three.js could not be loaded. The game needs an internet connection the first time it runs.'">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+const $ = (id) => document.getElementById(id);
+const { sin, cos, abs, min, max, PI, floor, sqrt, hypot, exp, sign } = Math;
+const clamp = (x, a, b) => min(b, max(a, x));
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+/** A repeatable random generator, so the forest is the same on every load. */
+function dice(seed) {
+  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ── Noise ───────────────────────────────────────────────────────────────────
+const GRID_N = 256, grid = new Float32Array(GRID_N * GRID_N);
+{ const rnd = dice(11); for (let i = 0; i < grid.length; i++) grid[i] = rnd(); }
+/** Value noise from 0 to 1. It repeats every `wrap` units (at most 256, a power of two). */
+function noise(x, y, wrap = GRID_N) {
+  const xi = floor(x), yi = floor(y), w = wrap - 1;
+  let u = x - xi, v = y - yi;
+  u *= u * (3 - 2 * u); v *= v * (3 - 2 * v);
+  const x0 = xi & w, x1 = (xi + 1) & w, y0 = (yi & w) * GRID_N, y1 = ((yi + 1) & w) * GRID_N;
+  const a = grid[y0 + x0], b = grid[y0 + x1], c = grid[y1 + x0], d = grid[y1 + x1];
+  return a + (b - a) * u + (c - a + (a - b - c + d) * u) * v;
+}
+/** Four octaves of noise, from 0 to 1. */
+function fbm(x, y) {
+  return (noise(x, y) * 8 + noise(x * 2 + 17, y * 2 + 5) * 4 + noise(x * 4 + 31, y * 4 + 71) * 2 + noise(x * 8 + 3, y * 8 + 47)) / 15;
+}
+
+// ── The course ──────────────────────────────────────────────────────────────
+// Every place is (d, s): s metres along the road, d metres to the right of its middle.
+const ROAD = 4;                      // half the road's width
+const FIELD = 150;                   // how far the snow strip reaches to each side
+const S0 = -200, S1 = 3700;          // the part of the road that has a course
+const FINISH = 3000;
+const LAKE = { d: 75, s: 1300, rd: 48, rs: 95, y: 1 };
+
+const heading = (s) => smooth(0, 260, s) * (0.6 * sin(s / 230) + 0.25 * sin(s / 90 + 0.7));
+const path = [];                     // one entry a metre: x, z, heading, bend
+for (let s = S0, x = 0, z = -S0; s <= S1; s++) {
+  const a = heading(s);
+  path.push({ x, z, a, k: heading(s + 0.5) - heading(s - 0.5) });
+  x += sin(a); z -= cos(a);
+}
+/** The road's middle at s, and its bend k (1/radius, right is positive). */
+function road(s) {
+  const f = clamp(s - S0, 0, path.length - 1.001), i = floor(f), t = f - i, p = path[i], q = path[i + 1];
+  return { x: mix(p.x, q.x, t), z: mix(p.z, q.z, t), a: mix(p.a, q.a, t), k: mix(p.k, q.k, t) };
+}
+
+/** How far a place is from the middle of the lake: 1 is the shore. */
+const lakeAt = (d, s) => hypot((d - LAKE.d) / LAKE.rd, (s - LAKE.s) / LAKE.rs);
+
+/** The flat snow of the plain race. */
+function flat(d, s) {
+  const hill = 2.6 + 1.6 * sin(s / 95) + 0.9 * sin(s / 41 + 1);
+  const edge = max(smooth(70, FIELD, abs(d)), smooth(3250, 3480, s), smooth(-60, -160, s));
+  return mix(LAKE.y, mix(hill, -1, edge), smooth(1.04, 1.35, lakeAt(d, s)));
+}
+
+/** How deep the fresh snow lies on top: crumbs on the road, a ploughed bank on each side, drifts in the fields. */
+function depth(d, s) {
+  const a = abs(d);
+  if (a < 3.9) return fbm(d * 1.6, s * 1.6) * 0.03;
+  const side = d < 0 ? 40 : 90;
+  const foot = a + (noise(s * 0.55, side) - 0.5) * 0.7;
+  const tall = mix(0.6, 1.35, noise(s / 9, side + 7)) * (0.62 + 0.76 * fbm(d * 0.8 + 50, s * 0.8));
+  const bank = smooth(4.1, 5.5, foot) * tall * (1 - 0.35 * smooth(6, 9, a));
+  const drift = smooth(6, 14, a) * (2.6 * max(0, fbm(d / 21 + 9, s / 21) - 0.22) + 0.22 * fbm(d / 2.6, s / 2.6));
+  return fbm(d * 1.6, s * 1.6) * 0.03 + (bank + drift) * (1 - smooth(95, 138, a)) * smooth(1.02, 1.3, lakeAt(d, s)) * (1 - smooth(3200, 3400, s));
+}
+let deep = 0;                        // 1 when the deep snow is on
+/** Height of the ground. Everything that stands on the snow asks this function. */
+const ground = (d, s) => flat(d, s) + (deep && depth(d, s));
+/** What carries a car: it ploughs through a snow bank instead of climbing it. */
+const firm = (d, s) => flat(d, s) + (deep && min(depth(d, s), 0.2));
+
+/** World position of (d, s), lifted up from the ground. */
+function place(d, s, up = 0, out = new THREE.Vector3()) {
+  const r = road(s);
+  return out.set(r.x + cos(r.a) * d, ground(d, s) + up, r.z + sin(r.a) * d);
+}
+
+// ── Picture ─────────────────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+let sharp = min(devicePixelRatio, 2);
+renderer.setPixelRatio(sharp);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#8fc3ec');
+const camera = new THREE.PerspectiveCamera(50, 1, 0.2, 6000);
+
+const lamp = new THREE.DirectionalLight();   // the white lamp from above, or the low sun
+const soft = new THREE.HemisphereLight();    // the soft light from everywhere
+scene.add(lamp, lamp.target, soft);
+/** Where the low sun stands: 24 degrees high, 50 degrees to the right of the start. */
+const SUN = new THREE.Vector3(0.7, 0.407, -0.587).normalize();
+
+let composer = null, graded = false;         // passes after the 3D picture, see Color grade
+/** Draws one picture. */
+function draw() {
+  pressMarks();
+  showSnow();
+  if (graded) composer.render(); else renderer.render(scene, camera);
+}
+function resize() {
+  renderer.setPixelRatio(sharp);
+  renderer.setSize(innerWidth, innerHeight);
+  composer?.setPixelRatio(sharp);
+  composer?.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// ── Sky and haze ────────────────────────────────────────────────────────────
+// One function gives the colour of the sky in a direction. The haze uses it too, so far things melt into it.
+const SKY = /* glsl */`
+  const vec3 SUN = vec3(${SUN.toArray().map((v) => v.toFixed(5)).join(', ')});
+  vec3 skyColor(vec3 v) {
+    float sun = max(dot(v, SUN), 0.0);
+    float side = pow(max(dot(normalize(v.xz + 1e-5), normalize(SUN.xz)), 0.0), 3.0);
+    vec3 low = mix(vec3(0.50, 0.66, 0.84), vec3(1.0, 0.70, 0.44), side * 0.8);
+    vec3 c = mix(low, vec3(0.07, 0.22, 0.52), 1.0 - exp(-max(v.y, 0.0) * 3.6));
+    return c + vec3(1.0, 0.62, 0.30) * (pow(sun, 90.0) * 0.6 + pow(sun, 9.0) * 0.16);
+  }`;
+THREE.ShaderChunk.fog_pars_fragment += `\n#ifdef USE_FOG\n${SKY}\n#endif\n`;
+THREE.ShaderChunk.fog_fragment = /* glsl */`
+  #ifdef USE_FOG
+    vec3 hazeDir = normalize((vec4(-vViewPosition, 0.0) * viewMatrix).xyz);
+    hazeDir = normalize(vec3(hazeDir.x, max(hazeDir.y, 0.0) * 0.5, hazeDir.z));
+    float haze = 1.0 - exp(-vFogDepth * fogDensity);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(skyColor(hazeDir), 1.0)).rgb, haze);
+  #endif`;
+scene.fog = new THREE.FogExp2('#ffffff', 0);
+const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `${SKY}
+    varying vec3 vDir;
+    void main() {
+      vec3 v = normalize(vDir);
+      gl_FragColor = vec4(skyColor(v) + vec3(1.0, 0.8, 0.5) * 9.0 * smoothstep(0.99965, 0.9999, dot(v, SUN)), 1.0);
+      #include <colorspace_fragment>
+    }`,
+}));
+sky.renderOrder = -1;
+
+// ── Materials: all flat, all roughness 1 ────────────────────────────────────
+const matte = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0, ...more });
+const mat = {
+  snow: matte('#ffffff'),
+  ice: matte('#b9d9ec'),
+  tree: matte('#ffffff', { vertexColors: true, flatShading: true }),
+  rock: matte('#8a95a1', { flatShading: true }),
+  mountain: matte('#e9f1f8', { flatShading: true }),
+  bumper: matte('#9aa4ad'),
+  glass: matte('#22313f', { side: THREE.DoubleSide }),
+  rubber: matte('#1d2126'),
+  trim: matte('#2b3138'),
+  hub: matte('#dfe4e8'),
+  headlight: matte('#fff6d8', { emissive: '#fff1c4', emissiveIntensity: 0.4 }),
+  taillight: matte('#c01a16', { emissive: '#ff2a1c', emissiveIntensity: 0.25 }),
+  pole: matte('#e8622c'),
+};
+
+// ── Ground ──────────────────────────────────────────────────────────────────
+const SNOW = new THREE.Color('#f7fafc'), PACKED = new THREE.Color('#d3dfe9');
+
+/** A small picture of snow grains that repeats: slopes in red and green, height in blue. */
+function grainTexture() {
+  const N = 256, h = new Float32Array(N * N), px = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = 0;
+    for (let p = 8, a = 0.5; p <= 128; p *= 2, a *= 0.55) v += a * noise((x / N) * p, (y / N) * p, p);
+    h[y * N + x] = v;
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const at = (i, j) => h[((y + j) & (N - 1)) * N + ((x + i) & (N - 1))], i = (y * N + x) * 4;
+    px[i] = clamp(128 + (at(1, 0) - at(-1, 0)) * 700, 0, 255);
+    px[i + 1] = clamp(128 + (at(0, 1) - at(0, -1)) * 700, 0, 255);
+    px[i + 2] = clamp(at(0, 0) * 235, 0, 255);
+    px[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(px, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+
+// ── Tire marks ──────────────────────────────────────────────────────────────
+// The whole road is unrolled into one picture: 8 lanes of 460 m side by side, each 12.8 m wide.
+// Every wheel draws into it. Red is how deep the snow is pressed, green the loose snow pushed up beside it.
+const LANES = 8, LANE_LEN = 460, LANE_W = 12.8, LANE_S0 = -100;
+const marks = {
+  map: new THREE.WebGLRenderTarget(4096, 4096, { format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }),
+  scene: new THREE.Scene(), eye: new THREE.Camera(), todo: [], wipe: true, MAX: 2048,
+};
+{
+  const g = new THREE.BufferGeometry(), n = marks.MAX * 4, idx = [];
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  g.setAttribute('across', new THREE.BufferAttribute(new Float32Array(n * 3), 3));   // metres from the middle, half width, pressure
+  for (let i = 0; i < n; i += 4) idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+  g.setIndex(idx);
+  marks.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true,
+    blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    vertexShader: 'attribute vec3 across; varying vec3 vA; void main() { vA = across; gl_Position = vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 vA;
+      void main() {
+        float x = abs(vA.x);
+        float press = 1.0 - smoothstep(vA.y - 0.03, vA.y + 0.03, x);
+        float rim = smoothstep(vA.y, vA.y + 0.05, x) * (1.0 - smoothstep(vA.y + 0.05, vA.y + 0.15, x));
+        gl_FragColor = vec4(press * vA.z, rim * vA.z, 0.0, 1.0);
+      }`,
+  }));
+  marks.mesh.frustumCulled = false;
+  marks.scene.add(marks.mesh);
+}
+/** Remembers one piece of a mark, from (d0, s0) to (d1, s1). */
+function addMark(d0, s0, d1, s1, half, press) {
+  const l = hypot(d1 - d0, s1 - s0);
+  if (l < 0.02 || l > 6) return l > 6;
+  const nx = (s1 - s0) / l, ny = -(d1 - d0) / l, w = half + 0.16;
+  const a = floor((s0 - LANE_S0) / LANE_LEN), b = floor((s1 - LANE_S0) / LANE_LEN);
+  for (const lane of a === b ? [a] : [a, b]) marks.todo.push([lane, d0, s0, d1, s1, nx * w, ny * w, w, half, press]);
+  return true;
+}
+/** Draws the new marks into the picture. */
+function pressMarks() {
+  if (!marks.wipe && !marks.todo.length) return;
+  const auto = renderer.autoClear;
+  renderer.autoClear = false;
+  renderer.setRenderTarget(marks.map);
+  if (marks.wipe) { renderer.setClearColor(0, 0); renderer.clear(); marks.wipe = false; }
+  const { position: P, across: A } = marks.mesh.geometry.attributes;
+  while (marks.todo.length) {
+    const part = marks.todo.splice(0, marks.MAX);
+    part.forEach(([lane, d0, s0, d1, s1, wx, wy, w, half, press], i) => {
+      const put = (j, d, s, e) => {
+        P.setXYZ(i * 4 + j, ((lane + d / LANE_W + 0.5) / LANES) * 2 - 1, ((s - LANE_S0) / LANE_LEN - lane) * 2 - 1, 0);
+        A.setXYZ(i * 4 + j, e * w, half, press);
+      };
+      put(0, d0 - wx, s0 - wy, -1); put(1, d0 + wx, s0 + wy, 1); put(2, d1 - wx, s1 - wy, -1); put(3, d1 + wx, s1 + wy, 1);
+    });
+    P.needsUpdate = A.needsUpdate = true;
+    marks.mesh.geometry.setDrawRange(0, part.length * 6);
+    renderer.render(marks.scene, marks.eye);
+  }
+  renderer.setRenderTarget(null);
+  renderer.autoClear = auto;
+}
+
+// ── Snow shader ─────────────────────────────────────────────────────────────
+const snowUniforms = {
+  uDeep: { value: 0 }, uMarks: { value: 0 }, uShade: { value: 0 },
+  uMap: { value: marks.map.texture }, uGrain: { value: grainTexture() },
+  uCars: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },   // d, s and angle of every car
+  uSnow: { value: SNOW }, uPacked: { value: PACKED },
+};
+mat.snow.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, snowUniforms);
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec2 ds; varying vec2 vDs; varying vec2 vXz;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDs = ds; vXz = position.xz;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', /* glsl */`#include <common>
+      uniform float uDeep, uMarks, uShade;
+      uniform sampler2D uMap, uGrain;
+      uniform vec3 uCars[4], uSnow, uPacked;
+      varying vec2 vDs, vXz;
+      // Pressed depth and pushed up snow at a place on the road.
+      vec2 markAt(vec2 p) {
+        if (abs(p.x) > 6.35) return vec2(0.0);
+        float q = (p.y - (${LANE_S0.toFixed(1)})) / ${LANE_LEN.toFixed(1)}, lane = floor(q);
+        return texture2D(uMap, vec2((lane + p.x / ${LANE_W.toFixed(1)} + 0.5) / ${LANES.toFixed(1)}, q - lane)).rg;
+      }
+      float heightOf(vec2 m) { return m.y * 0.035 - m.x * 0.055; }
+      vec2 gMark; float gFine;`)
+    .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+      float side = abs(vDs.x);
+      vec3 grainA = texture2D(uGrain, vXz / 2.7).rgb, grainB = texture2D(uGrain, vXz / 23.0).rgb;
+      float wobble = (grainA.b - 0.5) * 0.5 + (grainB.b - 0.5) * 0.7;
+      float onRoad = mix(1.0 - step(${ROAD.toFixed(1)}, side), 1.0 - smoothstep(3.7, 4.35, side + wobble), uDeep);
+      vec3 fresh = mix(uSnow, mix(vec3(0.80, 0.87, 0.95), vec3(0.97, 0.98, 1.0), smoothstep(0.3, 0.62, grainB.b * 0.65 + grainA.b * 0.35)), uDeep);
+      vec3 packed_ = uPacked * mix(1.0, 0.86 + 0.26 * grainA.b, uDeep);
+      vec3 snowCol = mix(fresh, packed_, onRoad);
+      // Snow in the crease at the foot of the bank gets less light.
+      float crease = (side - 4.4 + wobble) / 0.42;
+      snowCol *= 1.0 - uDeep * 0.2 * exp(-crease * crease);
+      // Marks: read three places across, as wide as one point on the screen, so they do not flicker far away.
+      float foot = length(vec2(dFdx(vDs.x), dFdy(vDs.x))), long_ = length(vec2(dFdx(vDs.y), dFdy(vDs.y)));
+      gFine = 1.0 - smoothstep(0.02, 0.12, foot);
+      gMark = (markAt(vDs) * 2.0 + markAt(vDs + vec2(foot * 0.6, 0.0)) + markAt(vDs - vec2(foot * 0.6, 0.0))) * 0.25 * uMarks;
+      float block = smoothstep(-0.25, 0.25, sin(vDs.y * 48.0 + abs(fract(vDs.x * 4.0) - 0.5) * 14.0)) * (1.0 - smoothstep(0.01, 0.05, long_));
+      snowCol = mix(snowCol, vec3(0.42, 0.55, 0.70), gMark.x * (0.62 + 0.2 * block));
+      snowCol = mix(snowCol, vec3(1.0), gMark.y * 0.55);
+      // A soft dark place under every car and around its tires.
+      float under = 0.0;
+      for (int i = 0; i < 4; i++) {
+        vec2 q = vDs - uCars[i].xy; float c = cos(uCars[i].z), s = sin(uCars[i].z);
+        q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+        vec2 o = abs(q) - vec2(0.72, 1.6);
+        under = max(under, 0.72 * exp(-max(length(max(o, 0.0)), 0.0) * 3.4));
+        vec2 t = abs(abs(q) - vec2(${'0.8'}, ${'1.28'})) - vec2(0.08, 0.12);
+        under = max(under, 0.85 * exp(-length(max(t, 0.0)) * 11.0));
+      }
+      snowCol *= mix(vec3(1.0), vec3(0.16, 0.22, 0.32), under * uShade);
+      diffuseColor.rgb = snowCol;`)
+    .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+      {
+        // The road's own directions, from the same formula as heading() below in JavaScript.
+        float a = smoothstep(0.0, 260.0, vDs.y) * (0.6 * sin(vDs.y / 230.0) + 0.25 * sin(vDs.y / 90.0 + 0.7));
+        vec3 R = vec3(cos(a), 0.0, sin(a)), F = vec3(sin(a), 0.0, -cos(a));
+        vec3 nW = inverseTransformDirection(normal, viewMatrix);
+        vec2 g = (grainA.rg - 0.5) * mix(0.55, 0.3, onRoad) + (grainB.rg - 0.5) * 0.35;
+        nW.xz -= g * uDeep;
+        float e = max(0.03, foot);
+        float across = (heightOf(markAt(vDs + vec2(e, 0.0))) - heightOf(markAt(vDs - vec2(e, 0.0)))) / (2.0 * e);
+        float along = (heightOf(markAt(vDs + vec2(0.0, 0.12))) - heightOf(markAt(vDs - vec2(0.0, 0.12)))) / 0.24;
+        nW -= (R * across + F * (along + (block - 0.5) * gMark.x * 0.35)) * uMarks * gFine * 1.1;
+        normal = normalize((viewMatrix * vec4(normalize(nW), 0.0)).xyz);
+      }`);
+};
+
+// ── Snow strip ──────────────────────────────────────────────────────────────
+// Pieces of 40 m with a row every 0.4 m. Pieces further from the car draw fewer of their rows.
+const ROW = 0.4, ROWS = 100, STRIP0 = -160, PIECES = 91;
+function buildSnow() {
+  const half = [0];
+  for (const [end, w] of [[3.6, 0.6], [6.3, 0.15], [9.3, 0.3], [14.1, 0.6], [24.9, 1.2], [49.9, 2.5], [FIELD, 6.255]])
+    for (let d = half.at(-1) + w; d < end + w / 2; d += w) half.push(d);
+  const cols = [...half.slice(1).reverse().map((d) => -d), ...half], n = cols.length;
+  const levels = [1, 4, 10].map((skip) => {
+    const idx = [];
+    for (let r = 0; r < ROWS; r += skip) for (let c = 0; c < n - 1; c++) {
+      const a = r * n + c, b = a + n * skip;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    return new THREE.BufferAttribute(new Uint16Array(idx), 1);
+  });
+  const total = PIECES * ROWS + 3, H = [flat, depth].map((f) => {     // one row more at each end, for the slopes
+    const h = new Float32Array(total * n);
+    for (let r = 0, i = 0; r < total; r++) for (let c = 0; c < n; c++, i++) h[i] = f(cols[c], STRIP0 + (r - 1) * ROW);
+    return h;
+  });
+  const group = new THREE.Group(), pieces = [];
+  for (let p = 0; p < PIECES; p++) {
+    const pos = new Float32Array((ROWS + 1) * n * 3), ds = new Float32Array((ROWS + 1) * n * 2);
+    for (let r = 0, i = 0; r <= ROWS; r++) {
+      const s = STRIP0 + (p * ROWS + r) * ROW, m = road(s), cx = cos(m.a), cz = sin(m.a);
+      for (let c = 0; c < n; c++, i++) {
+        pos[i * 3] = m.x + cx * cols[c]; pos[i * 3 + 2] = m.z + cz * cols[c];
+        ds[i * 2] = cols[c]; ds[i * 2 + 1] = s;
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length), 3));
+    g.setAttribute('ds', new THREE.BufferAttribute(ds, 2));
+    const mesh = new THREE.Mesh(g, mat.snow);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    pieces.push({ mesh, s: STRIP0 + (p + 0.5) * ROWS * ROW });
+  }
+  /** Moves every point to the flat height (0) or the deep one (1). */
+  group.lift = (k) => pieces.forEach(({ mesh }, p) => {
+    const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal, h = (i) => H[0][i] + k * H[1][i];
+    for (let r = 0, i = 0; r <= ROWS; r++) {
+      const m = road(STRIP0 + (p * ROWS + r) * ROW), cx = cos(m.a), cz = sin(m.a);
+      for (let c = 0; c < n; c++, i++) {
+        const j = (p * ROWS + r + 1) * n + c, l = c ? 1 : 0, q = c < n - 1 ? 1 : 0;
+        const x = (h(j + q) - h(j - l)) / (cols[c + q] - cols[c - l]), y = (h(j + n) - h(j - n)) / (2 * ROW * (1 - cols[c] * m.k));
+        const len = 1 / sqrt(1 + x * x + y * y);
+        pos.array[i * 3 + 1] = h(j);
+        nor.array[i * 3] = (-x * cx - y * cz) * len; nor.array[i * 3 + 1] = len; nor.array[i * 3 + 2] = (-x * cz + y * cx) * len;
+      }
+    }
+    pos.needsUpdate = nor.needsUpdate = true;
+    mesh.geometry.computeBoundingSphere();
+  });
+  /** Picks how many rows each piece draws, seen from s. */
+  group.detail = (s) => {
+    for (const { mesh, s: at } of pieces) {
+      const away = abs(at - s), level = away < 60 ? 0 : away < 150 ? 1 : 2;
+      if (mesh.geometry.index !== levels[level]) mesh.geometry.setIndex(levels[level]);
+      mesh.castShadow = level === 0;
+    }
+  };
+  return group;
+}
+const snow = buildSnow();
+scene.add(snow);
+
+/** The frozen lake, a flat sheet just above the ground. */
+function buildLake() {
+  const pos = [], idx = [], p = new THREE.Vector3(), N = 96, RINGS = 6;
+  for (let r = 0; r <= RINGS; r++) for (let i = 0; i <= N; i++) {
+    const a = (i / N) * 2 * PI, k = r / RINGS;
+    place(LAKE.d + cos(a) * LAKE.rd * k, LAKE.s + sin(a) * LAKE.rs * k, 0, p);
+    pos.push(p.x, LAKE.y + 0.06, p.z);
+  }
+  for (let r = 0; r < RINGS; r++) for (let i = 0; i < N; i++) {
+    const a = r * (N + 1) + i, b = a + N + 1;
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const mesh = new THREE.Mesh(g, mat.ice);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+const lake = buildLake();
+scene.add(lake);
+
+/** The plain beyond the strip and the mountains around it. They travel with the camera. */
+const far = new THREE.Group();
+{
+  const plain = new THREE.Mesh(new THREE.CircleGeometry(3200, 64).rotateX(-PI / 2), matte(SNOW));
+  plain.position.y = -0.6;
+  const rnd = dice(7), N = 150, ROWS = 4, pos = [], idx = [];
+  const peak = Array.from({ length: N }, (_, i) => {
+    const a = (i / N) * 2 * PI;
+    return 150 + 110 * sin(a * 5 + 1) * sin(a * 3) + 70 * sin(a * 11) + 130 * rnd();
+  });
+  for (let r = 0; r <= ROWS; r++) for (let i = 0; i <= N; i++) {
+    const a = (i / N) * 2 * PI, t = r / ROWS, wob = r > 0 && r < ROWS && i % N ? (rnd() - 0.5) * 60 : 0;
+    const R = 2300 + t * 500 + wob;
+    pos.push(cos(a) * R, r === 0 ? -20 : max(40, peak[i % N]) * t ** 1.3 + wob * 0.4, sin(a) * R);
+  }
+  for (let r = 0; r < ROWS; r++) for (let i = 0; i < N; i++) {
+    const a = r * (N + 1) + i, b = a + N + 1;
+    idx.push(a, a + 1, b, a + 1, b + 1, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  mat.mountain.side = THREE.DoubleSide;
+  far.add(plain, new THREE.Mesh(g, mat.mountain));
+}
+far.add(sky);
+scene.add(far);
+
+// ── Trees, rocks, poles ─────────────────────────────────────────────────────
+const tint = (g, hex) => {
+  const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(a, i * 3);
+  return g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+};
+const spruce = mergeGeometries([
+  tint(new THREE.CylinderGeometry(0.14, 0.2, 1.4, 6).translate(0, 0.5, 0), '#5a4636'),
+  tint(new THREE.ConeGeometry(1.7, 2.6, 9).translate(0, 2.3, 0), '#2f5b4a'),
+  tint(new THREE.ConeGeometry(1.35, 2.3, 9).rotateY(0.4).translate(0, 3.7, 0), '#356552'),
+  tint(new THREE.ConeGeometry(0.95, 2.1, 9).rotateY(0.9).translate(0, 5.1, 0), '#3c6f5a'),
+]);
+
+const props = [];     // { mesh, list: [{ d, s, up, turn, size: [x, y, z] }] }
+/** Puts every tree, rock and pole on the ground. Call it again when ground() changes. */
+function seatProps() {
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), z = new THREE.Vector3();
+  for (const { mesh, list } of props) {
+    list.forEach((o, i) => {
+      q.setFromEuler(e.set(o.tilt ?? 0, o.turn, 0));
+      mesh.setMatrixAt(i, m.compose(place(o.d, o.s, o.up, p), q, z.fromArray(o.size)));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }
+}
+/** Adds a list of things, in pieces of 250 m so that only the ones in the picture are drawn. */
+function addProps(geometry, material, all, shade) {
+  const parts = Object.values(Object.groupBy(all, (o) => floor(o.s / 250))), group = new THREE.Group();
+  for (const list of parts) {
+    const mesh = new THREE.InstancedMesh(geometry, material, list.length);
+    if (shade) list.forEach((o, i) => mesh.setColorAt(i, shade(o)));
+    mesh.castShadow = mesh.receiveShadow = true;
+    props.push({ mesh, list });
+    group.add(mesh);
+  }
+  scene.add(group);
+  return group;
+}
+/** Snow that lies on everything that looks up. */
+const powder = { value: 0 };
+for (const m of [mat.tree, mat.rock]) m.onBeforeCompile = (sh) => {
+  sh.uniforms.uPowder = powder;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (instanceMatrix * vec4(position, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uPowder; varying vec3 vSpot;
+      float dot3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
+      float blobs(vec3 p) {
+        vec3 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f);
+        vec2 e = vec2(0.0, 1.0);
+        return mix(mix(mix(dot3(i), dot3(i + e.yxx), f.x), mix(dot3(i + e.xyx), dot3(i + e.yyx), f.x), f.y),
+                   mix(mix(dot3(i + e.xxy), dot3(i + e.yxy), f.x), mix(dot3(i + e.xyy), dot3(i + e.yyy), f.x), f.y), f.z);
+      }`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      float up = inverseTransformDirection(normal, viewMatrix).y;
+      float clump = blobs(vSpot * 1.3) * 0.6 + blobs(vSpot * 4.1) * 0.4;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.91, 0.97), uPowder * 0.92 * smoothstep(0.92, 1.12, up + clump));`);
+};
+{
+  const rnd = dice(42), trees = [], rocks = [], poles = [], lumps = [];
+  // The forest comes in groups: a slow wave along the road decides how thick it is.
+  for (let i = 0; i < 5200; i++) {
+    const s = mix(-120, 3400, rnd()), side = rnd() < 0.5 ? -1 : 1, d = side * (11 + 125 * rnd() ** 1.5);
+    const thick = 0.42 + 0.4 * sin(s / 62 + side * 2) + 0.25 * sin(s / 23 + d / 19);
+    if (rnd() > thick || lakeAt(d, s) < 1.25) continue;
+    const h = mix(0.75, 1.75, rnd());
+    trees.push({ d, s, up: -0.15, turn: rnd() * 6.28, size: [h * mix(0.85, 1.1, rnd()), h, h * mix(0.85, 1.1, rnd())], v: mix(0.8, 1.15, rnd()) });
+  }
+  // A loose row on the sunny side, close enough for its shadows to lie across the road.
+  for (let s = 10; s < FINISH + 100; s += mix(7, 34, rnd())) {
+    const d = mix(9.5, 14, rnd()), h = mix(0.9, 1.6, rnd());
+    if (lakeAt(d, s) > 1.45) trees.push({ d, s, up: -0.15, turn: rnd() * 6.28, size: [h, h, h], v: mix(0.8, 1.1, rnd()) });
+  }
+  for (let i = 0; i < 260; i++) {
+    const s = mix(-100, 3400, rnd()), d = (rnd() < 0.5 ? -1 : 1) * (8.5 + 60 * rnd() ** 2), r = mix(0.35, 1.5, rnd() ** 2);
+    if (lakeAt(d, s) < 1.1) continue;
+    rocks.push({ d, s, up: r * 0.15, turn: rnd() * 6.28, tilt: rnd(), size: [r * 1.3, r * 0.8, r] });
+  }
+  for (let s = 0; s <= FINISH; s += 25) for (const side of [-1, 1]) poles.push({ d: side * 5.1, s, up: 0.6, turn: 0, size: [1, 1, 1] });
+  // Lumps of snow the plough left on the banks.
+  for (let i = 0; i < 9000; i++) {
+    const s = mix(-60, 3180, rnd()), d = (rnd() < 0.5 ? -1 : 1) * (4.25 + 2.6 * rnd() ** 1.3), r = mix(0.04, 0.2, rnd() ** 3);
+    lumps.push({ d, s, up: r * 0.25, turn: rnd() * 6.28, tilt: rnd() * 3, size: [r * mix(0.8, 1.5, rnd()), r * mix(0.7, 1, rnd()), r] });
+  }
+  const c = new THREE.Color();
+  addProps(spruce, mat.tree, trees, (o) => c.setScalar(o.v));
+  addProps(new THREE.IcosahedronGeometry(1, 1), mat.rock, rocks);
+  addProps(new THREE.CylinderGeometry(0.035, 0.045, 1.7, 6), mat.pole, poles);
+  props.lumps = addProps(new THREE.IcosahedronGeometry(1, 2), matte('#f1f6fb'), lumps);
+}
+
+/** A gate over the road with a word on it. */
+function gate(s, word) {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#d8382b'; x.fillRect(0, 0, 1024, 128);
+  x.fillStyle = '#fff'; x.font = '700 92px "Avenir Next", "Segoe UI", sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(word, 512, 68);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const g = new THREE.Group(), post = new THREE.BoxGeometry(0.3, 6, 0.3), red = matte('#d8382b');
+  for (const d of [-6.2, 6.2]) { const m = new THREE.Mesh(post, red); m.position.set(d, 2.5, 0); g.add(m); }
+  const plain = red, print = matte('#ffffff', { map });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(12.7, 1.4, 0.3), [plain, plain, plain, plain, print, print]);
+  beam.position.y = 5.1;
+  g.add(beam);
+  place(0, s, 0, g.position);
+  g.rotation.y = -road(s).a;
+  g.traverse((o) => { o.castShadow = true; });
+  scene.add(g);
+}
+gate(4, 'START');
+gate(FINISH, 'FINISH');
+
+// ── Cars ────────────────────────────────────────────────────────────────────
+// A car looks along -z. Its origin is on the ground, in the middle of the four tires.
+const AXLE = 1.28, TRACK = 0.8, TIRE = 0.34;
+const lean = (x, y) => x * (1 - max(0, y - 0.95) * 0.32);      // the cabin gets narrower at the top
+
+/** A side view (z, y) pulled out to `width`. */
+function pull(shape, width, bevel) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: width - 2 * bevel, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 10 });
+  g.translate(0, 0, -(width - 2 * bevel) / 2).rotateY(-PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setX(i, lean(p.getX(i), p.getY(i)));
+  g.computeVertexNormals();
+  return g;
+}
+const hull = new THREE.Shape();
+hull.moveTo(-1.92, 0.34); hull.lineTo(-1.95, 0.6); hull.lineTo(-1.8, 0.74); hull.lineTo(-0.8, 0.9);
+hull.lineTo(1.75, 0.94); hull.lineTo(1.86, 0.84); hull.lineTo(1.86, 0.52); hull.lineTo(AXLE + 0.46, 0.34);
+hull.lineTo(AXLE + 0.41, 0.34); hull.absarc(AXLE, 0.34, 0.41, 0, PI, false);
+hull.lineTo(-AXLE + 0.41, 0.34); hull.absarc(-AXLE, 0.34, 0.41, 0, PI, false);
+hull.closePath();
+const cabin = new THREE.Shape([[-0.85, 0.88], [-0.22, 1.36], [1.3, 1.39], [1.72, 0.92]].map(([x, y]) => new THREE.Vector2(x, y)));
+const hullGeo = pull(hull, 1.74, 0.05), cabinGeo = pull(cabin, 1.5, 0.04);
+
+/** A flat pane from four corners [x, y, z]. */
+function pane(...c) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(c.flat(), 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.computeVertexNormals();
+  return g;
+}
+const frontPane = pane([-0.66, 0.95, -0.82], [0.66, 0.95, -0.82], [0.56, 1.34, -0.31], [-0.56, 1.34, -0.31]);
+const rearPane = pane([0.64, 1.0, 1.72], [-0.64, 1.0, 1.72], [-0.55, 1.36, 1.38], [0.55, 1.36, 1.38]);
+const sidePanes = [-1, 1].map((e) => {
+  const at = (y, z) => [e * (lean(0.75, y) + 0.012), y, z];
+  return pane(at(0.98, -0.56), at(0.98, 1.36), at(1.31, 1.14), at(1.31, -0.13));
+});
+
+function roofNumber(n) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill();
+  x.fillStyle = '#16324a'; x.font = '700 92px "Avenir Next", "Segoe UI", sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 64, 70);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return matte('#ffffff', { map, transparent: true });
+}
+
+function buildCar(color, number) {
+  const root = new THREE.Group(), body = new THREE.Group(), paint = matte(color);
+  const add = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); body.add(o); return o; };
+  const box = (w, h, l) => new THREE.BoxGeometry(w, h, l);
+  add(hullGeo, paint); add(cabinGeo, paint);
+  add(box(1.2, 0.4, 3.4), mat.trim, 0, 0.52, -0.1);
+  const windows = [frontPane, rearPane, ...sidePanes].map((g) => add(g, mat.glass));
+  const bumper = add(box(1.68, 0.17, 0.14), mat.bumper, 0, 0.6, 1.89);
+  add(box(1.66, 0.18, 0.14), mat.trim, 0, 0.42, -1.96);
+  add(box(1.44, 0.05, 0.3), paint, 0, 1.5, 1.5);
+  for (const e of [-1, 1]) {
+    add(box(0.05, 0.14, 0.2), mat.trim, e * 0.5, 1.42, 1.46);
+    add(box(0.34, 0.15, 0.08), mat.taillight, e * 0.66, 0.79, 1.9);
+    add(box(0.4, 0.13, 0.1), mat.headlight, e * 0.6, 0.64, -1.97);
+    add(box(0.14, 0.1, 0.1), paint, e * 0.88, 0.98, -0.5);
+  }
+  const roof = add(new THREE.PlaneGeometry(0.8, 0.8).rotateX(-PI / 2), roofNumber(number), 0, 1.437, 0.5);
+  roof.rotation.x = 0.02;
+  const wheels = [];
+  for (const z of [-AXLE, AXLE]) for (const e of [-1, 1]) {
+    const w = new THREE.Group(), spin = new THREE.Group();
+    spin.add(new THREE.Mesh(new THREE.CylinderGeometry(TIRE, TIRE, 0.24, 24).rotateZ(PI / 2), mat.rubber));
+    spin.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.25, 6).rotateZ(PI / 2), mat.hub));
+    w.add(spin);
+    w.position.set(e * TRACK, TIRE, z);
+    root.add(w);
+    wheels.push({ turn: w, spin, front: z < 0, d: e * TRACK, f: -z });
+  }
+  root.add(body);
+  root.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+  scene.add(root);
+  return { root, body, wheels, paint, bumper, windows };
+}
+
+const GRID = [
+  { color: '#d8382b', number: '7', d: 1.7, s: -26, skill: 0.97 },   // you
+  { color: '#2467b8', number: '3', d: -1.7, s: -20, skill: 0.93 },
+  { color: '#f0b323', number: '5', d: 1.7, s: -14, skill: 0.96 },
+  { color: '#2f8f5b', number: '9', d: -1.7, s: -8, skill: 0.99 },
+];
+const cars = GRID.map((g) => ({ ...buildCar(g.color, g.number), grid: g }));
+let me = cars[0];                    // your car
+
+/** Back to the grid. u and w are the speed forwards and to the right, psi the angle to the road. */
+function toGrid() {
+  marks.wipe = true;
+  marks.todo.length = 0;
+  for (const c of cars) Object.assign(c, { d: c.grid.d, s: c.grid.s, psi: 0, u: 0, w: 0, steer: 0, roll: 0, dip: 0, done: 0, trail: null, far: null });
+}
+
+/** Moves one car. gas, brake and hand go from 0 to 1, steer from -1 to 1. */
+function drive(c, input, dt) {
+  const off = abs(c.d) > ROAD + 0.4, k = road(c.s).k;
+  c.steer += clamp(input.steer - c.steer, -5 * dt, 5 * dt);
+  let push = input.gas * 11 * (1 - (c.u / 60) ** 2) - c.u * 0.03;
+  if (input.brake) push -= c.u > 0.5 ? 13 * input.brake : c.u > -6 ? 5 * input.brake : 0;
+  if (input.hand) push -= sign(c.u) * min(6, abs(c.u) * 3);
+  if (off) push -= c.u * 0.28;                                     // deep snow
+  // The steering may ask for more than the tires hold: then the car slides.
+  const grip = input.hand ? 6 : off ? 9 : 15;
+  const turn = c.steer * min(abs(c.u) * 0.3, 19 / max(abs(c.u), 1)) * (input.hand ? 1.4 : 1) * sign(c.u || 1) + c.w * 0.03;
+  const u = c.u;
+  c.u += (push + turn * c.w) * dt;
+  c.w -= turn * u * dt;
+  c.w -= clamp(c.w * 9, -grip, grip) * dt;
+  const along = (c.u * cos(c.psi) - c.w * sin(c.psi)) / (1 - c.d * k);
+  c.s += along * dt;
+  c.d += (c.u * sin(c.psi) + c.w * cos(c.psi)) * dt;
+  c.psi += (turn - k * along) * dt;
+  // The snow beside the road stops you before the trees do.
+  const wall = deep ? 5.2 : 7.5;
+  if (abs(c.d) > wall) {
+    c.d = wall * sign(c.d);
+    if (sign(c.psi) === sign(c.d)) c.psi *= exp(-6 * dt);
+    c.u *= exp(-1.2 * dt);
+    c.w *= exp(-5 * dt);
+  }
+  c.s = max(c.s, -100);
+  c.roll = mix(c.roll, clamp(turn * c.u * 0.0035, -0.07, 0.07), 1 - exp(-6 * dt));
+  c.dip = mix(c.dip, clamp(push * 0.0028, -0.04, 0.035), 1 - exp(-6 * dt));
+}
+
+/** The driver in the other cars: looks ahead, brakes for bends, keeps its lane. */
+function pilot(c) {
+  let bend = 0;
+  for (let a = 5; a < 20 + c.u * 1.8; a += 12) bend = max(bend, abs(road(c.s + a).k));
+  let speed = min(57, sqrt(12.5 / max(bend, 1e-4))) * c.grid.skill;
+  if (c !== me) speed *= clamp(1 - (c.s - me.s - 15) * 0.0012, 0.86, 1.07);   // stay near the player
+  let lane = c.grid.d * 0.8;
+  for (const o of cars) if (o !== c && o.s > c.s && o.s - c.s < 22 && abs(o.d - lane) < 2 && o.u < c.u + 1) lane = o.d > 0 ? -2 : 2;
+  if (c.done) { speed = 0; lane = c.grid.d; }
+  const k = road(c.s + c.u * 0.12).k, u = max(c.u, 1);
+  const want = k * u - c.psi * 2.4 + clamp((lane - c.d) * 0.1, -0.2, 0.2);
+  return { gas: c.u < speed ? 1 : 0, brake: c.u > speed + 1.5 ? clamp((c.u - speed) / 6, 0.2, 1) : 0, hand: 0, steer: clamp(want / min(u * 0.3, 19 / u), -1, 1) };
+}
+
+/** Cars push each other apart, along the side where they overlap least. */
+function bump() {
+  const hold = cars.map((c) => mine(c) ? null : [c.d, c.s, c.u]);
+  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+    const a = cars[i], b = cars[j], ds = b.s - a.s, dd = b.d - a.d, os = 4.1 - abs(ds), od = 1.85 - abs(dd);
+    if (os <= 0 || od <= 0) continue;
+    if (od < os) { const m = (sign(dd) || 1) * od / 2; a.d -= m; b.d += m; }
+    else {
+      const m = (sign(ds) || 1) * os / 2, v = (a.u + b.u) / 2;
+      a.s -= m; b.s += m;
+      if ((a.u - b.u) * ds > 0) { a.u = mix(a.u, v, 0.8); b.u = mix(b.u, v, 0.8); }
+    }
+  }
+  hold.forEach((h, i) => { if (h) [cars[i].d, cars[i].s, cars[i].u] = h; });   // friends move their own cars
+}
+
+/** Puts the model of a car where the car is, with all four tires on the ground. */
+const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
+function pose(c, dt) {
+  const r = road(c.s), yaw = r.a + c.psi, sp = sin(c.psi), cp = cos(c.psi);
+  const at = c.wheels.map((w) => [c.d + w.d * cp + w.f * sp, c.s + w.f * cp - w.d * sp]);
+  const h = at.map(([d, s]) => firm(d, s) - 0.03 * snowUniforms.uMarks.value);
+  // Every wheel presses its mark, wider when the car slides and deeper beside the road.
+  c.trail ??= at;
+  c.trail = at.map(([d, s], i) => {
+    const [d0, s0] = c.trail[i], half = 0.11 + min(abs(c.w) * 0.012, 0.09);
+    return addMark(d0, s0, d, s, half, clamp(0.72 + abs(c.w) * 0.03 + (abs(d) > ROAD ? 0.28 : 0), 0, 1)) ? [d, s] : [d0, s0];
+  });
+  const nose = (h[0] + h[1] - h[2] - h[3]) / 2, side = (h[1] + h[3] - h[0] - h[2]) / 2;
+  _z.set(-sin(yaw), -nose / (2 * AXLE), cos(yaw)).normalize();
+  _x.set(cos(yaw), side / (2 * TRACK), sin(yaw)).normalize();
+  _y.crossVectors(_z, _x).normalize();
+  _x.crossVectors(_y, _z);
+  c.root.quaternion.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
+  c.root.position.set(r.x + cos(r.a) * c.d, (h[0] + h[1] + h[2] + h[3]) / 4, r.z + sin(r.a) * c.d);
+  c.body.rotation.set(c.dip, 0, c.roll);
+  for (const w of c.wheels) {
+    if (w.front) w.turn.rotation.y = -clamp(c.steer * 0.5 / (1 + abs(c.u) * 0.03) - c.w * 0.02, -0.5, 0.5);
+    w.spin.rotation.x -= (c.u / TIRE) * dt;
+  }
+}
+
+// ── Snow spray ──────────────────────────────────────────────────────────────
+// Every grain is a formula: born somewhere at some time, thrown, slowed by the air, pulled down.
+// The shader works out where it is now, so nothing has to be moved one by one.
+const GRAINS = 9000;
+const spray = { next: 0, from: 0, time: 0, on: true, debt: 0 };
+{
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3));
+  g.setAttribute('throw_', new THREE.BufferAttribute(new Float32Array(GRAINS * 3), 3));
+  g.setAttribute('life', new THREE.BufferAttribute(new Float32Array(GRAINS * 4).fill(-99), 4));   // born, lasts, size, strength
+  spray.points = new THREE.Points(g, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uSunny: { value: 0 } },
+    vertexShader: /* glsl */`
+      attribute vec3 throw_; attribute vec4 life; uniform float uTime, uPx; varying float vA; varying vec3 vView;
+      void main() {
+        float t = uTime - life.x, k = t / life.y;
+        float drag = life.z > 0.2 ? 2.6 : 0.9, slow = (1.0 - exp(-drag * t)) / drag;
+        vec3 p = position + throw_ * slow - vec3(0.0, (life.z > 0.2 ? 0.15 : 4.4) * t * t, 0.0);
+        vec4 v = viewMatrix * vec4(p, 1.0);
+        vView = p - cameraPosition;
+        vA = (k >= 0.0 && k <= 1.0) ? life.w * smoothstep(0.0, 0.08, k) * (1.0 - k) * smoothstep(0.8, 3.0, -v.z) : 0.0;
+        gl_Position = vA > 0.0 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
+        gl_PointSize = clamp(life.z * (1.0 + 2.2 * k) * uPx / max(-v.z, 0.1), 1.0, 260.0);
+      }`,
+    fragmentShader: /* glsl */`
+      ${SKY}
+      uniform float uSunny; varying float vA; varying vec3 vView;
+      void main() {
+        vec2 q = gl_PointCoord - 0.5; float a = vA * smoothstep(0.5, 0.05, length(q));
+        float back = pow(max(dot(normalize(vView), SUN), 0.0), 3.0);
+        vec3 lit = mix(vec3(0.95), vec3(0.72, 0.80, 0.93) + vec3(0.9, 0.55, 0.25) * back, uSunny);
+        gl_FragColor = vec4(lit, a);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  spray.points.frustumCulled = false;
+  scene.add(spray.points);
+}
+const _spot = new THREE.Vector3();
+/** Throws the snow of one car: fine powder, bright flakes, more when it slides or leaves the road. */
+function throwSnow(c, dt) {
+  if (!spray.on || dt <= 0 || abs(c.s - me.s) > 160) return;
+  const v = hypot(c.u, c.w), wild = min(abs(c.w) / 5, 1) + min(abs(c.steer), 1) * 0.4 + (abs(c.d) > ROAD ? 1.1 : 0);
+  if (v < 3) return;
+  c.debt = (c.debt ?? 0) + dt * min(v / 40, 1) * (110 + 260 * wild);
+  const { position: P, throw_: T, life: L } = spray.points.geometry.attributes, a = road(c.s).a, yaw = a + c.psi;
+  const fx = sin(yaw), fz = -cos(yaw), rx = cos(yaw), rz = sin(yaw), rnd = Math.random;
+  for (; c.debt > 1; c.debt--) {
+    const i = spray.next, w = c.wheels[rnd() < 0.8 ? 2 + floor(rnd() * 2) : floor(rnd() * 2)], back = -w.f + 0.25, ago = rnd() * dt;
+    spray.next = (i + 1) % GRAINS;
+    c.root.localToWorld(_spot.set(w.d + (rnd() - 0.5) * 0.25, 0.06, back));
+    const powder = rnd() < 0.45;
+    P.setXYZ(i, _spot.x - fx * c.u * ago, _spot.y + (powder ? 0.22 : 0), _spot.z - fz * c.u * ago);
+    const along = v * (powder ? 0.35 : 0.5) * rnd(), out = sign(w.d) * rnd() * (0.6 + wild) - c.w * 0.35 * rnd() + (rnd() - 0.5);
+    T.setXYZ(i, fx * along + rx * out, (powder ? 0.6 : 1.6) + rnd() * (1.2 + 1.6 * wild) * min(v / 30, 1.3), fz * along + rz * out);
+    L.setXYZW(i, spray.time - ago, powder ? 0.7 + rnd() * 0.7 : 0.5 + rnd() * 0.5, powder ? 0.35 + rnd() * 0.4 : 0.02 + rnd() * 0.04, powder ? 0.17 + 0.14 * min(wild, 1) : 0.9);
+  }
+}
+/** Sends the new grains to the graphics chip. */
+function showSnow() {
+  const m = spray.points.material.uniforms, g = spray.points.geometry.attributes;
+  m.uTime.value = spray.time;
+  m.uPx.value = renderer.domElement.height * camera.projectionMatrix.elements[5] / 2;
+  m.uSunny.value = snowUniforms.uShade.value;
+  if (spray.next === spray.from) return;
+  for (const a of [g.position, g.throw_, g.life]) {
+    a.clearUpdateRanges();
+    if (spray.next > spray.from) a.addUpdateRange(spray.from * a.itemSize, (spray.next - spray.from) * a.itemSize);
+    a.needsUpdate = true;
+  }
+  spray.from = spray.next;
+}
+
+// ── Sound ───────────────────────────────────────────────────────────────────
+// Made in code: an engine from three oscillators, wind and rolling snow from noise. M turns it off.
+const sound = { on: true, ctx: null, gear: 1 };
+function wakeSound() {
+  if (sound.ctx || !window.AudioContext) return;
+  const x = sound.ctx = new AudioContext(), gain = (v, to) => { const g = x.createGain(); g.gain.value = v; g.connect(to); return g; };
+  sound.master = gain(0, x.destination);
+  sound.tone = x.createBiquadFilter(); sound.tone.type = 'lowpass'; sound.tone.connect(sound.engine = gain(0.16, sound.master));
+  sound.osc = [['sawtooth', 1, 0.6], ['square', 0.5, 0.45], ['sawtooth', 1.507, 0.2]].map(([type, times, v]) => {
+    const o = x.createOscillator(); o.type = type; o.connect(gain(v, sound.tone)); o.start(); return [o, times];
+  });
+  const buf = x.createBuffer(1, x.sampleRate * 2, x.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const hiss = (type, f, q) => { const n = x.createBufferSource(), b = x.createBiquadFilter(); n.buffer = buf; n.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; n.connect(b); const g = gain(0, sound.master); b.connect(g); n.start(); return g; };
+  sound.wind = hiss('bandpass', 520, 0.4);
+  sound.snow = hiss('highpass', 2400, 0.3);
+}
+function playSound() {
+  if (!sound.ctx) return;
+  const t = sound.ctx.currentTime, to = (p, v) => p.setTargetAtTime(v, t, 0.06), v = abs(me.u), gears = [0, 13, 23, 34, 46, 99];
+  const running = race.state === 'count' || race.state === 'go';
+  while (v > gears[sound.gear]) sound.gear++;
+  while (sound.gear > 1 && v < gears[sound.gear - 1] - 3) sound.gear--;
+  const lo = gears[sound.gear - 1] * 0.55, turn = clamp((v - lo) / (min(gears[sound.gear], 60) - lo), 0, 1), f = 42 + 88 * turn;
+  for (const [o, times] of sound.osc) to(o.frequency, f * times);
+  to(sound.tone.frequency, 260 + 900 * turn + (me.dip > 0.005 ? 500 : 0));
+  to(sound.wind.gain, (v / 60) ** 2 * 0.35);
+  to(sound.snow.gain, min(v / 60, 1) * 0.05 + min(abs(me.w) / 6, 1) * 0.12 + (abs(me.d) > ROAD ? min(v / 25, 1) * 0.14 : 0));
+  to(sound.master.gain, sound.on && running ? 0.7 : 0);
+}
+
+// ── Camera ──────────────────────────────────────────────────────────────────
+const cam = { yaw: 0, back: 7, up: 2.4 };
+function follow(dt) {
+  const r = road(me.s), slide = Math.atan2(me.w, max(me.u, 6));
+  cam.yaw = mix(r.a + me.psi + slide * 0.6, cam.yaw, dt ? exp(-7 * dt) : 0);
+  const p = me.root.position, fx = sin(cam.yaw), fz = -cos(cam.yaw), rel = cam.yaw - r.a;
+  const floorY = ground(me.d - sin(rel) * cam.back, me.s - cos(rel) * cam.back);
+  camera.position.set(p.x - fx * cam.back, max(p.y + cam.up, floorY + 1.1), p.z - fz * cam.back);
+  camera.lookAt(p.x + fx * 7, p.y + 0.9, p.z + fz * 7);
+  far.position.set(camera.position.x, 0, camera.position.z);
+}
+
+// ── The low sun ─────────────────────────────────────────────────────────────
+Object.assign(lamp.shadow.camera, { left: -95, right: 95, top: 52, bottom: -52, near: 10, far: 460 });
+lamp.shadow.mapSize.set(4096, 4096);
+lamp.shadow.radius = 2;
+lamp.shadow.bias = -0.0003;
+lamp.shadow.normalBias = 0.05;
+const _r = new THREE.Vector3(0, 1, 0).cross(SUN).normalize(), _u = new THREE.Vector3().crossVectors(SUN, _r);
+/** Moves the sun's shadow picture along with the car, in whole points so that the edges do not crawl. */
+function aimSun() {
+  if (!lamp.castShadow) return;
+  const p = me.root.position, t = lamp.target.position.set(p.x + sin(cam.yaw) * 72, p.y, p.z - cos(cam.yaw) * 72);
+  const a = 190 / 4096, b = 104 / 4096, x = t.dot(_r), y = t.dot(_u);
+  t.addScaledVector(_r, Math.round(x / a) * a - x).addScaledVector(_u, Math.round(y / b) * b - y);
+  lamp.position.copy(t).addScaledVector(SUN, 230);
+}
+function setSun(on) {
+  lamp.castShadow = on;
+  snowUniforms.uShade.value = +on;
+  lamp.color.set(on ? '#ffd9ae' : '#ffffff');
+  lamp.intensity = on ? 4.3 : 1.5;
+  soft.color.set(on ? '#a9c8f2' : '#ffffff');
+  soft.groundColor.set(on ? '#b9c9e2' : '#cfdcea');
+  soft.intensity = on ? 1.25 : 1.65;
+  if (on) aimSun();
+  else { lamp.target.position.set(0, 0, 0); lamp.position.set(0.25, 1, 0.35); }
+}
+
+// ── Color grade ─────────────────────────────────────────────────────────────
+// Glow around very bright points, then the lens, the film curve, the colors and the grain, all in one pass.
+composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.28, 0.65, 1.15));
+const grade = new ShaderPass(new THREE.ShaderMaterial({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;
+    vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+    void main() {
+      vec2 c = vUv - 0.5; float r2 = dot(c, c);
+      vec2 shift = c * r2 * 0.006;
+      vec3 col = vec3(texture2D(tDiffuse, vUv - shift).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + shift).b);
+      col *= 1.0 - 0.75 * smoothstep(0.12, 0.62, r2);                       // darker corners
+      col = film(col * 0.92);
+      float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(col, col * vec3(0.78, 0.95, 1.24), 1.0 - smoothstep(0.0, 0.5, l));   // cold shadows
+      col = mix(col, col * vec3(1.06, 1.0, 0.90), smoothstep(0.4, 0.95, l));         // warm lights
+      col = max(mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.16), 0.0);
+      float grain = fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 311.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+      gl_FragColor = linearToOutputTexel(vec4(col, 1.0));
+      gl_FragColor.rgb += grain * 0.028;
+    }`,
+}));
+composer.addPass(grade);
+resize();
+
+// ── Race ────────────────────────────────────────────────────────────────────
+const race = { state: 'ready', clock: 0, count: 0 };       // ready, count, go, done
+const keys = new Set();
+let auto = new URLSearchParams(location.search).has('auto'); // ?auto drives by itself
+const player = () => ({
+  gas: +(keys.has('ArrowUp') || keys.has('KeyW')), brake: +(keys.has('ArrowDown') || keys.has('KeyS')),
+  steer: +(keys.has('ArrowRight') || keys.has('KeyD')) - +(keys.has('ArrowLeft') || keys.has('KeyA')), hand: +keys.has('Space'),
+});
+const placeOf = (c) => 1 + cars.filter((o) => o !== c && (c.done ? o.done && o.done < c.done : o.done || o.s > c.s)).length;
+const clockText = (t) => `${floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const nth = (n) => n + ['st', 'nd', 'rd', 'th'][n - 1];
+
+function start() {
+  toGrid();
+  Object.assign(race, { state: 'count', clock: 0, count: 3, zero: performance.now() + 3000 });
+  $('card').hidden = true;
+  document.activeElement?.blur();
+}
+function step(dt) {
+  if (race.state === 'count' && (race.count -= dt) <= 0) race.state = 'go';
+  if (race.state === 'go' || race.state === 'done') {
+    race.clock += dt;
+    for (const c of cars) if (mine(c)) drive(c, c === me && !auto && !c.done ? player() : pilot(c), dt); else ghost(c, dt);
+    report(dt);
+    bump();
+    cars.forEach((c, seat) => {
+      if (c.done || c.s < FINISH || !mine(c)) return;
+      c.done = race.clock;
+      report(1);
+      say({ t: 'done', seat, time: c.done });
+    });
+    if (me.done && race.state === 'go') {
+      race.state = 'done';
+      $('go').textContent = 'Race again';
+      view(online.room ? 'lobby' : 'home', `You finished ${nth(placeOf(me))} of ${cars.length} in ${clockText(me.done)}.`);
+    }
+  }
+}
+/** Moves the whole game on by dt seconds, in steps of 1/120 s at most. */
+function advance(dt) {
+  const n = max(1, Math.ceil(dt * 120));
+  for (let i = 0; i < n; i++) step(dt / n);
+  cars.forEach((c, i) => { pose(c, dt); snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
+  spray.time += dt;
+  for (const c of cars) throwSnow(c, dt);
+  follow(dt);
+  snow.detail(me.s);
+  aimSun();
+}
+
+// ── Friends ─────────────────────────────────────────────────────────────────
+// Needs the server (server.js). Everyone drives their own car and sends it 20 times a second;
+// the host also drives the empty seats. Opened as a plain file, the game is for one player.
+const online = { ws: null, room: null, name: null, email: '', since: 0, invite: new URLSearchParams(location.search).get('room') };
+const say = (m) => { if (online.ws?.readyState === 1) online.ws.send(JSON.stringify(m)); };
+const seatOf = (c) => cars.indexOf(c);
+/** Does this computer drive this car? */
+function mine(c) {
+  const r = online.room;
+  return !r || c === me || (r.host === r.seat && !r.racing.includes(seatOf(c)));
+}
+/** Sends the cars this computer drives. */
+function report(dt) {
+  if (!online.room || (online.since += dt) < 0.05) return;
+  online.since = 0;
+  const n = (x) => +x.toFixed(3);
+  say({ t: 'cars', c: cars.filter(mine).map((c) => [seatOf(c), n(clamp(c.d, -8, 8)), n(c.s), n(c.psi), n(c.u), n(c.w), n(c.steer)]) });
+}
+/** Moves a friend's car: on from the last news, and gently towards it. */
+function ghost(c, dt) {
+  const f = c.far;
+  if (!f) return;
+  f.age += dt;
+  if (f.age > 0.6) { f.u *= exp(-3 * dt); f.w *= exp(-3 * dt); }          // no news: let it roll out
+  const along = (f.u * cos(f.psi) - f.w * sin(f.psi)) / (1 - f.d * road(f.s).k);
+  f.s += along * dt;
+  f.d = clamp(f.d + (f.u * sin(f.psi) + f.w * cos(f.psi)) * dt, -5.2, 5.2);
+  if (abs(f.s - c.s) > 12) { c.s = f.s; c.d = f.d; c.trail = null; }
+  const k = 1 - exp(-9 * dt), push = (f.u - c.u) / 8;
+  c.s += along * dt + (f.s - c.s) * k * 0.5;
+  for (const x of ['d', 'psi', 'u', 'w', 'steer']) c[x] = mix(c[x], f[x], k);
+  c.roll = mix(c.roll, clamp(c.steer * 0.06, -0.07, 0.07), k);
+  c.dip = mix(c.dip, clamp(push * 0.05, -0.04, 0.035), k);
+}
+
+/** Shows one page of the card, with a line of text above it. */
+function view(name, text) {
+  $('card').hidden = false;
+  $('oops').textContent = '';
+  if (text !== undefined) $('say').textContent = text;
+  for (const v of document.querySelectorAll('[data-view]')) v.hidden = v.dataset.view !== name;
+  if (name === 'lobby') showLobby();
+  if (['email', 'verify', 'online'].includes(name)) document.querySelector(`[data-view="${name}"] input`).focus();
+}
+const HOME = 'Three rivals, three kilometres of snow.';
+async function ask(path, body) {
+  const res = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+/** Runs what a form or button does, keeps it from being pressed twice and shows what went wrong. */
+async function act(from, work) {
+  const buttons = from.querySelectorAll('button');
+  buttons.forEach((b) => { b.disabled = true; });
+  $('oops').textContent = '';
+  try { await work(); } catch (e) { $('oops').textContent = e instanceof TypeError ? 'The server does not answer. Check your connection.' : e.message; }
+  buttons.forEach((b) => { b.disabled = false; });
+}
+
+function connect() {
+  if (online.ws) return;
+  const ws = online.ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws');
+  ws.onmessage = (e) => hear(JSON.parse(e.data));
+  ws.onclose = () => {
+    if (online.ws !== ws) return;
+    const was = online.room, racing = race.state === 'count' || race.state === 'go';
+    online.ws = online.room = null;
+    if (was && racing) { $('oops').textContent = ''; return; }            // finish the race alone
+    if (was) toMenu();
+    if (!$('card').hidden) { view('home', HOME); $('oops').textContent = 'The connection to the server was lost.'; }
+  };
+}
+function toMenu() {
+  me = cars[0];
+  toGrid();
+  race.state = 'ready';
+}
+/** What the server tells us. */
+function hear(m) {
+  if (m.t === 'hello') { if (online.invite) { say({ t: 'join', code: online.invite }); online.invite = null; } }
+  if (m.t === 'error') $('oops').textContent = m.text;
+  if (m.t === 'left') { online.room = null; toMenu(); view('online', 'Open a room, or join a friend.'); }
+  if (m.t === 'room') {
+    const first = !online.room;
+    online.room = m;
+    if (first) { toMenu(); me = cars[m.seat]; view('lobby', 'Send this code or the link to your friends.'); }
+    else if (!$('card').hidden) showLobby();
+  }
+  if (m.t === 'go' && online.room.racing.includes(online.room.seat)) { me = cars[online.room.seat]; online.since = 0; start(); }
+  if (m.t === 'cars' && race.state !== 'ready') for (const [seat, d, s, psi, u, w, steer] of m.c) {
+    const c = cars[seat];
+    if (!mine(c)) c.far = { d, s, psi, u, w, steer, age: 0 };
+  }
+  if (m.t === 'done') { cars[m.seat].done = m.time; if (!$('card').hidden) showLobby(); }
+}
+function showLobby() {
+  const r = online.room;
+  if (!r) return;
+  const host = r.players.find((p) => p.seat === r.host), over = race.state === 'done', list = [];
+  $('code').textContent = r.code;
+  cars.forEach((c, seat) => {
+    const p = r.players.find((o) => o.seat === seat), li = document.createElement('li'), note = document.createElement('span');
+    li.style.setProperty('--c', c.grid.color);
+    li.append(p ? p.name + (seat === r.seat ? ' (you)' : '') : over ? 'Computer' : 'Free seat');
+    if (!p) li.className = 'empty';
+    note.textContent = over ? (c.done ? clockText(c.done) : 'on the road') : seat === r.host ? 'host' : p ? '' : 'the computer drives';
+    li.append(note);
+    list.push([over ? c.done || 1e9 : seat, li]);
+  });
+  $('seats').replaceChildren(...list.sort((a, b) => a[0] - b[0]).map((x) => x[1]));
+  const ready = r.host === r.seat && r.state === 'lobby';
+  $('begin').disabled = !ready;
+  $('begin').textContent = r.state === 'race' ? 'Race is running' : ready ? (over ? 'Race again' : 'Start the race') : `Waiting for ${host?.name ?? 'the host'}`;
+}
+/** Name tags above the cars of friends. */
+const tags = cars.map(() => { const e = document.createElement('div'); e.className = 'tag'; e.hidden = true; document.body.append(e); return e; });
+const _tag = new THREE.Vector3();
+function showTags() {
+  cars.forEach((c, seat) => {
+    const p = online.room?.players.find((o) => o.seat === seat), e = tags[seat];
+    _tag.copy(c.root.position); _tag.y += 2.1; _tag.project(camera);
+    e.hidden = !p || c === me || race.state === 'ready' || _tag.z > 1 || abs(_tag.x) > 1.1 || abs(c.s - me.s) > 250;
+    if (e.hidden) return;
+    if (e.textContent !== p.name) e.textContent = p.name;
+    e.style.transform = `translate(${((_tag.x + 1) / 2) * innerWidth}px, ${((1 - _tag.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+  });
+}
+async function toFriends() {
+  if (online.name) { connect(); if (!online.invite) view('online', `Signed in as ${online.name}.`); }
+  else view('email', 'Sign in to race friends. We email you a code, no password needed.');
+}
+for (const b of document.querySelectorAll('[data-home]')) b.onclick = () => view('home', HOME);
+document.querySelector('[data-go="email"]').onclick = () => view('email');
+$('friends').onclick = () => { wakeSound(); toFriends(); };
+const form = (name, work) => { const f = document.querySelector(`form[data-view="${name}"]`); f.onsubmit = (e) => { e.preventDefault(); act(f, () => work(f.elements)); }; };
+form('email', async (f) => {
+  await ask('/api/login', { email: f.email.value });
+  online.email = f.email.value;
+  view('verify', `We sent a code to ${online.email}.`);
+});
+form('verify', async (f) => {
+  online.name = (await ask('/api/verify', { email: online.email, code: f.code.value, name: f.name.value })).name;
+  f.code.value = '';
+  await toFriends();
+});
+$('join').onsubmit = (e) => { e.preventDefault(); $('oops').textContent = ''; connect(); const code = e.target.elements.room.value; whenOpen({ t: 'join', code }); };
+$('create').onclick = () => { $('oops').textContent = ''; connect(); whenOpen({ t: 'create' }); };
+function whenOpen(m) { if (online.ws.readyState === 1) say(m); else online.ws.addEventListener('open', () => say(m), { once: true }); }
+$('out').onclick = () => act($('join'), async () => { await ask('/api/logout', {}); online.name = null; const ws = online.ws; online.ws = online.room = null; ws?.close(); view('home', HOME); });
+$('begin').onclick = () => { wakeSound(); say({ t: 'start' }); };
+$('quit').onclick = () => say({ t: 'leave' });
+$('copy').onclick = async () => {
+  const link = `${location.origin}/?room=${online.room.code}`;
+  try { await navigator.clipboard.writeText(link); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1500); }
+  catch { $('say').textContent = link; }
+};
+/** Is there a server behind this page? Only then friends can play. */
+async function findServer() {
+  if (!location.protocol.startsWith('http')) return;
+  try { online.name = (await ask('/api/me')).name; } catch { return; }
+  $('friends').hidden = false;
+  if (online.invite) toFriends();
+}
+
+// ── Numbers on the screen ───────────────────────────────────────────────────
+const dots = cars.map((c) => {
+  const i = document.createElement('i');
+  i.style.background = c.grid.color;
+  $('track').prepend(i);
+  return i;
+});
+function show() {
+  $('speed').firstChild.textContent = Math.round(abs(me.u) * 2.23694);
+  $('race').firstChild.textContent = race.state === 'ready' ? '' : nth(placeOf(me));
+  $('race').lastChild.textContent = race.state === 'ready' ? '' : clockText(me.done || race.clock);
+  $('count').textContent = race.state === 'count' ? Math.ceil(race.count) : race.state === 'go' && race.clock < 0.8 ? 'Go' : '';
+  cars.forEach((c, i) => { dots[i].className = c === me ? 'me' : ''; dots[i].style.left = clamp(c.s / FINISH, 0, 1) * 100 + '%'; });
+  showTags();
+}
+
+// ── Switches ────────────────────────────────────────────────────────────────
+// One line for every step: { name: 'Procedural noise', on: true, set(on) { ... } }.
+// set(on) must really turn the step on and off while the game runs.
+const WORDS = [
+  { name: 'Deep snow', on: true, set(on) { deep = snowUniforms.uDeep.value = powder.value = +on; snow.lift(deep); seatProps(); props.lumps.visible = on; } },
+  { name: 'Tire marks', on: true, set(on) { snowUniforms.uMarks.value = +on; } },
+  { name: 'Snow spray', on: true, set(on) { spray.on = spray.points.visible = on; } },
+  { name: 'Low sun and shadows', on: true, set: setSun },
+  { name: 'Evening sky and haze', on: true, set(on) { sky.visible = on; scene.fog.density = on ? 0.0004 : 0; } },
+  { name: 'Color grade', on: true, set(on) { graded = on; } },
+];
+function setWord(w, on) {
+  w.on = on;
+  w.set(on);
+  w.button.setAttribute('aria-pressed', on);
+}
+function toggleAll() {
+  const on = !WORDS.some((w) => w.on);
+  for (const w of WORDS) setWord(w, on);
+}
+WORDS.forEach((w, i) => {
+  w.button = document.createElement('button');
+  w.button.textContent = `${i + 1}  ${w.name}`;
+  w.button.onclick = () => { setWord(w, !w.on); w.button.blur(); };
+  $('words').append(w.button);
+  setWord(w, w.on);
+});
+
+// ── Keys ────────────────────────────────────────────────────────────────────
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
+  const onButton = e.target instanceof HTMLButtonElement;
+  if (e.code.startsWith('Arrow') || (e.code === 'Space' && !onButton)) e.preventDefault();
+  if (e.repeat) return;
+  wakeSound();
+  keys.add(e.code);
+  if (!online.room && (e.code === 'KeyR' || (race.state === 'ready' && e.code === 'ArrowUp' && !document.querySelector('[data-view="home"]').hidden))) start();
+  if (e.code === 'KeyM') sound.on = !sound.on;
+  if (e.code === 'KeyH') $('words').hidden = !$('words').hidden;
+  if (/^Digit[1-9]$/.test(e.code)) { const w = WORDS[e.code[5] - 1]; if (w) setWord(w, !w.on); }
+  if (e.code === 'Digit0') toggleAll();
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+$('go').onclick = () => { wakeSound(); start(); };
+findServer();
+
+// ── Go ──────────────────────────────────────────────────────────────────────
+toGrid();
+advance(0);
+$('go').textContent = 'Race alone';
+$('go').disabled = false;
+let paused = false, last = performance.now(), slow = 0, seen = 0;
+/** Draws fewer points when the pictures come slower than about 45 a second. */
+function keepUp(dt) {
+  if (dt >= 0.12) return;                    // a pause, not a slow picture
+  slow += dt;
+  if (++seen < 90) return;
+  if (slow / seen > 0.022 && sharp > 1) { sharp = max(1, sharp - 0.25); resize(); }
+  slow = seen = 0;
+}
+renderer.setAnimationLoop((now) => {
+  const dt = clamp((now - last) / 1000, 0, 0.25);
+  last = now;
+  if (paused) return;
+  keepUp(dt);
+  grade.uniforms.uTime.value = now / 1000;
+  advance(dt);
+  if (online.room && race.state === 'go') race.clock = max(race.clock, (now - race.zero) / 1000);   // everyone shares real time
+  show();
+  playSound();
+  draw();
+});
+if (auto) start();
+
+/** For tests and pictures, from the console: game.pause(), game.run(10) drives ten seconds and draws. */
+window.game = {
+  THREE, scene, camera, renderer, cars, get me() { return me; }, online, race, WORDS, setWord, start, ground, place,
+  auto(on = true) { auto = on; },
+  pause(on = true) { paused = on; },
+  run(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); show(); draw(); },
+};
+</script>
+</body>
+</html>
