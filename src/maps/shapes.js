@@ -1,0 +1,79 @@
+// The shapes of trees, houses and everything else beside the road.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PI } from '../util/math.js';
+
+const tint = (g, hex) => {
+  const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(a, i * 3);
+  return g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+};
+/** One shape from [geometry, colour] pairs. */
+const build = (...parts) => mergeGeometries(parts.map(([g, hex]) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); return tint(g, hex); }));
+export const cyl = (a, b, h, n = 6) => new THREE.CylinderGeometry(a, b, h, n), cube = (w, h, l) => new THREE.BoxGeometry(w, h, l), blob = (r, n = 1) => new THREE.IcosahedronGeometry(r, n);
+const SHAPES = {
+  spruce: () => build([cyl(0.14, 0.2, 1.4).translate(0, 0.5, 0), '#5a4636'], [new THREE.ConeGeometry(1.7, 2.6, 9).translate(0, 2.3, 0), '#2f5b4a'],
+    [new THREE.ConeGeometry(1.35, 2.3, 9).rotateY(0.4).translate(0, 3.7, 0), '#356552'], [new THREE.ConeGeometry(0.95, 2.1, 9).rotateY(0.9).translate(0, 5.1, 0), '#3c6f5a']),
+  leafy: () => build([cyl(0.13, 0.22, 2.4).translate(0, 1, 0), '#4d3b2f'], [blob(1.5).scale(1, 0.9, 1).translate(0, 3.1, 0), '#ffffff'], [blob(1.05).translate(0.7, 4.1, 0.3), '#f2e4d8'], [blob(0.95).translate(-0.7, 3.9, -0.4), '#e6d2c2']),
+  palm: () => build(...[0, 1, 2, 3].map((i) => [cyl(0.13 - i * 0.012, 0.16 - i * 0.012, 1.55).rotateZ(-0.083 * i).translate(0.06 * (i * i + 0), 0.7 + i * 1.45, 0), i % 2 ? '#8a7253' : '#7d6648']),
+    ...Array.from({ length: 9 }, (_, i) => {
+      const leaf = new THREE.BufferGeometry(), w = 0.34, p = [];
+      const at = [[0, 0], [0.9, 0.35], [1.8, 0.2], [2.5, -0.55]].map(([x, y], j) => [x, y, w * [0.3, 1, 0.8, 0.02][j]]);
+      for (let j = 0; j < 3; j++) { const [x0, y0, a] = at[j], [x1, y1, b] = at[j + 1]; for (const e of [-1, 1]) for (const tri of [[[x0, y0, 0], [x1, y1, 0], [x1, y1 - 0.14, e * b]], [[x0, y0, 0], [x1, y1 - 0.14, e * b], [x0, y0 - 0.14, e * a]]]) for (const v of e > 0 ? [tri[0], tri[2], tri[1]] : tri) p.push(...v); }
+      leaf.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); leaf.computeVertexNormals();
+      return [leaf.rotateY(i * 0.7 + (i % 2) * 0.2).translate(0.54, 5.75, 0), i % 2 ? '#4f7f35' : '#3f6d30'];
+    })),
+  cactus: () => build([cyl(0.24, 0.27, 3, 8).translate(0, 1.4, 0), '#4d7a45'], [blob(0.24).translate(0, 2.9, 0), '#4d7a45'], [cyl(0.13, 0.13, 0.7, 7).rotateZ(PI / 2).translate(0.45, 1.3, 0), '#447040'], [cyl(0.14, 0.14, 1.1, 7).translate(0.8, 1.8, 0), '#4d7a45'],
+    [cyl(0.12, 0.12, 0.6, 7).rotateZ(PI / 2).translate(-0.4, 1.7, 0), '#447040'], [cyl(0.13, 0.13, 0.8, 7).translate(-0.7, 2.05, 0), '#4d7a45']),
+  bush: () => build([blob(0.6).scale(1, 0.7, 1).translate(0, 0.25, 0), '#ffffff'], [blob(0.42).translate(0.45, 0.2, 0.2), '#e0e0d4'], [blob(0.38).translate(-0.4, 0.22, -0.25), '#eeeee2']),
+  mesa: () => build([cyl(0.95, 1.35, 0.35, 9).translate(0, 0.1, 0), '#a9603a'], [cyl(0.8, 0.92, 0.42, 9).rotateY(0.3).translate(0, 0.45, 0), '#b5512c'], [cyl(0.78, 0.8, 0.1, 9).rotateY(0.3).translate(0, 0.7, 0), '#d48a58'], [cyl(0.6, 0.76, 0.3, 9).rotateY(0.7).translate(0.03, 0.88, 0), '#a8461f']),
+  house: () => { const roof = new THREE.CylinderGeometry(0.01, 0.78, 0.45, 4).rotateY(PI / 4); return build([cube(1, 1, 1).translate(0, 0.3, 0), '#ffffff'], [roof.translate(0, 1, 0), '#c2603c'], [cube(0.16, 0.34, 1.01).translate(0.2, 0.17, 0), '#6b4a36'], [cube(0.18, 0.16, 1.01).translate(-0.2, 0.5, 0), '#5f7f93'], [cube(1.01, 0.16, 0.18).translate(0, 0.5, 0.2), '#5f7f93']); },
+  rail: () => build([cube(0.05, 0.3, 4.12).translate(0, 0.62, 0), '#b9c0c6'], [cube(0.08, 0.05, 4.12).translate(0, 0.62, 0), '#8f979e'], [cube(0.1, 0.9, 0.12).translate(0.05, 0.3, 0), '#7d858c']),
+  fence: () => build([cube(0.07, 0.16, 4.12).translate(0, 0.42, 0), '#9a7550'], [cube(0.07, 0.16, 4.12).translate(0, 0.78, 0), '#a98258'], [cyl(0.09, 0.1, 1.3).translate(0, 0.4, 0), '#7a5a3c']),
+  parapet: () => build([cube(0.35, 0.95, 4.12).translate(0, 0.25, 0), '#efe6d4'], [cube(0.46, 0.12, 4.12).translate(0, 0.76, 0), '#dcd0b8']),
+  barrier: () => build([cube(0.5, 0.35, 4.1).translate(0, 0.1, 0), '#8b9098'], [cube(0.24, 0.6, 4.1).translate(0, 0.55, 0), '#a4a9b0']),
+  street: () => build([cyl(0.06, 0.1, 7).translate(0, 3.4, 0), '#3a3f48'], [cube(2, 0.09, 0.1).translate(-1, 6.85, 0), '#3a3f48']),
+  // People: white is the shirt (it takes the colour of each person), pure red is skin.
+  person: () => build([cube(0.3, 0.8, 0.2).translate(0, 0.4, 0), '#232a36'], [cube(0.44, 0.62, 0.26).translate(0, 1.1, 0), '#ffffff'], [cube(0.12, 0.58, 0.14).rotateZ(0.16).translate(-0.3, 1.1, 0), '#ffffff'], [cube(0.12, 0.58, 0.14).rotateZ(-0.16).translate(0.3, 1.1, 0), '#ffffff'],
+    [blob(0.15).scale(0.9, 1.1, 1).translate(0, 1.58, 0), '#ff0000'], [blob(0.155, 0).scale(1, 0.6, 1.05).translate(0, 1.7, 0.02), '#2a1d14']),
+  fan: () => build([cube(0.3, 0.8, 0.2).translate(0, 0.4, 0), '#2d3950'], [cube(0.44, 0.62, 0.26).translate(0, 1.1, 0), '#ffffff'], [cube(0.12, 0.6, 0.13).rotateZ(0.45).translate(-0.36, 1.66, 0), '#ffffff'], [cube(0.12, 0.6, 0.13).rotateZ(-0.45).translate(0.36, 1.66, 0), '#ffffff'],
+    [blob(0.09, 0).translate(-0.5, 1.98, 0), '#ff0000'], [blob(0.09, 0).translate(0.5, 1.98, 0), '#ff0000'], [blob(0.15).scale(0.9, 1.1, 1).translate(0, 1.58, 0), '#ff0000'], [cyl(0.15, 0.16, 0.12, 7).translate(0, 1.72, 0), '#d8382b']),
+  // A grandstand, 24 m long. +x points away from the road.
+  stand: () => build(...Array.from({ length: 10 }, (_, i) => [cube(0.9, 1.5 + i * 0.5, 24).translate(i * 0.9, (1.5 + i * 0.5) / 2 - 0.6, 0), i % 2 ? '#8f98a3' : '#a7b0ba']),
+    ...Array.from({ length: 10 }, (_, i) => [cube(0.34, 0.1, 23.4).translate(i * 0.9 + 0.2, 1.24 + i * 0.5, 0), '#2467b8']),
+    [cube(0.3, 9.4, 24).translate(9.2, 3.6, 0), '#5d6670'], [cube(11, 0.25, 24.6).rotateZ(0.1).translate(4.2, 9.2, 0), '#e8ecf0'], [cube(0.35, 0.9, 24.6).translate(-1.3, 8.8, 0), '#d8382b'], [cube(0.12, 1.1, 24).translate(-0.6, 0.75, 0), '#c9d0d6'],
+    ...[-11.6, -4, 4, 11.6].map((z) => [cyl(0.12, 0.14, 9.2).translate(8.6, 4, z), '#5d6670'])),
+  mast: () => build([cyl(0.16, 0.34, 19, 8).translate(0, 9, 0), '#8a929b'], [cube(0.5, 2.4, 4.2).translate(0, 19, 0), '#4b525b']),
+  pits: () => build([cube(8, 4.4, 60).translate(0, 1.7, 0), '#e9edf0'], [cube(9.5, 0.4, 61).translate(-0.6, 4.1, 0), '#d8382b'], [cube(6.4, 2.8, 58).translate(0.6, 5.7, 0), '#b9c6d2'], [cube(0.2, 1.8, 57).translate(-2.7, 5.8, 0), '#20303f'], [cube(8.5, 0.35, 60.5).translate(0, 7.3, 0), '#f4f6f8'],
+    ...Array.from({ length: 10 }, (_, i) => [cube(0.2, 3, 4.6).translate(-4, 1.1, -27 + i * 6), i % 2 ? '#2b3540' : '#39434f'])),
+  tires: () => build(...Array.from({ length: 6 }, (_, i) => [cyl(0.34, 0.34, 0.78, 10).translate(0, 0.35, (i - 2.5) * 0.69), i % 3 === 0 ? '#e9e9e9' : i % 3 === 1 ? '#1c1f24' : '#c22f25'])),
+  tent: () => build([new THREE.ConeGeometry(3.1, 1.9, 4).rotateY(PI / 4).translate(0, 3.2, 0), '#ffffff'], [cube(4.3, 0.4, 4.3).translate(0, 2.2, 0), '#eeeeee'], ...[[-2, -2], [2, -2], [-2, 2], [2, 2]].map(([x, z]) => [cyl(0.05, 0.05, 2.4).translate(x, 1, z), '#888f96']), [cube(3.4, 0.9, 0.7).translate(0, 0.4, 1.4), '#6a7178']),
+  flag: () => build([cyl(0.035, 0.05, 5.4).translate(0, 2.5, 0), '#d5dade'], [cube(0.03, 0.75, 1.5).translate(0, 4.7, 0.78), '#ffffff'], [cube(0.032, 0.75, 0.5).translate(0, 4.7, 1.78), '#d9d9d9']),
+  balloon: () => build([blob(6, 2).scale(1, 1.12, 1), '#ffffff'], [cyl(4.4, 1.4, 4.6, 14).translate(0, -6.6, 0), '#f0d9c0'], [cyl(5.95, 5.95, 1.3, 20).translate(0, -0.4, 0), '#ffe08a'], [cube(1.5, 1.2, 1.5).translate(0, -11.4, 0), '#7a5a3c'], ...[-0.7, 0.7].map((x) => [cyl(0.03, 0.03, 2.6, 4).translate(x, -9.8, 0), '#444444'])),
+  cabin: () => build([cube(6, 3, 5).translate(0, 1.1, 0), '#8a5f3e'], ...[0.35, 1.05, 1.75, 2.35].map((y) => [cube(6.1, 0.09, 5.1).translate(0, y, 0), '#6b472c']), [cube(6.8, 0.22, 3.7).rotateX(0.62).translate(0, 3.5, 1.45), '#4a3a30'], [cube(6.8, 0.22, 3.7).rotateX(-0.62).translate(0, 3.5, -1.45), '#4a3a30'],
+    [cyl(2.95, 2.95, 5.6, 3).rotateX(PI / 2).rotateY(PI / 2).scale(1, 0.72, 0.78).translate(0, 2.95, 0), '#7a5236'], [cube(0.7, 1.7, 0.7).translate(1.8, 4.6, -0.9), '#77706a'], [cube(0.12, 1.9, 1).translate(-3.05, 0.6, -1.2), '#3d2a1c']),
+  snowman: () => build([blob(0.62).translate(0, 0.45, 0), '#ffffff'], [blob(0.45).translate(0, 1.25, 0), '#ffffff'], [blob(0.3).translate(0, 1.85, 0), '#ffffff'], [new THREE.ConeGeometry(0.05, 0.35, 5).rotateZ(PI / 2).translate(-0.42, 1.85, 0), '#e8762c'], [cyl(0.2, 0.2, 0.3, 8).translate(0, 2.22, 0), '#22262c'], [cyl(0.34, 0.34, 0.04, 8).translate(0, 2.08, 0), '#22262c'], [cube(0.7, 0.12, 0.5).translate(0, 1.6, 0), '#c22f25']),
+  lantern: () => build([cyl(0.07, 0.11, 4).translate(0, 1.8, 0), '#3b3f45'], [cube(0.42, 0.08, 0.42).translate(0, 4.35, 0), '#3b3f45'], [cube(0.3, 0.06, 0.3).translate(0, 3.8, 0), '#3b3f45'], [cube(0.9, 0.06, 0.06).translate(0, 3.5, 0), '#3b3f45']),
+  pylon: () => build([cyl(0.12, 0.17, 9).translate(0, 4.2, 0), '#6b5138'], [cube(2.8, 0.14, 0.14).translate(0, 8.2, 0), '#6b5138'], [cube(2, 0.12, 0.12).translate(0, 7.4, 0), '#6b5138'], ...[-1.3, -0.5, 0.5, 1.3].map((x) => [cyl(0.05, 0.05, 0.2).translate(x, 8.35, 0), '#dfe6ea'])),
+  wire: () => build(...[-1.3, 1.3].flatMap((x) => Array.from({ length: 6 }, (_, i) => { const a = (i - 3) / 6, b = (i - 2) / 6, y = (t) => 8.4 - 1.5 * (1 - 4 * t * t); return [cube(0.035, 0.035, 50 / 6 + 0.2).rotateX(-Math.atan2(y(b) - y(a), 50 / 6)).translate(x, (y(a) + y(b)) / 2, (a + b) * 25), '#22262b']; }))),
+  board: () => build([cube(0.25, 3.4, 8).translate(0, 4.4, 0), '#ffffff'], [cube(0.3, 0.5, 8.05).translate(0, 3.3, 0), '#2b3540'], [cyl(0.12, 0.12, 5).translate(0.2, 1.6, -3), '#555c64'], [cyl(0.12, 0.12, 5).translate(0.2, 1.6, 3), '#555c64']),
+  adobe: () => build([cube(8, 3.4, 7).translate(0, 1.2, 0), '#ffffff'], [cube(5, 2.4, 5).translate(1, 4, 0.6), '#f2e6d8'], [cube(8.3, 0.4, 7.3).translate(0, 2.95, 0), '#e6d3bf'], [cube(0.1, 2.1, 1.1).translate(-4.02, 0.6, 1), '#4f6f78'], [cube(0.1, 0.9, 1.2).translate(-4.02, 1.5, -1.6), '#26323a'], ...[-2.4, -0.8, 0.8, 2.4].map((z) => [cyl(0.09, 0.09, 0.9).rotateZ(PI / 2).translate(-4.2, 2.5, z), '#6b4a30'])),
+  gas: () => build([cube(6, 3.2, 10).translate(6, 1.2, 0), '#f1ece2'], [cube(6.4, 0.5, 10.4).translate(6, 2.9, 0), '#d8382b'], [cube(0.1, 1.8, 6).translate(2.98, 1.3, 0), '#26323a'], [cube(7, 0.45, 12).translate(-2, 5, 0), '#ffffff'], [cube(7.1, 0.2, 12.1).translate(-2, 4.8, 0), '#d8382b'], ...[-4, 4].map((z) => [cyl(0.16, 0.16, 5.4).translate(-2, 2.2, z), '#c9cdd1']), ...[-2.2, 2.2].map((z) => [cube(0.7, 1.6, 1).translate(-2, 0.6, z), '#d8382b'])),
+  tank: () => build([cyl(2.3, 2.3, 3.4, 14).translate(0, 10, 0), '#a9b3ba'], [new THREE.ConeGeometry(2.6, 1.3, 14).translate(0, 12.3, 0), '#8b4a35'], ...[[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]].map(([x, z]) => [cyl(0.12, 0.16, 9.4).translate(x, 4, z), '#6c757c']), [cube(3.2, 0.12, 0.12).translate(0, 5, 1.5), '#6c757c'], [cube(3.2, 0.12, 0.12).translate(0, 5, -1.5), '#6c757c']),
+  parasol: () => build([cyl(0.04, 0.04, 2.6).translate(0, 1.1, 0), '#e8e2d2'], [new THREE.ConeGeometry(1.5, 0.6, 10).translate(0, 2.4, 0), '#ffffff'], [cube(0.65, 0.12, 1.9).translate(1.1, 0.3, 0), '#f5efe0'], [cube(0.65, 0.7, 0.1).rotateX(0.5).translate(1.1, 0.6, 0.95), '#f5efe0']),
+  boat: () => build([new THREE.ConeGeometry(1.1, 7, 4).rotateY(PI / 4).rotateX(PI / 2).scale(1, 0.55, 1).translate(0, 0.35, -1), '#ffffff'], [cube(1.5, 0.75, 3.4).translate(0, 0.35, 2.2), '#ffffff'], [cyl(0.05, 0.07, 9).translate(0, 5, 0), '#c9b28a'],
+    ...[1, -1].map((e) => { const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(e > 0 ? [0.05, 9, 0.1, 0.05, 1.3, 0.1, 0.25, 1.3, 3.6] : [-0.0, 9, 0.1, 0.2, 1.3, 3.6, 0, 1.3, 0.1], 3)); s.computeVertexNormals(); return [s, '#fdf6e6']; })),
+  lighthouse: () => build([cyl(1.9, 2.8, 15, 14).translate(0, 6.5, 0), '#ffffff'], [cyl(2.45, 2.62, 3, 14).translate(0, 3.5, 0), '#d8382b'], [cyl(2.1, 2.27, 3, 14).translate(0, 9.6, 0), '#d8382b'], [cyl(2.5, 2.5, 0.4, 14).translate(0, 14.2, 0), '#3b4249'], [cyl(1.2, 1.2, 1.9, 10).translate(0, 15.3, 0), '#ffe9a8'], [new THREE.ConeGeometry(1.7, 1.3, 14).translate(0, 16.9, 0), '#d8382b']),
+  parked: () => build([cube(1.8, 0.62, 4.3).translate(0, 0.62, 0), '#ffffff'], [cube(1.55, 0.55, 2.2).translate(0, 1.18, 0.15), '#1c242c'], [cube(1.5, 0.08, 1.9).translate(0, 1.47, 0.15), '#ffffff'], ...[[-0.8, -1.35], [0.8, -1.35], [-0.8, 1.35], [0.8, 1.35]].map(([x, z]) => [cyl(0.33, 0.33, 0.22, 12).rotateZ(PI / 2).translate(x, 0.33, z), '#14171b'])),
+  bin: () => build([cube(0.6, 0.9, 0.6).translate(0, 0.4, 0), '#3f5a4c'], [cube(0.66, 0.1, 0.66).translate(0, 0.88, 0), '#2d3f36']),
+  signal: () => build([cyl(0.07, 0.09, 5.4).translate(0, 2.6, 0), '#2f343b'], [cube(3.4, 0.09, 0.09).translate(-1.6, 5.2, 0), '#2f343b'], [cube(0.3, 0.95, 0.3).translate(-3.1, 4.9, 0), '#1b1e22']),
+  hay: () => build([cyl(0.75, 0.75, 1.3, 12).rotateZ(PI / 2).translate(0, 0.6, 0), '#d6b45c'], [cyl(0.5, 0.5, 1.33, 12).rotateZ(PI / 2).translate(0, 0.6, 0), '#c29e48']),
+  chapel: () => build([cube(6, 5, 10).translate(0, 2, 0), '#ffffff'], [cyl(4.6, 4.6, 10.4, 3).rotateX(PI / 2).scale(1, 0.62, 1).translate(0, 5.6, 0), '#6b4636'], [cube(3, 11, 3).translate(0, 5, -5.6), '#f3eee4'], [new THREE.ConeGeometry(2.5, 5, 4).rotateY(PI / 4).translate(0, 13, -5.6), '#5a4a48']),
+  gravel: () => blob(1),
+  tower: () => cube(1, 1, 1).translate(0, 0.5, 0),
+  stone: () => blob(1),
+  lump: () => blob(1, 2),
+  stick: () => cyl(0.035, 0.045, 1.7),
+};
+const shapes = {};
+export const shape = (name) => shapes[name] ??= SHAPES[name]();

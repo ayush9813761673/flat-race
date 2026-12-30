@@ -10,15 +10,15 @@
 //   LOGIN            "email" tries the email login on your own computer: codes are printed here
 //   TRUST_PROXY      "1" when a host such as Render stands in front (then the visitor's address comes from it)
 import http from 'node:http';
-import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
+import { MAPS, CARS, LAPS } from './shared/catalog.js';
 
 const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
-/** The maps with the length of one lap in metres, the cars and the laps to choose from. The same as in index.html; a test compares them. */
-export const MAPS = { winter: 3000, desert: 3400, coast: 3600, city: 3200, alps: 3400, gp: 3600 };
-export const CARS = ['rally', 'coupe', 'muscle', 'super', 'hyper', 'electric', 'formula'];
-export const LAPS = [1, 2, 3, 5];
+/** The files of the game. Only plain names in these folders are handed out, so nobody can walk to another one. */
+const FILE = /^\/(?:styles\.css|(?:src|shared)\/(?:[\w-]+\/)*[\w-]+\.js)$/;
+const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8' };
 
 /** Sends the code by email, through Resend. */
 async function resend({ key, from }, to, code) {
@@ -110,7 +110,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
 
   const HEADERS = {
     'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin',
-    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://dl.polyhaven.org; frame-ancestors 'none'",
+    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://dl.polyhaven.org; frame-ancestors 'none'",
   };
   async function readBody(req) {
     let text = '';
@@ -123,10 +123,14 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
     const path = req.url.split('?')[0];
     const send = (status, body, more) => { res.writeHead(status, { ...HEADERS, 'content-type': 'application/json', 'cache-control': 'no-store', ...more }); res.end(JSON.stringify(body)); };
     try {
-      if (req.method === 'GET' && path === '/') {
-        const page = await readFile(new URL('index.html', import.meta.url));
-        res.writeHead(200, { ...HEADERS, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
-        return res.end(page);
+      if (req.method === 'GET' && (path === '/' || FILE.test(path))) {
+        const name = path === '/' ? 'index.html' : path.slice(1);
+        const file = await readFile(new URL(name, import.meta.url)).catch(() => null);
+        if (!file) return send(404, { error: 'Not found' });
+        // The browser asks every time whether a file is still the same, so an update never mixes old and new ones.
+        const tag = `"${createHash('sha256').update(file).digest('base64url').slice(0, 22)}"`, known = req.headers['if-none-match']?.includes(tag);
+        res.writeHead(known ? 304 : 200, { ...HEADERS, 'content-type': TYPES[name.split('.').pop()], 'cache-control': 'no-cache', etag: tag });
+        return res.end(known ? undefined : file);
       }
       if (path === '/healthz') return send(200, { ok: true });
       const run = Object.hasOwn(api, `${req.method} ${path}`) && api[`${req.method} ${path}`];

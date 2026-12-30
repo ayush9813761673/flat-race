@@ -1,0 +1,73 @@
+// The lobby, the sign-in forms and the name tags.
+import * as THREE from 'three';
+import { abs } from '../util/math.js';
+import { $ } from '../env.js';
+import { carOf } from '../cars/specs.js';
+import { online, race } from '../state.js';
+import { camera } from '../render/renderer.js';
+import { cars, me } from '../cars/cars.js';
+import { wakeSound } from '../audio/sound.js';
+import { clockText } from '../race/rules.js';
+import { say } from '../net/cars.js';
+import { view, HOME, act } from './card.js';
+import { toFriends, ask, connect, whenOpen } from '../net/room.js';
+import { goWide } from './menu.js';
+
+export function showLobby() {
+  const r = online.room;
+  if (!r) return;
+  const host = r.players.find((p) => p.seat === r.host), over = race.state === 'done', list = [];
+  $('code').textContent = r.code;
+  cars.forEach((c, seat) => {
+    const p = r.players.find((o) => o.seat === seat), li = document.createElement('li'), note = document.createElement('span');
+    li.style.setProperty('--c', c.grid.color);
+    li.append(p ? p.name + (seat === r.seat ? ' (you)' : '') : over ? 'Computer' : 'Free seat');
+    if (p && !over) { const k = document.createElement('small'); k.textContent = carOf(p.car).name; li.append(k); }
+    if (!p) li.className = 'empty';
+    note.textContent = over ? (c.done ? clockText(c.done) : 'on the road') : seat === r.host ? 'host' : p ? '' : 'the computer drives';
+    li.append(note);
+    list.push([over ? c.done || 1e9 : seat, li]);
+  });
+  $('seats').replaceChildren(...list.sort((a, b) => a[0] - b[0]).map((x) => x[1]));
+  const ready = r.host === r.seat && r.state === 'lobby';
+  $('begin').disabled = !ready;
+  $('begin').textContent = r.state === 'race' ? 'Race is running' : ready ? (over ? 'Race again' : 'Start the race') : `Waiting for ${host?.name ?? 'the host'}`;
+}
+/** Name tags above the cars of friends. */
+const tags = cars.map(() => { const e = document.createElement('div'); e.className = 'tag'; e.hidden = true; document.body.append(e); return e; });
+const _tag = new THREE.Vector3();
+export function showTags() {
+  cars.forEach((c, seat) => {
+    const p = online.room?.players.find((o) => o.seat === seat), e = tags[seat];
+    _tag.copy(c.root.position); _tag.y += 2.1; _tag.project(camera);
+    e.hidden = !p || c === me || race.state === 'ready' || _tag.z > 1 || abs(_tag.x) > 1.1 || abs(c.s - me.s) > 250 || c.out;
+    if (e.hidden) return;
+    if (e.textContent !== p.name) e.textContent = p.name;
+    e.style.transform = `translate(${((_tag.x + 1) / 2) * innerWidth}px, ${((1 - _tag.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+  });
+}
+for (const b of document.querySelectorAll('[data-home]')) b.onclick = () => view('home', HOME);
+document.querySelector('[data-go="email"]').onclick = () => view('email');
+$('friends').onclick = () => { wakeSound(); act($('friends').parentElement, toFriends); };
+const form = (name, work) => { const f = document.querySelector(`form[data-view="${name}"]`); f.onsubmit = (e) => { e.preventDefault(); act(f, () => work(f.elements)); }; };
+form('name', async (f) => { await ask('/api/name', { name: f.name.value }); await toFriends(); });
+form('email', async (f) => {
+  await ask('/api/login', { email: f.email.value });
+  online.email = f.email.value;
+  view('verify', `We sent a code to ${online.email}.`);
+});
+form('verify', async (f) => {
+  online.name = (await ask('/api/verify', { email: online.email, code: f.code.value, name: f.name.value })).name;
+  f.code.value = '';
+  await toFriends();
+});
+$('join').onsubmit = (e) => { e.preventDefault(); $('oops').textContent = ''; connect(); const code = e.target.elements.room.value; whenOpen({ t: 'join', code }); };
+$('create').onclick = () => { $('oops').textContent = ''; connect(); whenOpen({ t: 'create' }); };
+$('out').onclick = () => act($('join'), async () => { await ask('/api/logout', {}); online.name = null; const ws = online.ws; online.ws = online.room = null; ws?.close(); if (online.login === 'name') await toFriends(); else view('home', HOME); });
+$('begin').onclick = () => { wakeSound(); goWide(); say({ t: 'start' }); };
+$('quit').onclick = () => say({ t: 'leave' });
+$('copy').onclick = async () => {
+  const link = `${location.origin}/?room=${online.room.code}`;
+  try { await navigator.clipboard.writeText(link); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1500); }
+  catch { $('say').textContent = link; }
+};

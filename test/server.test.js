@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { WebSocket } from 'ws';
-import { readFile } from 'node:fs/promises';
-import { createServer, MAPS, CARS, LAPS } from './server.js';
+import { readFile, readdir } from 'node:fs/promises';
+import { createServer } from '../server.js';
+import { MAPS, CARS } from '../shared/catalog.js';
+import { MAPS as PLACES } from '../src/maps/data.js';
+import { CARS as SPECS } from '../src/cars/specs.js';
 
 async function setup(t, { email = true } = {}) {
   const mails = [];
@@ -114,11 +118,30 @@ test('friends share a room, race and see each other', async (t) => {
   assert.equal(server.rooms.size, 0);
 });
 
-test('the game and the server know the same maps, cars and laps', async () => {
-  const page = await readFile(new URL('index.html', import.meta.url), 'utf8');
-  assert.deepEqual(Object.fromEntries([...page.matchAll(/id: '(\w+)', name: '[^']+', length: (\d+)/g)].map((m) => [m[1], +m[2]])), MAPS);
-  assert.deepEqual([...page.matchAll(/id: '(\w+)', name: '[^']+', kind:/g)].map((m) => m[1]), CARS);
-  assert.deepEqual(JSON.parse(/LAPS = (\[[\d, ]+\])/.exec(page)[1]), LAPS);
+test('every map and car in the catalog exists in the game, and no other', () => {
+  assert.deepEqual(Object.fromEntries(PLACES.map((m) => [m.id, m.length])), MAPS);
+  assert.deepEqual(SPECS.map((c) => c.id), CARS);
+});
+
+test('the server hands out the game and nothing else', async (t) => {
+  const { host } = await setup(t), get = (path, headers) => fetch(`http://${host}${path}`, { headers });
+  for (const [path, type] of [['/', 'text/html'], ['/styles.css', 'text/css'], ['/src/main.js', 'text/javascript'], ['/shared/catalog.js', 'text/javascript']]) {
+    const res = await get(path);
+    assert.equal(res.status, 200, path);
+    assert.ok(res.headers.get('content-type').startsWith(type), path);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal((await get(path, { 'if-none-match': 'W/' + res.headers.get('etag') })).status, 304);
+  }
+  // fetch() tidies up "..", so these go out as they are.
+  const raw = (path) => new Promise((ok, no) => http.get({ host: 'localhost', port: host.split(':')[1], path }, (res) => { res.resume(); ok(res.statusCode); }).on('error', no));
+  for (const path of ['/server.js', '/package.json', '/.git/config', '/src', '/src/', '/src/../server.js', '/src/%2e%2e/server.js', '/src/..%2fserver.js', '/shared/../package.json', '//server.js', '/src/nothing.js', '/src/main.js/', '/src/main.js%00'])
+    assert.equal(await raw(path), 404, path);
+});
+
+test('the page fetches every module ahead of time', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const files = (await Promise.all(['src', 'shared'].map(async (d) => (await readdir(new URL('../' + d, import.meta.url), { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => `/${d}/${f}`)))).flat();
+  assert.deepEqual([...page.matchAll(/modulepreload" href="(\/[^"]+)"/g)].map((m) => m[1]).sort(), files.sort());
 });
 
 test('the host picks the map and laps, everyone their own car', async (t) => {

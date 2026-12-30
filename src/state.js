@@ -1,0 +1,25 @@
+// What several parts share: the race, what the player picked, and the room with friends.
+import { asked } from './env.js';
+import { mapOf } from './maps/data.js';
+import { carOf } from './cars/specs.js';
+import { LAPS } from '../shared/catalog.js';
+
+export const cam = { yaw: 0, back: 7, up: 2.4, fast: 0, rush: false, jump: true, view: 0 };
+export const VIEWS = ['Behind', 'Far behind', 'Bonnet', 'Driver'];
+
+export const race = { state: 'ready', clock: 0, count: 0, laps: 1, cup: null };       // ready, count, go, done
+export let auto = asked.has('auto');        // ?auto drives by itself
+export function setAuto(on) { auto = on; }
+/** What the player picked in the menu. It is remembered on this device. */
+export const MODES = { race: 'Race', cup: 'Cup', time: 'Time trial' };
+export const store = { get(k) { try { return JSON.parse(localStorage.getItem('flat-race:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('flat-race:' + k, JSON.stringify(v)); } catch { /* private window */ } } };
+export const picked = { map: 'winter', car: 'rally', laps: 2, mode: 'race', ...store.get('picked') };
+for (const k of ['map', 'car', 'mode']) if (asked.has(k)) picked[k] = asked.get(k);
+if (asked.has('laps')) picked.laps = +asked.get('laps');
+picked.map = mapOf(picked.map).id; picked.car = carOf(picked.car).id;
+if (!LAPS.includes(picked.laps)) picked.laps = 2;
+if (!MODES[picked.mode]) picked.mode = 'race';
+
+// Needs the server (server.js). Everyone drives their own car and sends it 20 times a second;
+// the host also drives the empty seats. Opened as a plain file, the game is for one player.
+export const online = { ws: null, room: null, name: null, login: 'name', email: '', since: 0, invite: asked.get('room') };

@@ -2,9 +2,7 @@
 
 An arcade racer in three.js: seven cars, six maps, on a computer or a phone. Race alone, or with up to three friends.
 
-**Alone:** open `index.html` in a browser.
-
-**With friends** (needs Node 20 or newer):
+Needs Node 20 or newer:
 
 ```sh
 npm install
@@ -64,7 +62,20 @@ Without them, painted skies stand in.
 
 ## Code
 
-- `index.html`: the whole game. A map is one entry in `MAPS`, a car one in `CARS`, an effect one line in `WORDS`.
-  `?map=city&car=hyper&laps=1` picks for you, `?auto` drives by itself.
-- `server.js`: login, rooms and passing cars on. It knows the
-  maps and cars too, and `npm test` checks that both files agree.
+No build step: the browser loads the modules as they are.
+
+| Folder | What is in it |
+|---|---|
+| `shared/catalog.js` | maps, cars and laps that the page and the server must agree on |
+| `src/maps/` | `data.js` (one entry a map), the course, scenery and building a map |
+| `src/cars/` | `specs.js` (one entry a car), models, and putting them on the ground |
+| `src/physics/` | how cars move |
+| `src/race/` | laps, places, the cup and the computer's drivers |
+| `src/render/` | ground, sky, light, tire marks, spray, cameras and the picture steps |
+| `src/audio/`, `src/net/`, `src/ui/` | sound, friends, and everything on the screen |
+| `server.js` | hands out the game, login, rooms and passing cars on |
+
+A new file must also be listed in `index.html` (`modulepreload`); `npm test` says so when it is missing.
+
+For trying things out: `?map=city&car=hyper&laps=1` picks for you, `?auto` drives by itself, and `?stats` shows the
+frame rate and keeps the quality fixed.
