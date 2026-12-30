@@ -1,6 +1,6 @@
 # Flat race
 
-An arcade racer in three.js: seven cars, six maps, on a computer or a phone. Race alone, or with up to three friends.
+An arcade racer in three.js: seven cars, eight maps, on a computer or a phone. Race alone, or with up to three friends.
 
 Needs Node 20 or newer:
 
@@ -13,10 +13,16 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 
 ## The game
 
-- **Maps:** Winter lake, Red canyon, Palm coast, Neon city, Autumn pass and Grand Prix, each a circuit of 3.0 to 3.6 km.
+- **Maps:** Winter lake, Red canyon, Palm coast, Neon city, Autumn pass, Grand Prix, High pass (a rally stage
+  of 4.8 km from start to finish, with gravel and jumps) and Dock drift (a short, wide course for sliding).
 - **Cars:** a rally car, a sports car, a muscle car, a supercar, a hypercar, an electric hypercar and a formula racer. Each
   has its own top speed, pull, brakes and grip on tarmac and snow. The computer drives cars of the same league as yours.
-- **Races:** 1, 2, 3 or 5 laps; a cup over all six maps; a time trial that remembers your best lap.
+- **Ways to play:** race, cup over all maps, time trial against the ghost of your best lap, knockout, drift, checkpoint
+  rush, and a career with credits, cars and parts. Friends can play race, knockout, drift and checkpoint rush together.
+- **Weather and time of day:** clear, rain, fog or snow; day, sunset or night. Rain and snow take grip away.
+- **Handling:** real tires, springs, gears and weight. The first, simpler handling is still there: Settings, or
+  `?physics=classic`.
+- **After a race:** a replay with cameras beside the road. Photo mode (P) works any time you race alone.
 - **Cameras:** behind, far behind, on the bonnet, in the driver's seat (C).
 - **Phones:** slide the left thumb to steer, pedals on the right. The picture is lighter there; `?phone` tries it on a computer.
 
@@ -25,7 +31,9 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 | Arrows or WASD | gas, brake, steer |
 | Space | handbrake |
 | C / R / Esc | camera / start again / menu |
-| M / H | sound / hide the switches |
+| B / P | look back / photo mode |
+| M / H | sound / show the picture switches |
+| F3 | driving data |
 
 ## Putting it online
 
@@ -60,6 +68,8 @@ The skies are photographs from [Poly Haven](https://polyhaven.com) (CC0), loaded
 Kloofendal 43d Clear, Kloofendal 48d Partly Cloudy, Qwantani Night, Autumn Field and Qwantani Dusk 2 (all Pure Sky).
 Without them, painted skies stand in.
 
+Trees, cars and the photographs of the ground are listed in [CREDITS.md](CREDITS.md).
+
 ## Code
 
 No build step: the browser loads the modules as they are.
@@ -70,6 +80,7 @@ No build step: the browser loads the modules as they are.
 | `src/maps/` | `data.js` (one entry a map), the course, scenery and building a map |
 | `src/cars/` | `specs.js` (one entry a car), models, and putting them on the ground |
 | `src/physics/` | how cars move |
+| `src/modes/` | the ways to play, one file each, the career, replay and photo mode |
 | `src/race/` | laps, places, the cup and the computer's drivers |
 | `src/render/` | ground, sky, light, tire marks, spray, cameras and the picture steps |
 | `src/audio/`, `src/net/`, `src/ui/` | sound, friends, and everything on the screen |
@@ -77,5 +88,5 @@ No build step: the browser loads the modules as they are.
 
 A new file must also be listed in `index.html` (`modulepreload`); `npm test` says so when it is missing.
 
-For trying things out: `?map=city&car=hyper&laps=1` picks for you, `?auto` drives by itself, and `?stats` shows the
+For trying things out: `?map=city&car=hyper&laps=1&mode=drift&weather=rain&time=night` picks for you, `?auto` drives by itself, and `?stats` shows the
 frame rate and keeps the quality fixed.

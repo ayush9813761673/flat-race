@@ -108,3 +108,10 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 #speed i { position: absolute; left: 0; right: 0; top: 47px; font-style: normal; font-size: 36px; font-weight: 700; }
 .choice.wide > span { flex: 1; color: var(--ink); font-size: 15px; } .choice.wide > div { flex: 0 0 176px; }
 #settings { display: grid; gap: 4px; margin-bottom: 16px; } #settings small { color: var(--soft); margin: -2px 0 8px; font-size: 13px; }
+
+/* On phones the buttons that start a race stay in sight while the choices scroll behind them. */
+.phone [data-view="home"] .row { position: sticky; bottom: 0; flex-wrap: nowrap; gap: 14px; margin-bottom: 0; }
+.phone [data-view="home"] { position: sticky; bottom: -18px; z-index: 1; margin: 0 -8px; padding: 8px 8px 16px; background: #edf4fb; }
+.phone [data-view="home"] #keys { display: none; }
+.phone #go { padding-left: 24px; padding-right: 24px; }
+@media (max-width: 619px) { #tools { gap: 6px; } #tools button { padding: 0 8px; font-size: 13px; } }
