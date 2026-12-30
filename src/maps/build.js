@@ -26,7 +26,7 @@ export function buildMap(m) {
   lake = m.lake ? buildLake() : null;
   if (lake) world.add(lake);
   furnish();
-  gate('START  ·  FINISH');
+  if (M.finish) { gate('START'); gate('FINISH', M.finish); } else gate('START  ·  FINISH');
   raiseMountains();
   dressGround();
   paintSky();

@@ -13,11 +13,14 @@ export const EVENTS = [
   { id: 'leaves', name: 'Falling leaves', map: 'alps', mode: 'race', laps: 2, skill: 0.9, prize: 1600, stars: 3 },
   { id: 'out1', name: 'Night knockout', map: 'city', mode: 'knockout', laps: 1, skill: 0.91, prize: 1900, stars: 5 },
   { id: 'rain', name: 'Storm on the coast', map: 'coast', mode: 'race', laps: 2, weather: 'rain', skill: 0.92, prize: 2400, stars: 7 },
+  { id: 'dock', name: 'Dock drift night', map: 'park', mode: 'drift', laps: 2, time: 'night', prize: 2200, stars: 6 },
   { id: 'gates2', name: 'Rush after dark', map: 'alps', mode: 'rush', laps: 1, time: 'night', prize: 2600, stars: 9 },
   { id: 'white', name: 'White Grand Prix', map: 'gp', mode: 'race', laps: 2, weather: 'snow', skill: 0.94, prize: 3400, stars: 12 },
+  { id: 'pass', name: 'Over the high pass', map: 'himal', mode: 'race', laps: 1, skill: 0.93, prize: 3800, stars: 13 },
   { id: 'slide2', name: 'Wet slides', map: 'city', mode: 'drift', laps: 2, weather: 'rain', prize: 3600, stars: 15 },
   { id: 'fog', name: 'Fog in the canyon', map: 'desert', mode: 'knockout', laps: 1, weather: 'fog', skill: 0.96, prize: 4500, stars: 18 },
-  { id: 'final', name: 'The Grand Final', map: 'gp', mode: 'race', laps: 3, time: 'sunset', skill: 0.99, prize: 8000, stars: 22 },
+  { id: 'pass2', name: 'The pass in the rain', map: 'himal', mode: 'race', laps: 1, weather: 'rain', time: 'sunset', skill: 0.97, prize: 5500, stars: 20 },
+  { id: 'final', name: 'The Grand Final', map: 'gp', mode: 'race', laps: 3, time: 'sunset', skill: 0.99, prize: 8000, stars: 26 },
 ];
 const empty = () => ({ credits: 0, cars: ['rally'], car: 'rally', parts: {}, medals: {} });
 /** Reads the saved career; anything odd in it is replaced. */

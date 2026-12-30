@@ -49,7 +49,7 @@ export const roadPic = slopePicture(512, 768, 6.4, 9.6, (x, y) => {
 export const rockPic = slopePicture(256, 256, 1.6, 1.6, (x, y) => 0.16 * layers(x, y, 4, 64) - 0.05 * abs(2 * layers(x, y, 8, 32) - 1), 1.6);
 /** The ice patches or puddles, unrolled along the road, so the shader and the wheels agree. */
 export const ICE_W = 14;
-export const icePic = new THREE.DataTexture(new Uint8Array(128 * 2048), 128, 2048, THREE.RedFormat);
+export const icePic = new THREE.DataTexture(new Uint8Array(2 * 128 * 2048), 128, 2048, THREE.RGFormat);
 icePic.minFilter = THREE.LinearMipmapLinearFilter; icePic.magFilter = THREE.LinearFilter; icePic.generateMipmaps = true; icePic.anisotropy = 16;
 /** Leaves, needles, a palm frond and grass on one sheet of 1024 points: four pictures of 512, white where the colour of the plant goes. */
 export const leafPic = (() => {

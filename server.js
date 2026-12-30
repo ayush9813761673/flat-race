@@ -13,7 +13,7 @@ import http from 'node:http';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
-import { MAPS, CARS, LAPS, HANDLING, TIMES, WEATHERS, ROOM_MODES, ENDLESS } from './shared/catalog.js';
+import { MAPS, FINISH, CARS, LAPS, HANDLING, TIMES, WEATHERS, ROOM_MODES, ENDLESS } from './shared/catalog.js';
 
 const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
 /** The files of the game. Only plain names in these folders are handed out, so nobody can walk to another one. */
@@ -208,7 +208,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   /** May this player speak for this car? */
   const drives = (p, seat) => p.room.racing.has(p.seat) && (seat === p.seat || (p.room.host === p.seat && inside(seat, 0, SEATS - 1) && Number.isInteger(seat) && !p.room.racing.has(seat)));
   const endless = (room) => ENDLESS.includes(room.mode);
-  const goal = (room) => endless(room) ? 1e5 : MAPS[room.map] * room.laps;
+  const goal = (room) => endless(room) ? 1e5 : FINISH[room.map] ?? MAPS[room.map] * room.laps;
   const possible = (room, s) => s <= Math.max(0, Date.now() - room.goAt + 500) / 1000 * TOP_SPEED;
 
   const talk = {

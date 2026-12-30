@@ -93,8 +93,20 @@ export const lakeAt = (d, s) => M.lake ? hypot((d - LAKE.d) / LAKE.rd, apart(s, 
 /** Height of the road's middle. */
 function rise(s) {
   let h = M.up[0];
+  if (M.jumps) for (const [at, high] of M.jumps) {                       // up a ramp, and down again after its lip
+    const x = wrap(s) - at;
+    if (x > -18 && x < 14) h += high * (x < 0 ? (1 + x / 18) ** 1.7 : 1 - smooth(0, 14, x));
+  }
   for (let i = 1; i < M.up.length; i++) { const [n, high, at] = M.up[i]; h += high * sin((s / LOOP) * n * 2 * PI + at); }
   return h;
+}
+/** Gravel on the road, from 0 to 1. */
+export function gravel(s) {
+  if (!M.loose) return 0;
+  const w = wrap(s);
+  let g = 0;
+  for (const [a, b] of M.loose) g = max(g, smooth(a - 3, a + 3, w) * smooth(b + 3, b - 3, w));
+  return g;
 }
 /** Is this side of the road the one that looks at the sea? */
 export const seaside = (d) => M.sea && sign(d) !== sign(path.turn);
@@ -114,6 +126,7 @@ export function depth(d, s, x, z) {
   const a = abs(d);
   if (!M.snow) {
     if (a < ROAD + 1) return 0;
+    if (M.paved) return 0;
     const far = smooth(ROAD + 1, ROAD + 7, a);
     if (M.id === 'city') return 0.14 * smooth(M.wall + 1, M.wall + 1.3, a);
     if (M.id === 'desert') return far * (0.5 * (1 - abs(2 * noise(x / 13 + z / 40 + 70, z / 24 + 70) - 1)) + 0.12 * fbm(x / 3 + 90, z / 3 + 90));

@@ -69,6 +69,15 @@ const SHAPES = {
   signal: () => build([cyl(0.07, 0.09, 5.4).translate(0, 2.6, 0), '#2f343b'], [cube(3.4, 0.09, 0.09).translate(-1.6, 5.2, 0), '#2f343b'], [cube(0.3, 0.95, 0.3).translate(-3.1, 4.9, 0), '#1b1e22']),
   hay: () => build([cyl(0.75, 0.75, 1.3, 12).rotateZ(PI / 2).translate(0, 0.6, 0), '#d6b45c'], [cyl(0.5, 0.5, 1.33, 12).rotateZ(PI / 2).translate(0, 0.6, 0), '#c29e48']),
   chapel: () => build([cube(6, 5, 10).translate(0, 2, 0), '#ffffff'], [cyl(4.6, 4.6, 10.4, 3).rotateX(PI / 2).scale(1, 0.62, 1).translate(0, 5.6, 0), '#6b4636'], [cube(3, 11, 3).translate(0, 5, -5.6), '#f3eee4'], [new THREE.ConeGeometry(2.5, 5, 4).rotateY(PI / 4).translate(0, 13, -5.6), '#5a4a48']),
+  // The high pass: houses of stone with a flat roof and painted windows, walls without mortar, thin poles.
+  stonehouse: () => build([cube(7, 5.4, 8).translate(0, 2.1, 0), '#ffffff'], [cube(7.7, 0.35, 8.7).translate(0, 4.95, 0), '#6b4a34'], [cube(7.2, 0.35, 8.2).translate(0, 5.25, 0), '#a89a86'], [cube(7.05, 0.5, 8.05).translate(0, 2.35, 0), '#8f3b2e'], [cube(0.12, 2, 1.2).translate(-3.5, 0.6, 0), '#5a3424'],
+    ...[-2.4, 0, 2.4].flatMap((z) => [[cube(0.12, 1.25, 1.1).translate(-3.48, 3.5, z), '#2c5f8a'], [cube(0.14, 0.85, 0.75).translate(-3.49, 3.5, z), '#20282e']]), ...[-2.5, 2.5].map((z) => [cube(0.14, 0.9, 0.9).translate(-3.48, 1.2, z), '#2c5f8a']), ...Array.from({ length: 9 }, (_, i) => [cube(0.7, 0.5, 0.5).translate(-3.3, 5.6, -3.7 + i * 0.92), i % 2 ? '#8a6a48' : '#77583a'])),
+  drywall: () => build(...Array.from({ length: 14 }, (_, i) => [blob(0.3, 0).scale(1, 0.62, 1.25).rotateY(i * 1.7).translate((i % 3 - 1) * 0.05, 0.12 + (i % 2) * 0.33, -2 + (i >> 1) * 0.62 + (i % 2) * 0.3), ['#8d877e', '#7a756d', '#a09a90'][i % 3]]), [cube(0.34, 0.5, 4.1).translate(0, 0.15, 0), '#6f6a62']),
+  pole: () => cyl(0.05, 0.08, 9.2).translate(0, 3.6, 0),
+  // The dock: a container of 12 m, and a crane on four legs.
+  container: () => build([cube(2.4, 2.55, 12).translate(0, 1.28, 0), '#ffffff'], ...Array.from({ length: 20 }, (_, i) => [cube(2.5, 2.2, 0.26).translate(0, 1.28, -5.7 + i * 0.6), '#e6e6e6']), ...[-1.27, 1.27].flatMap((y) => [-1.2, 1.2].map((x) => [cube(0.14, 0.14, 12.05).translate(x, 1.28 + y, 0), '#c8c8c8'])), ...[-6.02, 6.02].flatMap((z) => [-0.5, -0.2, 0.2, 0.5].map((x) => [cyl(0.03, 0.03, 2.4, 5).translate(x, 1.28, z), '#9aa0a6']))),
+  crane: () => build(...[[-7, -8], [7, -8], [-7, 8], [7, 8]].map(([x, z]) => [cube(1, 30, 1).translate(x, 14, z), '#ffffff']), [cube(15, 1.2, 1).translate(0, 12, -8), '#f0f0f0'], [cube(15, 1.2, 1).translate(0, 12, 8), '#f0f0f0'], [cube(60, 1.6, 2).translate(12, 30, 0), '#ffffff'], [cube(2, 1.6, 17).translate(-7, 29, 0), '#f0f0f0'], [cube(2, 1.6, 17).translate(7, 29, 0), '#f0f0f0'], [cube(0.8, 14, 0.8).translate(-1, 37, 0), '#ffffff'],
+    [cube(34, 0.35, 0.35).rotateZ(-0.36).translate(15, 37.5, 0), '#d8d8d8'], [cube(3, 2.4, 3).translate(16, 28, 0), '#3b4249'], [cube(0.15, 10, 0.15).translate(28, 25, 0), '#22262b'], [cube(2.4, 2.5, 12).rotateY(PI / 2).translate(28, 18.6, 0), '#2f6d9c']),
   gravel: () => blob(1),
   tower: () => cube(1, 1, 1).translate(0, 0.5, 0),
   stone: () => blob(1),

@@ -21,7 +21,7 @@ import { mode, MODES } from '../modes/index.js';
 import { lineOf, settle } from '../modes/career.js';
 import { newFilm } from '../modes/replay.js';
 
-const goal = () => mode().endless ? Infinity : LOOP * race.laps;
+const goal = () => mode().endless ? Infinity : M.finish ?? LOOP * race.laps;
 const rank = (c) => mode().rank?.(c) ?? (c.done ? 1e9 - c.done : c.s);
 export const placeOf = (c) => { const mine_ = rank(c); return 1 + racers().filter((o) => o !== c && rank(o) > mine_).length; };
 let running = null;
@@ -43,6 +43,10 @@ export const nth = (n) => n + ['st', 'nd', 'rd', 'th'][n - 1];
 
 /** Who drives what. Alone: the computer gets cars of the same league. With friends: the server says. */
 export function lineUp() {
+  pickCars();
+  if (mapOf(online.room?.map ?? race.event?.map ?? (race.cup ? M.id : picked.map)).finish) race.laps = 1;        // from one place to another there is only one way
+}
+function pickCars() {
   const r = online.room;
   if (r) {
     race.laps = r.laps;
@@ -99,7 +103,7 @@ export function start() {
 }
 /** Counts the laps of a car, and tells yours about it. */
 function countLap(c) {
-  const n = floor(c.s / LOOP);
+  const n = M.finish && !mode().endless ? +(c.s >= M.finish) : floor(c.s / LOOP);
   if (n <= c.laps) return;
   c.laps = n;
   const t = race.clock - c.lapAt, first = !c.best, better = first || t < c.best;

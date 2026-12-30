@@ -1,9 +1,9 @@
 // The arcade handling: a car is one point with a speed forwards and one to the side. No three.js.
 import { abs, clamp, min, sign, max, cos, sin, exp, mix } from '../util/math.js';
-import { M, ROAD, road, wallAt } from '../maps/course.js';
+import { gravel, M, ROAD, road, wallAt } from '../maps/course.js';
 
 /** How well this car holds on this ground: 1 is the rally car in the snow. */
-export const gripOf = (c, off) => { const k = c.spec, dirt = M.snow || off; return (dirt ? k.dirt * (M.snow ? 1 : 0.95) : k.grip * M.grip) * (1 + (k.air ?? 0) * (c.u / 80) ** 2); };
+export const gripOf = (c, off) => { const k = c.spec, dirt = M.snow || off && !M.paved || gravel(c.s) > 0.5; return (dirt ? k.dirt * (M.snow ? 1 : 0.95) : k.grip * M.grip) * (1 + (k.air ?? 0) * (c.u / 80) ** 2); };
 
 /** Moves one car. gas, brake and hand go from 0 to 1, steer from -1 to 1. */
 export function drive(c, input, dt) {

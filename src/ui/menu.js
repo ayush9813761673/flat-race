@@ -36,7 +36,7 @@ export function showPick() {
   const kind = r ? MODES[r.mode] : MODES[picked.mode], career = !r && picked.mode === 'career';
   $('modename').textContent = kind.name; $('modeabout').textContent = kind.about;
   for (const b of document.querySelectorAll('[data-mode]')) b.disabled = !host;
-  $('laps').parentElement.hidden = !!kind.endless || career;
+  $('laps').parentElement.hidden = !!kind.endless || career || !!mapOf(r?.map ?? picked.map).finish;
   for (const id of ['place', 'carturn', 'bars', 'skyrow', 'timerow']) $(id).hidden = career;
   if (race.state === 'ready' || !$('go').disabled) $('go').textContent = career ? 'Open career' : 'Race';
 }

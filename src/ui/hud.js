@@ -1,7 +1,7 @@
 // The numbers and the plan of the track during a race.
 import { min, max, clamp, floor, cos } from '../util/math.js';
 import { $ } from '../env.js';
-import { path, LOOP, road } from '../maps/course.js';
+import { path, LOOP, M, road } from '../maps/course.js';
 import { race } from '../state.js';
 import { showDial } from './dial.js';
 import { showDebug } from './debug.js';
@@ -40,7 +40,7 @@ const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 export function show() {
   const on = race.state !== 'ready', alone = racers().length === 1;
   if (on) showDial();
-  const lap = `Lap ${clamp(floor(me.s / LOOP) + 1, 1, race.laps)} of ${race.laps}`;
+  const lap = M.finish && !mode().endless ? `${(max(M.finish - me.s, 0) / 1000).toFixed(1)} km to go` : `Lap ${clamp(floor(me.s / LOOP) + 1, 1, race.laps)} of ${race.laps}`;
   const lines = !on ? ['', '', ''] : mode().hud?.(lap) ?? [alone ? clockText(me.done || race.clock) : nth(placeOf(me)), lap, alone ? (me.best ? `Best lap ${clockText(me.best)}` : '') : clockText(me.done || race.clock)];
   lines.forEach((text, i) => put($('race').children[i], text));
   put($('count'), race.state === 'count' ? String(Math.ceil(race.count)) : race.state === 'go' && race.clock < 0.8 ? 'Go' : '');

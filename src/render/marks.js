@@ -1,13 +1,13 @@
 // Tire marks, drawn into a picture that the ground shader reads.
 import * as THREE from 'three';
-import { hypot, floor, abs } from '../util/math.js';
+import { hypot, floor, abs, max } from '../util/math.js';
 import { phone } from '../env.js';
 import { M, LOOP } from '../maps/course.js';
 import { renderer } from './renderer.js';
 
 // The whole round is unrolled into one picture: 8 lanes of 460 m side by side, each 12.8 m wide or more.
 // Every wheel draws into it. Red is how deep the snow is pressed, green the loose snow pushed up beside it.
-export const LANES = 8, LANE_LEN = 460, laneW = () => M.snow ? 12.8 : 2 * M.wall + 3;
+export const LANES = 8, laneLen = () => max(460, LOOP / LANES), laneW = () => M.snow ? 12.8 : 2 * M.wall + 3;
 export const marks = {
   map: new THREE.WebGLRenderTarget(phone ? 2048 : 4096, phone ? 2048 : 4096, { format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }),
   scene: new THREE.Scene(), eye: new THREE.Camera(), todo: [], wipe: true, MAX: 2048,
@@ -40,7 +40,7 @@ export function addMark(d0, s0, d1, s1, half, press) {
   const nx = (s1 - s0) / l, ny = -(d1 - d0) / l, w = half + 0.16, lap = floor(s0 / LOOP) * LOOP, edge = laneW() / 2 - w;
   if (press <= 0 || abs(d0) > edge || abs(d1) > edge) return true;
   for (const back of floor(s1 / LOOP) * LOOP === lap ? [lap] : [lap, lap + LOOP]) {       // over the start line it is drawn at both ends
-    const a = floor((s0 - back) / LANE_LEN), b = floor((s1 - back) / LANE_LEN);
+    const a = floor((s0 - back) / laneLen()), b = floor((s1 - back) / laneLen());
     for (const lane of a === b ? [a] : [a, b]) if (lane >= 0) marks.todo.push([lane, d0, s0 - back, d1, s1 - back, nx * w, ny * w, w, half, press]);
   }
   return true;
@@ -57,7 +57,7 @@ export function pressMarks() {
     const part = marks.todo.splice(0, marks.MAX);
     part.forEach(([lane, d0, s0, d1, s1, wx, wy, w, half, press], i) => {
       const put = (j, d, s, e) => {
-        P.setXYZ(i * 4 + j, ((lane + d / wide + 0.5) / LANES) * 2 - 1, (s / LANE_LEN - lane) * 2 - 1, 0);
+        P.setXYZ(i * 4 + j, ((lane + d / wide + 0.5) / LANES) * 2 - 1, (s / laneLen() - lane) * 2 - 1, 0);
         A.setXYZ(i * 4 + j, e * w, half, press);
       };
       put(0, d0 - wx, s0 - wy, -1); put(1, d0 + wx, s0 + wy, 1); put(2, d1 - wx, s1 - wy, -1); put(3, d1 + wx, s1 + wy, 1);

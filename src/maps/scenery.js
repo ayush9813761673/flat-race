@@ -1,8 +1,8 @@
 // Puts trees, houses, lamps and people beside the road.
 import * as THREE from 'three';
-import { floor, dice, mix, abs, sin, sign, PI } from '../util/math.js';
+import { floor, dice, mix, abs, sin, cos, sign, PI } from '../util/math.js';
 import { phone } from '../env.js';
-import { road, wrap, LOOP, ROAD, roomAt, lakeAt, seaside, M, path } from './course.js';
+import { ground, road, wrap, LOOP, ROAD, roomAt, lakeAt, seaside, M, path } from './course.js';
 import { place } from './place.js';
 import { mat, col, matte } from '../render/materials.js';
 import { shape, cube } from './shapes.js';
@@ -131,7 +131,7 @@ export function furnish() {
     addProps('rail', mat.tree, even(4, M.wall + 1.2, (e) => ({ turn: e > 0 ? 0 : PI })));
   }
   // Grass and small plants along the road.
-  const GRASS = { coast: ['#7f9c4a', '#a9ab5c', 26000, 2.2, 0.9], alps: ['#8e8d4a', '#b08a48', 30000, 1.2, 1.1], gp: ['#6f9a45', '#86a552', 15000, 7.6, 0.6], desert: ['#a8935a', '#8d8450', 5200, 5.6, 1] }[M.id];
+  const GRASS = { coast: ['#7f9c4a', '#a9ab5c', 26000, 2.2, 0.9], alps: ['#8e8d4a', '#b08a48', 30000, 1.2, 1.1], gp: ['#6f9a45', '#86a552', 15000, 7.6, 0.6], himal: ['#8a9148', '#b09a55', 30000, 1.0, 0.9], desert: ['#a8935a', '#8d8450', 5200, 5.6, 1] }[M.id];
   if (GRASS && !phone) {
     const [a, b, n, from, high] = GRASS, A = col(a), B = col(b), tufts = [];
     for (let i = 0; i < n; i++) { const s = rnd() * LOOP, d = either() * (ROAD + from + 13 * rnd() ** 1.7), h = high * mix(0.5, 1.15, rnd()); if (!seaside(d) || abs(d) < 15) tufts.push({ d, s, up: 0, turn: rnd() * 6.28, size: [mix(0.8, 1.3, rnd()), h, mix(0.8, 1.3, rnd())], color: A.clone().lerp(B, rnd()).multiplyScalar(mix(0.8, 1.15, rnd())) }); }
@@ -205,6 +205,55 @@ export function furnish() {
     boards([[16, 360, '#2f8f5b'], [-16, 1500, '#f0b323'], [16, 2450, '#d8382b']]);
     crowd(-6, 60, [-1, 1], 0.9); crowd(1150, 1200, [1], 0.7); crowd(2070, 2110, [-1], 0.7); crowd(2700, 2740, [1], 0.7); flags(-30, 60, 10);
   }
+  if (M.id === 'himal') {
+    const reds = ['#b5303f', '#c8485a', '#5c7a3c', '#6d8a44', '#8a8a44'].map(col), high = (s) => 0.5 - 0.5 * cos((s / LOOP) * 2 * PI);       // 0 in the valley, 1 on the pass
+    addProps('spruce', mat.tree, scatter(6200, 11, 135, 1.35, (o) => tree(o, 0.9, 2.1, gray(mix(0.75, 1.1, rnd()))), (d, s) => rnd() > high(s) * 0.85).filter(forest));
+    addProps('leafy', mat.tree, scatter(900, 12, 90, 1.4, (o) => tree(o, 0.6, 1.2, pick(reds)), (d, s) => rnd() > high(s)));
+    addProps('bush', mat.tree, scatter(2200, 9.6, 80, 1.6, () => { const r = mix(0.3, 1, rnd()); return { size: [r, r, r], color: pick(reds) }; }));
+    addProps('stone', mat.rock, stones(1900, 9.4, 100, 3.6));
+    addProps('stone', mat.rock, scatter(150, 22, 90, 1, () => { const r = mix(3, 8, rnd()); return { up: -0.2 * r, tilt: rnd() * 0.5, size: [r * 1.2, r, r] }; }, (d, s) => rnd() < 0.25 + high(s) && abs(d) < roomAt(d, s) - 14));
+    // Low walls of stones along the drops, and wooden fences in the valley.
+    addProps('drywall', mat.tree, even(4, M.wall + 1.0).filter((o) => high(o.s) > 0.32));
+    addProps('fence', mat.tree, even(4, M.wall + 1.1).filter((o) => high(o.s) <= 0.32));
+    const homes = [[-19, 30], [18, 58], [-21, 84], [25, 100], [-19, 470], [20, 1470], [-22, 1500], [19, 1520], [-20, 2640], [22, 2700], [-21, 3080], [20, 3110], [-19, 3830], [20, 4640], [-21, 4720], [19, 4760], [-20, 4830], [22, 4850], [-24, 4880]]
+      .map(([d, s]) => ({ d, s, up: -0.1, turn: d > 0 ? 0.1 : PI - 0.12, along: true, size: Array(3).fill(mix(1, 1.3, rnd())), color: pick([col('#e9e0cf'), col('#d8cbb4'), col('#cfd4d6')]) }));
+    addProps('stonehouse', mat.tree, homes);
+    for (const h of homes) for (const z of [-1.7, 1.7]) lit(h, [-3.53, 3.5, z], [0.06, 0.7, 0.6], '#ffc77a');
+    // Lines of small flags from side to side, over the road and between the houses.
+    const colours = ['#2d6fc0', '#f4f4f0', '#c93434', '#2f8f4e', '#eab52c'].map(col), strings = [];
+    for (const s of [60, 100, 460, 1440, 1510, 2150, 2560, 2600, 2650, 3090, 3750, 4640, 4745, 4840]) { const n = 34; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n * 2 - 1; strings.push({ d: t * 12, s: s + t * 3, up: 5.4 + 2.6 * t * t - ground(t * 12, s + t * 3) + ground(0, s), turn: 0, along: true, size: [0.52, 0.42, 0.02], color: colours[i % 5].clone().multiplyScalar(0.7) }); } }
+    addProps('tower', mat.neon, strings, true);                   // cloth lets the light through, so they are never dark
+    addProps('pole', mat.tree, [60, 100, 460, 1440, 1510, 2150, 2560, 2600, 2650, 3090, 3750, 4640, 4745, 4840].flatMap((s) => [-1, 1].map((e) => ({ d: e * 12, s: s + e * 3, up: ground(0, s) - ground(e * 12, s + e * 3), turn: 0, along: true, size: [1, 1, 1] }))));
+    // People wait where the cars fly, and at the finish.
+    for (const [at] of M.jumps) { crowd(at - 6, at + 46, [-1, 1], 0.7); }
+    crowd(-8, 60, [-1, 1], 0.9); crowd(M.finish - 60, M.finish + 40, [-1, 1], 1.1); crowd(1300, 1330, [1], 0.6); crowd(4010, 4040, [-1], 0.6);
+    addProps('tent', mat.tree, [[-24, 8], [26, 20], [-25, -14], [26, -8], [25, 4800], [-27, 4790], [26, 4900]].map(([d, s]) => ({ d, s: wrap(s), up: 0, turn: 0, along: true, size: [1, 1, 1], color: pick(SHIRTS) })));
+    addProps('hay', mat.tree, scatter(260, 14, 60, 1, () => ({ size: Array(3).fill(mix(0.9, 1.2, rnd())) }), (d, s) => high(s) < 0.3));
+    for (const l of lamps(150, 'lantern', (d, s) => high(s) < 0.3)) lit(l, [0, 4.07, 0], [0.26, 0.42, 0.26], '#ffd090');
+    boards([[14, 180, '#d8382b'], [-14, 2350, '#2467b8'], [14, 4560, '#f0b323']]);
+    flags(-30, 60, 10); flags(M.finish - 60, M.finish + 40, 10);
+    addProps('parked', mat.tree, Array.from({ length: 16 }, (_, i) => ({ d: (i % 2 ? 1 : -1) * 32, s: wrap(-20 + (i >> 1) * 6), up: 0, turn: PI / 2, along: true, size: [1, 1, 1], color: pick(SHIRTS) })));
+  }
+  if (M.id === 'park') {
+    // Stacks of containers, cranes behind them, and light masts.
+    const boxes = [], hues = ['#b4432f', '#2f6d9c', '#3d7f5a', '#c9892b', '#8a8f96', '#6a4a7a', '#d2d4d2'].map(col);
+    const stack = (d, s, high, turn) => { for (let y = 0; y < high; y++) boxes.push({ d, s, up: 0.02 + y * 2.62, turn: turn + (rnd() - 0.5) * 0.02, along: true, size: [1, 1, 1], color: pick(hues) }); };
+    for (const e of [-1, 1]) for (let s = 4; s < LOOP - 6; s += 12.9) for (const [d, chance] of [[18.5, 0.6], [21.2, 0.7], [29, 0.8], [31.7, 0.8], [41, 0.8], [43.7, 0.7], [60, 0.7], [62.7, 0.7]]) if (d < roomAt(e * d, s) - 5 && rnd() < chance && !(d < 24 && (s < 120 || s > LOOP - 60))) stack(e * d, s, 1 + floor(rnd() * (d < 24 ? 2.4 : 4.6)), 0);
+    addProps('container', mat.tree, boxes);
+    addProps('crane', mat.tree, [[-88, 60], [-88, 180], [92, 880], [-90, 1420], [-90, 1560]].filter(([d, s]) => abs(d) < roomAt(d, s) - 12).map(([d, s]) => ({ d, s, up: 0, turn: 0, along: true, size: [1, 1, 1], color: pick([col('#d8582b'), col('#e0a52b')]) })));
+    addProps('barrier', mat.tree, even(4, M.wall + 1.2));
+    const bends = []; for (let s = 0; s < LOOP; s += 4.2) { const k = path.K[floor(s)]; if (abs(k) > 1 / 90) bends.push({ d: -sign(k) * (M.wall + 0.55), s, up: 0, turn: 0, along: true, size: [1, 1, 1] }); }
+    addProps('tires', mat.tree, bends);
+    const masts = []; for (let i = 0; i * 85 < LOOP; i++) masts.push({ d: (i % 2 ? 1 : -1) * (M.wall + 3.4), s: i * 85 + 20, up: 0, turn: i % 2 ? 0 : PI, along: true, size: [1, 0.72, 1] });
+    addProps('mast', mat.tree, masts);
+    for (const m of masts) for (let z = 0; z < 4; z++) lit(m, [-0.3, 13.6, (z - 1.5) * 1], [0.12, 0.9, 0.72], '#fff1d8');
+    // Coloured light along the barrier in the bends.
+    addProps('tower', mat.neon, even(8, M.wall + 0.98, (e, s) => ({ up: 0.78, size: [0.05, 0.1, 7.4], color: [col('#ff2e7e'), col('#21d4fd')][+(e > 0)] })).filter((o) => abs(path.K[floor(wrap(o.s))]) > 1 / 120), true);
+    crowd(-10, 90, [-1, 1], 1.3); for (let s = 150; s < LOOP - 60; s += 40) if (abs(path.K[s]) > 1 / 70) crowd(s, s + 26, [-sign(path.K[s])], 1);
+    addProps('tent', mat.tree, [[-20, 14], [-20, 24], [-20, 34], [21, 50], [21, 60]].map(([d, s]) => ({ d, s, up: 0, turn: 0, along: true, size: [1, 1, 1], color: pick(SHIRTS) })));
+    addProps('parked', mat.tree, Array.from({ length: 26 }, (_, i) => ({ d: (i % 2 ? 1 : -1) * 27, s: wrap(-50 + (i >> 1) * 11), up: 0, turn: PI / 2 + 0.3, along: true, size: [1, 1, 1], color: pick(SHIRTS) })).filter((o) => !boxes.some((b) => abs(b.d - o.d) < 5 && abs(b.s - o.s) < 9)));
+    boards([[17, 110, '#ff2e7e'], [-17, 1640, '#21d4fd']]); flags(-40, 100, 12);
+  }
   if (M.id === 'gp') {
     const stands = [], put = (from, to, e) => { for (let s = from + 12; s <= to - 12; s += 24.6) stands.push({ d: e * (M.wall + 5), s, up: 0, turn: e > 0 ? 0 : PI, along: true, size: [1, 1, 1] }); };
     const inner = sign(path.turn);
@@ -241,7 +290,7 @@ export function furnish() {
 }
 
 /** The gate over the start and finish line. */
-export function gate(word) {
+export function gate(word, s = 0) {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 128;
   const x = c.getContext('2d');
@@ -256,8 +305,8 @@ export function gate(word) {
   const beam = new THREE.Mesh(cube(wide * 2 + 0.3, 1.6, 0.3), [red, red, red, red, print, print]);
   beam.position.y = 6;
   g.add(beam);
-  place(0, 1, 0, g.position);
-  g.rotation.y = -road(1).a;
+  place(0, s + 1, 0, g.position);
+  g.rotation.y = -road(s + 1).a;
   g.traverse((o) => { o.castShadow = true; });
   world.add(g);
 }

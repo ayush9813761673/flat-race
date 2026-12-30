@@ -11,7 +11,7 @@ import { time } from './ghost.js';
 
 export const MODES = {
   race: { name: 'Race', about: 'Four cars, first over the line wins' },
-  cup: { name: 'Cup', about: 'Six races, points for every place' },
+  cup: { name: 'Cup', about: 'Every map once, points for every place' },
   time, knockout, drift, rush,
   career: { name: 'Career', about: 'Win credits, buy cars and make them faster' },
 };

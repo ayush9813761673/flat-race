@@ -14,6 +14,7 @@ export const mat = {
   leaf: matte('#ffffff', { vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.75, map: leafPic }),
   rock: matte('#8a95a1', { flatShading: true }),
   mountain: matte('#e9f1f8', { flatShading: true, side: THREE.DoubleSide }),
+  peak: matte('#ffffff', { vertexColors: true, side: THREE.DoubleSide }),
   plain: matte('#ffffff'), lump: matte('#f1f6fb'),
   sea: matte('#0d4a63', { roughness: 0.12 }),
   neon: matte('#ffffff', { roughness: 0.5 }),                       // lamps, signs and lit windows

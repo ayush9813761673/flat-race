@@ -120,11 +120,12 @@ test('the computer drives every car round every map without leaving the road', (
       const b = createBody(TUNING[spec.id]), c = { spec, sim: b, grid: { d: 1.7, skill: 0.97 }, stuck: 0, done: 0 };
       placeBody(b, 1.7, -20);
       let t = 0, n = 0, off = 0, input;
-      while (b.s < m.length && t < 200) {
+      const most = Math.max(160, m.length / 20);            // the rally stage is longer than the rest
+      while (b.s < m.length && t < most + 40) {
         if (n++ % 4 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c); }
         stepBody(b, input); t += STEP; off += Math.abs(b.d) > m.road + 0.6;
       }
-      assert.ok(t < 160, `${spec.id} on ${m.id}: not round after ${t} s`);
+      assert.ok(t < most, `${spec.id} on ${m.id}: not round after ${t} s`);
       assert.ok(off / n < 0.03, `${spec.id} on ${m.id}: ${(off / n * 100).toFixed(1)}% beside the road`);
     }
   }
@@ -171,4 +172,30 @@ test('a map as usual is the map as it was made', () => {
   assert.equal(dressed(mapOf('coast'), 'snow').cover > 0, true);
   assert.equal(dressed(mapOf('winter'), 'snow').cover, 0);
   assert.equal(dressed(mapOf('city'), 'clear', 'day').night, false);
+});
+
+test('the rally stage has gravel, tarmac and jumps that lift a car off the ground', () => {
+  const m = mapOf('himal');
+  setCourse(m); setWeather(dressed(m));
+  assert.equal(surfaceAt(0, 800), SURFACES.dirt);
+  assert.equal(surfaceAt(0, 1500), SURFACES.tarmac);
+  assert.ok(m.finish < m.length);
+  for (const [at, high] of m.jumps) {
+    const b = createBody(TUNING.rally), c = { spec: CARS.find((x) => x.id === 'rally'), sim: b, grid: { d: 0, skill: 1 }, stuck: 0, done: 0 };
+    placeBody(b, 0, at - 60, 0, 30);
+    let air = 0, n = 0, input;
+    while (b.s < at + 120 && n < 240 * 12) {
+      if (n++ % 4 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c); }
+      stepBody(b, input);
+      if (b.wheels.every((w) => !w.load)) air += STEP;
+    }
+    assert.ok(high > 0 && air > 0.15 && air < 2, `jump at ${at}: ${air.toFixed(2)} s in the air`);
+    assert.ok(b.s >= at + 120 && Math.abs(b.d) < m.wall && b.n !== null && !b.flipped, `jump at ${at}: goes on`);
+  }
+});
+
+test('beside the road of the dock is still concrete', () => {
+  const m = mapOf('park');
+  setCourse(m); setWeather(dressed(m));
+  assert.equal(surfaceAt(m.road + 2, 300), SURFACES.tarmac);
 });
