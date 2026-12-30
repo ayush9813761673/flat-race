@@ -27,6 +27,11 @@ export function moveCar(c, input, own) {
   stepBody(b, input);
   read(c);
 }
+/** Puts a car somewhere else on the course, keeping its speed. */
+export function moveTo(c, s) {
+  c.s = s; c.trail = c.truth = null;
+  if (c.sim) { placeBody(c.sim, c.d, s, c.psi, c.u); read(c); }
+}
 const outline = (c) => {
   const b = c.sim, t = TUNING[c.spec.id];
   if (b) return { body: b, x: b.x, y: b.y, z: b.z, vx: b.vx, vz: b.vz, X: b.X, Z: b.Z, long: t.long, half: t.half, mass: t.mass };

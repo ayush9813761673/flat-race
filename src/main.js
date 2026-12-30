@@ -18,6 +18,7 @@ import { touch, readButtons } from './ui/input.js';
 import './ui/settings.js';
 import { lineUp, start, setMap } from './race/rules.js';
 import { advance } from './race/advance.js';
+import { moveTo } from './physics/world.js';
 import { view, HOME } from './ui/card.js';
 import { findServer } from './net/room.js';
 import { pick } from './ui/menu.js';
@@ -66,6 +67,7 @@ if (auto) start();
 window.game = {
   THREE, scene, camera, renderer, cars, skies, light, icy, passes: { pic, shadePass, beamPass, join, grade }, get me() { return me; }, online, race, WORDS, setWord, start, ground, place, road, MAPS, CARS, WORDS_: WORDS, cam, picked, settings, setMap, lineUp, toGrid, get M() { return M; }, touch, view, pick, nextView,
   auto(on = true) { setAuto(on); },
+  jump(by) { for (const c of cars) moveTo(c, c.s + by); },
   pause(on = true) { paused = on; },
   drive(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); },
   run(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); show(); draw(); },

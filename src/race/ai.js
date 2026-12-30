@@ -20,7 +20,8 @@ export function pilotClassic(c, all, you) {
   const hold = gripOf(c, false), stop = (M.snow ? 13 : c.spec.brakes) * 0.62;
   let speed = c.spec.top * 0.95;
   for (let a = 4; a < 24 + c.u * 2.4; a += 10) speed = min(speed, sqrt(12.2 * hold / max(abs(road(c.s + a).k), 1e-4) + 2 * stop * max(0, a - 8)));
-  speed *= c.grid.skill * nearPlayer(c, you);
+  speed *= c.grid.skill;
+  speed *= nearPlayer(c, you);
   if (c.done) speed = min(speed, 22);
   const lane = laneOf(c, 25, all), k = road(c.s + c.u * 0.12).k, u = max(c.u, 1);
   const want = k * u - c.psi * 2.4 + clamp((lane - c.d) * 0.1, -0.2, 0.2);
