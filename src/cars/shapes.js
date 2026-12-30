@@ -1,0 +1,98 @@
+// The shape of the closed cars. One well made model (assets/car.glb, see CREDITS.md) is stretched into six:
+// every car has its own wheelbase, length, height, belt line and place of the cabin.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { exp } from '../util/math.js';
+
+// Where things are in the model, in metres, looking along -z: nose, front wheel, windscreen, middle, rear window, rear wheel, tail.
+const RIDE = 0.09, HUB = 0.384, BELT = 0.84, ROOF = 1.15, NOSE = -2.42, WHEEL = 1.486, TAIL = 1.94, WIDE = 1.12, ARCH = 0.44;
+export const NAMES = ['paint', 'second', 'roof', 'glass', 'dark', 'headlight', 'taillight', 'signal', 'mirror', 'seats', 'cabin'];
+export const WHEEL_NAMES = ['wheel_rim', 'wheel_tire', 'wheel_disc', 'wheel_pad'];
+
+const parts = {};
+/** Fetches the model. The game waits for it: it is small. */
+async function load(tries = 2) {
+  try {
+    const { scene } = await new GLTFLoader().loadAsync(new URL('../../assets/car.glb', import.meta.url).href);
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const { position: P, normal: N } = o.geometry.attributes, n = P.count, p = new Float32Array(n * 3), q = new Float32Array(n * 3), v = new THREE.Vector3();
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); p.set([-v.x, v.y, -v.z], i * 3);          // it looks along +z, our cars along -z
+        v.fromBufferAttribute(N, i).normalize(); if (v.lengthSq() < 0.5) v.set(0, 1, 0);       // a few points of the model have no direction
+        q.set([-v.x, v.y, -v.z], i * 3);
+      }
+      parts[o.name] = { p, q, index: o.geometry.index };
+    });
+  } catch (e) { if (tries > 1) return load(tries - 1); throw e; }
+}
+await load();
+
+/** A smooth curve through points that never swings past them. */
+function curve(points) {
+  const n = points.length, x = points.map((p) => p[0]), y = points.map((p) => p[1]), h = [], s = [], m = [];
+  for (let i = 0; i < n - 1; i++) { h.push(x[i + 1] - x[i]); s.push((y[i + 1] - y[i]) / h[i]); }
+  m.push(s[0]);
+  for (let i = 1; i < n - 1; i++) m.push(s[i - 1] * s[i] <= 0 ? 0 : 3 * (h[i - 1] + h[i]) / ((2 * h[i] + h[i - 1]) / s[i - 1] + (h[i] + 2 * h[i - 1]) / s[i]));
+  m.push(s[n - 2]);
+  return (v) => {
+    if (v <= x[0]) return y[0] + (v - x[0]) * m[0];
+    if (v >= x[n - 1]) return y[n - 1] + (v - x[n - 1]) * m[n - 1];
+    let i = 0;
+    while (v > x[i + 1]) i++;
+    const t = (v - x[i]) / h[i], u = 1 - t;
+    return y[i] * (1 + 2 * t) * u * u + m[i] * h[i] * t * u * u + y[i + 1] * t * t * (3 - 2 * t) - m[i + 1] * h[i] * t * t * u;
+  };
+}
+const made = {};
+/** The parts of one car: { near: { paint, second, ... }, far, warp }. */
+export function shapeOf(k) {
+  if (made[k.id]) return made[k.id];
+  const f = k.form, round = k.tire / 0.38, a = ARCH * round;
+  const Z = curve([[NOSE, -f.nose], [-WHEEL - ARCH, -k.axle - a], [-WHEEL, -k.axle], [-WHEEL + ARCH, -k.axle + a], [-0.1, -0.1 + f.cabin], [WHEEL - ARCH, k.axle - a], [WHEEL, k.axle], [WHEEL + 0.25, k.axle + 0.25 * round], [TAIL, f.tail]]);
+  const Y = curve([[RIDE, f.ride], [HUB, k.tire], [HUB + ARCH * 0.9, k.tire + a * 0.9 + f.belt * 0.35], [BELT + 0.07, k.tire + a * 0.9 + f.belt], [ROOF, f.roof]]), wide = k.wide / 2 / WIDE;
+  const hump = (z, at, w) => exp(-(((z - at) / w) ** 2));
+  const warp = (x, y, z) => {
+    const high = Math.max(0, (y - 0.55) / 0.35), up = Math.min(high, 1.3);
+    return [x * wide * (1 + (f.top ?? 0) * Math.max(0, y - BELT) / (ROOF - BELT)), Y(y) + up * ((f.bonnet ?? 0) * hump(z, -1.75, 0.85) + (f.rear ?? 0) * hump(z, 1.9, 0.7)), Z(z)];
+  };
+  const make = (name) => {
+    const { p, q, index } = parts[name], n = p.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), e = 0.002;
+    for (let i = 0; i < n; i++) {
+      const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], o = warp(x, y, z), dx = warp(x + e, y, z), dy = warp(x, y + e, z), dz = warp(x, y, z + e);
+      P.set(o, i * 3);
+      // The normal turns with the surface: cross products of the three stretched axes.
+      const [A, B, C] = [dx, dy, dz].map((d) => [d[0] - o[0], d[1] - o[1], d[2] - o[2]]), c = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], [r, s, t] = [c(B, C), c(C, A), c(A, B)];
+      const m = [0, 1, 2].map((j) => r[j] * q[i * 3] + s[j] * q[i * 3 + 1] + t[j] * q[i * 3 + 2]), l = Math.hypot(...m) || 1;
+      N.set([m[0] / l, m[1] / l, m[2] / l], i * 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(index);
+    return g;
+  };
+  const set = (size) => Object.fromEntries(NAMES.map((name) => [name, make(`${name}_${size}`)]));
+  const near = set('near'), far = set('far'), warpAt = (x, y, z) => new THREE.Vector3(...warp(x, y, z));
+  /** Height of the car above a point, to put things on it. */
+  const ray = new THREE.Raycaster(), skins = ['paint', 'second', 'roof', 'glass'].map((n) => new THREE.Mesh(near[n], new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+  const hit = (from, dir) => { ray.set(from, dir); return ray.intersectObjects(skins, false)[0]?.point; };
+  const top = (x, z) => hit(new THREE.Vector3(x + 0.0031, 3, z + 0.0017), new THREE.Vector3(0, -1, 0))?.y ?? k.tire;
+  const nose = (x, y) => hit(new THREE.Vector3(x + 0.0031, y + 0.0017, -5), new THREE.Vector3(0, 0, 1))?.z ?? -f.nose, tail = (x, y) => hit(new THREE.Vector3(x + 0.0031, y + 0.0017, 5), new THREE.Vector3(0, 0, -1))?.z ?? f.tail, side = (y, z) => hit(new THREE.Vector3(3, y, z), new THREE.Vector3(-1, 0, 0))?.x ?? k.wide / 2;
+  return made[k.id] = { near, far, warp: warpAt, top, nose, tail, side };
+}
+const wheels = {};
+/** The parts of a wheel of this size. Its outer side looks along +x. */
+export function wheelOf(k, size) {
+  const key = `${k.tire}:${k.tw}:${size}`;
+  if (wheels[key]) return wheels[key];
+  const r = k.tire / 0.38, w = k.tw / 0.28, out = {};
+  for (const name of WHEEL_NAMES) {
+    const part = parts[`${name}_${size}`];
+    if (!part) continue;
+    const g = new THREE.BufferGeometry(), P = part.p.slice(), N = part.q.slice();
+    for (let i = 0; i < P.length; i += 3) { P[i] *= -w; P[i + 1] *= r; P[i + 2] *= -r; N[i] *= -1; N[i + 2] *= -1; }     // the model's left wheel, back as it was
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(part.index);
+    out[name.slice(6)] = g;
+  }
+  return wheels[key] = out;
+}

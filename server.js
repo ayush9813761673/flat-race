@@ -17,8 +17,8 @@ import { MAPS, CARS, LAPS, HANDLING } from './shared/catalog.js';
 
 const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
 /** The files of the game. Only plain names in these folders are handed out, so nobody can walk to another one. */
-const FILE = /^\/(?:styles\.css|(?:src|shared)\/(?:[\w-]+\/)*[\w-]+\.js)$/;
-const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8' };
+const FILE = /^\/(?:styles\.css|(?:src|shared)\/(?:[\w-]+\/)*[\w-]+\.js|assets\/(?:[\w-]+\/)*[\w-]+\.(?:glb|jpg|webp|png|hdr))$/;
+const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', glb: 'model/gltf-binary', jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png', hdr: 'application/octet-stream' };
 
 /** Sends the code by email, through Resend. */
 async function resend({ key, from }, to, code) {

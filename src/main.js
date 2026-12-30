@@ -71,5 +71,6 @@ window.game = {
   jump(by) { for (const c of cars) moveTo(c, c.s + by); },
   pause(on = true) { paused = on; },
   drive(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); },
+  draw,
   run(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); show(); draw(); },
 };

@@ -148,6 +148,7 @@ export const join = new Step({
   float away(vec2 uv) { float d = texture2D(tDepth, uv).r; return uFar.x * uFar.y / (uFar.y - d * (uFar.y - uFar.x)); }
   void main() {
     vec4 c = min(texture2D(tPic, vUv), 1000.0);                  // a glint can be brighter than the format can hold
+    if (!(c.r + c.g + c.b >= 0.0)) c.rgb = vec3(0.0);             // one broken point would turn the whole glow black
     if (uShade + uBeam > 0.0) {
       // The small pictures are read through neighbours at the same distance, so no edge gets a border.
       vec2 px = 1.0 / vec2(textureSize(tBeam, 0)); float z = away(vUv), sum = 0.0, dark = 0.0; vec3 beam = vec3(0.0);

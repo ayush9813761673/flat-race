@@ -32,7 +32,12 @@ function move(dt) {
 export function advance(dt) {
   move(dt);
   cars.forEach((c, i) => { if (c.out) { snowUniforms.uCars.value[i].set(9999, 0, 0); return; } pose(c, dt); snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
-  for (const c of racers()) c.ear = engineOf(c, c.ear);
+  for (const c of racers()) {
+    const slower = dt > 0 ? (c.u - (c.lastU ?? c.u)) / dt < -3.5 : false;
+    c.lastU = c.u;
+    c.tail.emissiveIntensity = (c.sim ? c.sim.braking > 0.05 : slower) ? 6 : 1.4;                 // the brake lights
+    c.ear = engineOf(c, c.ear);
+  }
   spray.time += dt;
   seaTime.value += dt;
   for (const c of cars) throwSnow(c, dt);

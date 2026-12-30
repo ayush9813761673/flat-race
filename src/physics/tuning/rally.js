@@ -1,7 +1,7 @@
 // Rally car: four driven wheels, soft and light. Best on snow and dirt.
 export default {
   // Kilograms, metres. cg: height of the centre of gravity, cgBack: how far it sits behind the middle of the wheels.
-  mass: 1230, axle: 1.28, track: 0.8, tire: 0.34, half: 0.87, long: 1.92, cg: 0.47, cgBack: -0.06,
+  mass: 1230, axle: 1.28, track: 0.8, tire: 0.35, half: 0.87, long: 1.92, cg: 0.47, cgBack: -0.06,
   spread: [1.75, 1.95, 0.4],                               // how hard it is to turn: nose up, sideways, rolling (m²)
   // Grip of the tires, and what they make of tarmac and of loose ground.
   grip: 1.0, tarmac: 1.0, loose: 1.12, wheelInertia: 1.1,

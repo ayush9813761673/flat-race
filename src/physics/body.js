@@ -202,7 +202,7 @@ export function stepBody(b, input = NONE, dt = STEP) {
     w.fx = f.fx; w.fy = f.fy;
     add(w, g[0] * w.load + fx * tx + sx * ty, g[1] * w.load + fy * tx + sy * ty, g[2] * w.load + fz * tx + sz * ty);
   }
-  b.slide = slide;
+  b.slide = slide; b.braking = brake;
 
   // 4. Air.
   const v = hypot(b.vx, b.vy, b.vz), air = t.drag * v, press = t.down * v2;

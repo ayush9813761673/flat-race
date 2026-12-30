@@ -32,7 +32,7 @@ export function follow(dt) {
   const rough = b ? max(b.hit * 1.6, b.landed * 1.2, b.wheels.some((w) => w.surface === SURFACES.kerb) && b.speed > 8 ? 0.4 : 0, b.wheels[2].surface?.loose ? min(b.speed / 160, 0.25) : 0) : 0;
   cam.shake = settings.shake ? mix(max(rough, smooth(55, 100, me.u) * 0.16), cam.shake ?? 0, exp(-9 * dt)) : 0;
   const time = cam.time = (cam.time ?? 0) + dt, sx = cam.shake * (sin(time * 61) + sin(time * 97 + 1)) * 0.022, sy = cam.shake * (sin(time * 73 + 2) + sin(time * 113)) * 0.022, back = race.state !== 'ready' && looksBack();
-  for (const c of cars) { c.shell.visible = !(inCar && c === me); c.inside.visible = inCar && c === me; }
+  for (const c of cars) { const mine = inCar && c === me; c.shell.visible = !mine; c.inside.visible = mine; if (c.glass) c.glass.visible = !mine; c.detail(camera); }
   cam.fast = mix(cam.rush ? smooth(48, 54, me.u) + 0.8 * smooth(60, 95, me.u) : 0, cam.fast, exp(-1.6 * dt));        // above 110 mph
   const wide = 7 * smooth(12, 92, me.u);                    // the faster, the wider
   if (race.state === 'ready') {
@@ -55,9 +55,9 @@ export function follow(dt) {
       camera.lookAt(p.x + fx * 7, p.y + 0.9, p.z + fz * 7);
       setLens(48 + wide + 3 * cam.fast);
     } else {
-      const { eye, roof } = me.spec;
+      const { eye } = me, roof = !me.spec.open;
       me.root.updateMatrixWorld();
-      if (inCar) _eye.fromArray(eye).setY(eye[1] + (roof ? 0.06 : 0)); else if (roof) _eye.set(0, roof[0][1] + 0.36, roof[0][0] - 0.02); else _eye.set(0, 1.42, 0.75);
+      if (inCar) _eye.fromArray(eye); else if (roof) _eye.set(0, me.spec.form.roof * 0.5 + 0.55, -me.spec.axle + 0.1); else _eye.set(0, 1.42, 0.75);
       _look.set(sin(clamp(slide, -0.4, 0.4)) * 6, inCar ? -0.55 : -0.45, back ? 10 : -10).add(_eye);
       _eye.x += sx * 0.3; _eye.y += sy * 0.3; _look.y += sy * 2;
       camera.position.copy(me.root.localToWorld(_eye));

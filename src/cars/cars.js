@@ -4,7 +4,7 @@ import { cam } from '../state.js';
 import { scene, light } from '../render/renderer.js';
 import { shiny, setShine } from '../render/materials.js';
 import { marks } from '../render/marks.js';
-import { bodies, buildCar } from './models.js';
+import { buildCar } from './models.js';
 
 const GRID = [
   { color: '#d8382b', number: '7', d: 1.7, s: -26, skill: 0.97 },   // you
@@ -20,8 +20,8 @@ export function giveCar(c, id) {
   if (c.spec?.id === id) return;
   if (c.root) {
     scene.remove(c.root);
-    c.root.traverse((o) => { if (o.isMesh && !Object.values(bodies).some((b) => b.hull === o.geometry || b.cabin === o.geometry || b.windows.includes(o.geometry))) o.geometry.dispose(); });
-    c.paint.dispose();
+    c.root.traverse((o) => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); });
+    c.paint.dispose(); c.tail.dispose();
     shiny.splice(shiny.findIndex((r) => r[0] === c.paint), 1);
   }
   Object.assign(c, buildCar(carOf(id), c.grid.color, c.grid.number), { trail: null });
