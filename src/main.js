@@ -14,7 +14,7 @@ import { toGrid, cars, me } from './cars/cars.js';
 import { playSound } from './audio/sound.js';
 import { nextView } from './render/camera.js';
 import { draw, pic, shadePass, beamPass, join, grade } from './render/passes.js';
-import { touch, readButtons } from './ui/input.js';
+import { touch, readButtons, pedal, shakePad } from './ui/input.js';
 import './ui/settings.js';
 import { lineUp, start, setMap } from './race/rules.js';
 import { advance } from './race/advance.js';
@@ -58,7 +58,8 @@ renderer.setAnimationLoop((now) => {
   advance(dt);
   if (online.room && race.state === 'go') race.clock = max(race.clock, (now - race.zero) / 1000);   // everyone shares real time
   show();
-  playSound();
+  playSound(dt, pedal());
+  shakePad();
   draw();
 });
 if (auto) start();

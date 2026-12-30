@@ -41,7 +41,9 @@ function poseBody(c, dt) {
   c.root.quaternion.fromArray(q);
   c.root.position.set(0, -t.cg, -t.cgBack).applyQuaternion(c.root.quaternion).add(_x.fromArray(p));
   if (M.snow) c.root.position.y -= 0.02 * snowUniforms.uMarks.value;
-  c.body.rotation.set(0, 0, 0);
+  // The springs lean the car a little; the picture shows a bit more of it, so it can be felt.
+  const lean = t.cg > 0.35 ? 1.1 : 0.4;
+  c.body.rotation.set(-(travel[0] + travel[1] - travel[2] - travel[3]) / (4 * t.axle) * lean, 0, -(travel[1] + travel[3] - travel[0] - travel[2]) / (4 * t.track) * lean);
   c.rim.rotation.z = -b.angle * 2.6;
   const sp = sin(c.psi), cp = cos(c.psi);
   c.trail ??= c.wheels.map(() => null);

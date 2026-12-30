@@ -13,6 +13,7 @@ import { follow } from '../render/camera.js';
 import { aimSun, aimBeams } from '../render/light.js';
 import { view_ } from '../render/passes.js';
 import { step } from './rules.js';
+import { engineOf } from '../audio/voices.js';
 
 let left = 0;
 /** Moves the cars on. The new handling always takes the same small steps, so it drives the same on every screen. */
@@ -31,6 +32,7 @@ function move(dt) {
 export function advance(dt) {
   move(dt);
   cars.forEach((c, i) => { if (c.out) { snowUniforms.uCars.value[i].set(9999, 0, 0); return; } pose(c, dt); snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
+  for (const c of racers()) c.ear = engineOf(c, c.ear);
   spray.time += dt;
   seaTime.value += dt;
   for (const c of cars) throwSnow(c, dt);

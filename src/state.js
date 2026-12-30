@@ -20,7 +20,7 @@ picked.map = mapOf(picked.map).id; picked.car = carOf(picked.car).id;
 if (!LAPS.includes(picked.laps)) picked.laps = 2;
 if (!MODES[picked.mode]) picked.mode = 'race';
 /** How the player likes it. `physics`: 'new' has tires, springs and gears, 'classic' is the first, simple handling. */
-export const settings = { physics: 'new', gears: 'auto', abs: true, traction: true, stability: true, steering: true, rumble: true, units: 'km/h', ...store.get('settings') };
+export const settings = { physics: 'new', gears: 'auto', abs: true, traction: true, stability: true, steering: true, rumble: true, shake: true, units: 'km/h', ...store.get('settings') };
 if (['new', 'classic'].includes(asked.get('physics'))) settings.physics = asked.get('physics');
 export function saveSettings(change) { Object.assign(settings, change); store.set('settings', settings); }
 /** Metres a second in the unit the player likes. */

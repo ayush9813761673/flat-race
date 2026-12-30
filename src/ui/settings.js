@@ -15,6 +15,7 @@ const ROWS = [
   ['stability', 'Stability help', ON, 'Catches the car when it starts to turn round.'],
   ['steering', 'Steering help', ON, 'Turns the wheels only as far as the tires can use.'],
   ['units', 'Speed in', [['km/h', 'km/h'], ['mph', 'mph']]],
+  ['shake', 'Camera shakes', ON],
   ['rumble', 'Gamepad shakes', ON],
 ];
 const box = $('settings');

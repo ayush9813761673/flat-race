@@ -1,8 +1,9 @@
 // The numbers and the plan of the track during a race.
-import { min, max, abs, clamp, floor, cos } from '../util/math.js';
+import { min, max, clamp, floor, cos } from '../util/math.js';
 import { $ } from '../env.js';
 import { path, LOOP, road } from '../maps/course.js';
-import { race, inUnits, settings } from '../state.js';
+import { race } from '../state.js';
+import { showDial } from './dial.js';
 import { showDebug } from './debug.js';
 import { racers, me } from '../cars/cars.js';
 import { spray } from '../render/spray.js';
@@ -37,9 +38,7 @@ function showPlan() {
 const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 export function show() {
   const on = race.state !== 'ready', alone = racers().length === 1;
-  put($('speed').children[0], String(Math.round(inUnits(abs(me.u)))));
-  put($('speed').children[1], settings.units);
-  put($('speed').children[2], me.sim ? (me.sim.gear < 0 ? 'R' : String(me.sim.gear)) : '');
+  if (on) showDial();
   put($('race').children[0], !on ? '' : alone ? clockText(me.done || race.clock) : nth(placeOf(me)));
   put($('race').children[1], !on ? '' : `Lap ${clamp(floor(me.s / LOOP) + 1, 1, race.laps)} of ${race.laps}`);
   put($('race').children[2], !on ? '' : alone ? (me.best ? `Best lap ${clockText(me.best)}` : '') : clockText(me.done || race.clock));

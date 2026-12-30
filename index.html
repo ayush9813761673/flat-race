@@ -40,7 +40,10 @@
 <link rel="modulepreload" href="/src/render/spray.js">
 <link rel="modulepreload" href="/src/render/passes.js">
 <link rel="modulepreload" href="/src/maps/build.js">
+<link rel="modulepreload" href="/src/audio/engine.js">
+<link rel="modulepreload" href="/src/audio/voices.js">
 <link rel="modulepreload" href="/src/audio/sound.js">
+<link rel="modulepreload" href="/src/ui/dial.js">
 <link rel="modulepreload" href="/src/physics/surface.js">
 <link rel="modulepreload" href="/src/physics/tire.js">
 <link rel="modulepreload" href="/src/physics/drivetrain.js">
@@ -81,7 +84,7 @@
 </head>
 <body>
 <canvas id="plan" aria-hidden="true"></canvas>
-<div id="speed" class="num"><b>0</b><span>km/h</span><i></i></div>
+<div id="speed" class="num"><svg id="dial" viewBox="0 0 200 172" aria-hidden="true"><path class="ring"/><path class="red"/><path class="now" pathLength="100"/><g></g></svg><b>0</b><span>km/h</span><i>1</i></div>
 <div id="race" class="num"><b></b><span></span><i></i></div>
 <div id="words"></div>
 <div id="count" role="status"></div>

@@ -1,12 +1,14 @@
 // Keys and touch.
-import { max, clamp, sign, abs } from '../util/math.js';
+import { max, min, clamp, sign, abs } from '../util/math.js';
 import { $, phone } from '../env.js';
 import { online, race } from '../state.js';
 import { wakeSound, sound } from '../audio/sound.js';
 import { nextView } from '../render/camera.js';
 import { start } from '../race/rules.js';
 import { quit } from './card.js';
-import { pad, readPad } from './gamepad.js';
+import { pad, readPad, rumble } from './gamepad.js';
+import { me } from '../cars/cars.js';
+import { SURFACES } from '../physics/surface.js';
 import { WORDS, setWord, toggleAll } from './effects.js';
 
 export const keys = new Set(), touch = { gas: 0, brake: 0, hand: 0, steer: 0 };
@@ -19,6 +21,15 @@ export function player() {
     gas: max(touch.gas, pad.gas, +(keys.has('ArrowUp') || keys.has('KeyW'))), brake: max(touch.brake, pad.brake, +(keys.has('ArrowDown') || keys.has('KeyS'))),
     steer: clamp(touch.steer + pad.steer + turn, -1, 1), hand: max(touch.hand, pad.hand, +keys.has('Space')), analog: !turn, shift: gear,
   };
+}
+/** How far the gas is pressed. */
+export const pedal = () => max(touch.gas, pad.gas, +(keys.has('ArrowUp') || keys.has('KeyW')));
+/** Lets the gamepad feel hits, kerbs and slides. */
+export function shakePad() {
+  const b = me.sim;
+  if (!b || race.state !== 'go') return;
+  const kerb = b.wheels.some((w) => w.surface === SURFACES.kerb) ? 0.35 : 0;
+  rumble(max(b.hit, b.landed, kerb * min(abs(b.speed) / 20, 1)), clamp((b.slide - 1.5) / 8, 0, 0.8));
 }
 /** Is the player looking back? */
 export const looksBack = () => keys.has('KeyB') || pad.look;

@@ -6,11 +6,14 @@ canvas { display: block; } body > canvas:first-child { position: fixed; inset: 0
 .num { font-variant-numeric: tabular-nums; }
 
 #plan { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); width: 150px; height: 150px; }
-#speed { position: fixed; left: 24px; bottom: 16px; line-height: .9; }
+#speed { position: fixed; left: 22px; bottom: 14px; width: 208px; height: 178px; text-align: center; line-height: 1; }
 #speed, #race, #count, #note { color: #fff; text-shadow: 0 1px 10px #0d223399, 0 0 2px #0d2233cc; }
 .menu #plan, .menu #speed, .menu #race, .menu #words { display: none; }
-#speed b { font-size: 84px; font-weight: 700; letter-spacing: -.04em; }
-#speed span { font-size: 18px; margin-left: 6px; }
+#dial { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 6px #0d223380); }
+#dial path { fill: none; stroke-width: 9; } #dial .ring { stroke: #0d2233a0; } #dial .red { stroke: #ff5a4a90; } #dial .now { stroke: #fff; } #dial.late .now { stroke: #ff5a4a; }
+#dial text { fill: #ffffffd0; font-size: 12px; font-weight: 600; text-anchor: middle; }
+#speed b { position: absolute; left: 0; right: 0; bottom: 26px; font-size: 54px; font-weight: 700; letter-spacing: -.03em; }
+#speed span { position: absolute; left: 0; right: 0; bottom: 8px; font-size: 14px; }
 #race { position: fixed; right: 24px; bottom: 20px; text-align: right; font-size: 18px; }
 #race > * { display: block; } #race b { font-size: 40px; line-height: 1; } #race i { font-style: normal; font-size: 16px; }
 #note { position: fixed; top: 21%; left: 0; right: 0; text-align: center; font-size: 26px; font-weight: 700; pointer-events: none; }
@@ -71,7 +74,7 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 #brake { right: calc(120px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 84px; height: 92px; }
 #hand { right: calc(120px + env(safe-area-inset-right)); bottom: calc(126px + env(safe-area-inset-bottom)); width: 84px; height: 44px; font-size: 14px !important; }
 .phone #plan { width: 104px; height: 104px; }
-.phone #speed { left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); } .phone #speed b { font-size: 46px; }
+.phone #speed { left: calc(50% - 178px); transform: none; bottom: calc(10px + env(safe-area-inset-bottom)); } .phone #speed { width: 132px; height: 113px; } .phone #speed b { font-size: 34px; bottom: 16px; } .phone #speed span { font-size: 11px; bottom: 4px; } .phone #speed i { font-size: 24px; top: 28px; }
 .phone #race { top: calc(12px + env(safe-area-inset-top)); right: calc(18px + env(safe-area-inset-right)); bottom: auto; } .phone #race b { font-size: 34px; }
 .phone #words { top: 60px; max-height: calc(100dvh - 76px); right: calc(16px + env(safe-area-inset-right)); z-index: 2; } .phone #words button { padding: 7px 0; }
 .phone #count { font-size: 88px; top: 14%; } .phone #note { font-size: 20px; top: 26%; }
@@ -83,7 +86,7 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 @media (max-width: 619px) {
   #card { left: 10px; right: 10px; width: auto; top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); transform: none; max-height: 68dvh; padding: 18px; }
   #tools { top: calc(122px + env(safe-area-inset-top)); left: 12px; transform: none; } #card h1 { font-size: 32px; }
-  #touch #gas { width: 74px; } #touch #brake, #touch #hand { width: 70px; right: 104px; } #knob { width: 150px; margin-left: -75px; } .phone #speed { bottom: calc(166px + env(safe-area-inset-bottom)); }
+  #touch #gas { width: 74px; } #touch #brake, #touch #hand { width: 70px; right: 104px; } #knob { width: 150px; margin-left: -75px; } .phone #speed { left: 50%; transform: translateX(-50%); bottom: calc(166px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 520px) and (min-width: 620px) {
   #card { left: calc(12px + env(safe-area-inset-left)); width: min(440px, 56vw); padding: 14px 16px; max-height: calc(100dvh - 16px); } #card h1 { font-size: 24px; } #card p { margin-bottom: 8px; font-size: 14px; }
@@ -94,6 +97,6 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 [hidden] { display: none !important; }
 #stats { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 4px 10px; border-radius: 6px; background: #0d2233cc; color: #fff; font-size: 13px; white-space: pre; pointer-events: none; z-index: 9; }
 #debug { position: fixed; left: 24px; top: 176px; margin: 0; padding: 10px 14px; border-radius: 4px; background: #0d2233d9; color: #fff; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; z-index: 8; }
-#speed i { display: inline-block; margin-left: 14px; font-style: normal; font-size: 34px; font-weight: 700; }
+#speed i { position: absolute; left: 0; right: 0; top: 47px; font-style: normal; font-size: 36px; font-weight: 700; }
 .choice.wide > span { flex: 1; color: var(--ink); font-size: 15px; } .choice.wide > div { flex: 0 0 176px; }
 #settings { display: grid; gap: 4px; margin-bottom: 16px; } #settings small { color: var(--soft); margin: -2px 0 8px; font-size: 13px; }

@@ -1,38 +1,99 @@
-// All sound.
-import { abs, clamp, min, smooth, sin } from '../util/math.js';
+// All sound, made in code: engines (engine.js), tires, wind, the ground, hits and the crowd. M turns it off.
+import { abs, clamp, exp, hypot, max, min, mix, sin, smooth } from '../util/math.js';
 import { M, apart, ROAD } from '../maps/course.js';
-import { race } from '../state.js';
-import { me } from '../cars/cars.js';
+import { race, cam } from '../state.js';
+import { me, racers } from '../cars/cars.js';
+import { camera } from '../render/renderer.js';
+import { SURFACES, surfaceAt } from '../physics/surface.js';
+import { VOICES } from './voices.js';
 
-// Made in code: an engine from three oscillators, wind and rolling snow from noise. M turns it off.
-export const sound = { on: true, ctx: null, gear: 1 };
+export const sound = { on: true, ctx: null, count: 9, hit: 0 };
+const gain = (v, to) => { const g = sound.ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
 export function wakeSound() {
-  if (sound.ctx || !window.AudioContext) return;
-  const x = sound.ctx = new AudioContext(), gain = (v, to) => { const g = x.createGain(); g.gain.value = v; g.connect(to); return g; };
-  sound.master = gain(0, x.destination);
-  sound.tone = x.createBiquadFilter(); sound.tone.type = 'lowpass'; sound.tone.connect(sound.engine = gain(0.16, sound.master));
-  sound.osc = [['sawtooth', 1, 0.6], ['square', 0.5, 0.45], ['sawtooth', 1.507, 0.2]].map(([type, times, v]) => {
-    const o = x.createOscillator(); o.type = type; o.connect(gain(v, sound.tone)); o.start(); return [o, times];
-  });
-  const buf = x.createBuffer(1, x.sampleRate * 2, x.sampleRate), data = buf.getChannelData(0);
+  if (sound.ctx) { if (sound.ctx.state === 'suspended') sound.ctx.resume(); return; }
+  if (!window.AudioContext) return;
+  const x = sound.ctx = new AudioContext({ latencyHint: 'interactive' });
+  // A limiter at the end: many loud things at once stay clean.
+  const out = x.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 8; out.attack.value = 0.004; out.release.value = 0.16; out.connect(x.destination);
+  sound.master = gain(0, out);
+  const buf = sound.noise = x.createBuffer(1, x.sampleRate * 2, x.sampleRate), data = buf.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  const hiss = (type, f, q) => { const n = x.createBufferSource(), b = x.createBiquadFilter(); n.buffer = buf; n.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; n.connect(b); const g = gain(0, sound.master); b.connect(g); n.start(); return g; };
+  const hiss = (type, f, q) => { const n = x.createBufferSource(), b = x.createBiquadFilter(); n.buffer = buf; n.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; n.connect(b); const g = gain(0, sound.master); b.connect(g); n.start(); return { gain: g.gain, at: b.frequency }; };
   sound.wind = hiss('bandpass', 520, 0.4);
-  sound.snow = hiss('highpass', 2400, 0.3);
+  sound.road = hiss('lowpass', 180, 0.6);
+  sound.loose = hiss('bandpass', 2600, 0.35);
   sound.crowd = hiss('bandpass', 950, 0.9);
+  sound.rough = hiss('bandpass', 900, 6);
+  // The squeal of a tire: rubber that sticks and lets go, a rough tone and not a clean one.
+  sound.squeal = gain(0, sound.master);
+  sound.tones = [1, 1.013, 1.52].map((k) => { const o = x.createOscillator(), b = x.createBiquadFilter(); o.type = 'triangle'; b.type = 'bandpass'; b.frequency.value = 900 * k; b.Q.value = 3; o.connect(b); b.connect(gain(0.5, sound.squeal)); o.start(); return [o, k]; });
+  sound.engines = [];
+  x.audioWorklet?.addModule(new URL('./engine.js', import.meta.url)).then(() => { sound.ready = true; }).catch(() => {});
 }
-export function playSound() {
-  if (!sound.ctx) return;
-  const t = sound.ctx.currentTime, to = (p, v) => p.setTargetAtTime(v, t, 0.06), v = abs(me.u), top = me.spec.top, gears = [0, 0.2, 0.36, 0.54, 0.75, 9].map((x) => x * top), [low, rev] = me.spec.tone;
-  const running = race.state === 'count' || race.state === 'go';
-  while (v > gears[sound.gear]) sound.gear++;
-  while (sound.gear > 1 && v < gears[sound.gear - 1] - 3) sound.gear--;
-  const lo = gears[sound.gear - 1] * 0.55, turn = clamp((v - lo) / (min(gears[sound.gear], top) - lo), 0, 1), f = me.spec.hum ? low + 5 * v : low + 88 * rev * turn;
-  for (const [o, times] of sound.osc) to(o.frequency, f * times);
-  to(sound.tone.frequency, 260 + 900 * rev * turn + (me.dip > 0.005 ? 500 : 0));
-  to(sound.wind.gain, min((v / 60) ** 2, 2) * 0.35);
-  const fans_ = M.id === 'gp' ? smooth(420, 300, abs(apart(me.s, 120))) : smooth(120, 20, abs(apart(me.s, 25)));
-  to(sound.crowd.gain, 0.02 * (M.id === 'gp') + 0.16 * fans_ * (0.75 + 0.25 * sin(t * 1.7)));
-  to(sound.snow.gain, min(v / 60, 1) * (M.snow ? 0.05 : 0.02) + min(abs(me.w) / 6, 1) * 0.12 + (abs(me.d) > ROAD ? min(v / 25, 1) * 0.14 : 0));
-  to(sound.master.gain, sound.on && running ? 0.7 : 0);
+/** One engine: its own voice, how far away it is, and on which side. */
+function engine(i, id) {
+  const x = sound.ctx, e = sound.engines[i] ??= {};
+  if (e.id === id) return e;
+  e.id = id;
+  if (e.node) { e.node.port.postMessage(VOICES[id]); return e; }
+  e.node = new AudioWorkletNode(x, 'engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: VOICES[id] });
+  e.dull = x.createBiquadFilter(); e.dull.type = 'lowpass'; e.dull.frequency.value = 9000;
+  e.side = x.createStereoPanner(); e.gain = gain(0, sound.master);
+  e.node.connect(e.dull); e.dull.connect(e.side); e.side.connect(e.gain);
+  e.rpm = e.node.parameters.get('rpm'); e.load = e.node.parameters.get('load');
+  return e;
+}
+/** One short sound: a thump and a crash of noise. */
+function crash(hard, deep = 90, bright = 1400) {
+  const x = sound.ctx, t = x.currentTime, o = x.createOscillator(), g = gain(0, sound.master), n = x.createBufferSource(), b = x.createBiquadFilter(), h = gain(0, sound.master);
+  o.frequency.setValueAtTime(deep * 1.6, t); o.frequency.exponentialRampToValueAtTime(deep * 0.5, t + 0.18); o.connect(g);
+  g.gain.setValueAtTime(0.9 * hard, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+  n.buffer = sound.noise; b.type = 'bandpass'; b.frequency.value = bright; b.Q.value = 0.6; n.connect(b); b.connect(h);
+  h.gain.setValueAtTime(0.7 * hard, t); h.gain.exponentialRampToValueAtTime(0.001, t + 0.12 + 0.3 * hard);
+  o.start(t); n.start(t, Math.random()); o.stop(t + 0.3); n.stop(t + 0.5);
+}
+function beep(f, long) {
+  const x = sound.ctx, t = x.currentTime, o = x.createOscillator(), g = gain(0, sound.master);
+  o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.gain.setValueAtTime(0.3, t); g.gain.setValueAtTime(0.3, t + long - 0.05); g.gain.linearRampToValueAtTime(0, t + long); o.start(t); o.stop(t + long);
+}
+const ears = { x: 0, z: 0, vx: 0, vz: 0, at: 0 };
+export function playSound(dt = 1 / 60, gas = 0) {
+  const x = sound.ctx;
+  if (!x) return;
+  const t = x.currentTime, to = (p, v, slow = 0.05) => p.setTargetAtTime(v, t, slow), v = abs(me.u), b = me.sim, running = race.state === 'count' || race.state === 'go', loud = sound.on && running && !document.hidden;
+  to(sound.master.gain, loud ? 0.75 : 0);
+  if (!loud) return;
+  const inside = cam.view === 3, p = camera.position, m = camera.matrixWorld.elements;
+  if (dt > 0) { const k = 1 - exp(-8 * dt); ears.vx = mix(ears.vx, clamp((p.x - ears.x) / dt, -130, 130), k); ears.vz = mix(ears.vz, clamp((p.z - ears.z) / dt, -130, 130), k); ears.x = p.x; ears.z = p.z; }
+  if (sound.ready) racers().forEach((c, i) => {
+    const e = engine(i, c.spec.id), q = c.root.position, dx = q.x - p.x, dz = q.z - p.z, far = max(hypot(dx, dz), 1), mine = c === me;
+    let { rpm, load } = c.ear;
+    if (race.state === 'count') { c.rev = mix(c.rev ?? 0, mine ? gas : +(Math.sin(t * 3 + i * 2) > 0.6), 0.12); rpm += c.rev * 3800 * (VOICES[c.spec.id].fires.length > 0); load = c.rev; }
+    // A car that comes nearer sounds higher, one that leaves sounds lower.
+    let shift = 1;
+    if (!mine) { const cx = c.wasAt ? (q.x - c.wasAt[0]) / max(dt, 1e-3) : 0, cz = c.wasAt ? (q.z - c.wasAt[1]) / max(dt, 1e-3) : 0; c.wasAt = [q.x, q.z]; const apart_ = ((cx - ears.vx) * dx + (cz - ears.vz) * dz) / far; if (abs(apart_) < 140) c.shiftTo = 343 / (343 + apart_); shift = c.shift = mix(c.shift ?? 1, c.shiftTo ?? 1, 0.25); }
+    to(e.rpm, max(rpm, 1) * shift, 0.02); to(e.load, load, 0.04);
+    to(e.gain.gain, mine ? (inside ? 0.5 : 0.42) : far > 220 ? 0 : 0.62 / (1 + (far / 9) ** 1.35), 0.06);
+    to(e.dull.frequency, mine ? (inside ? 1500 : 7000) : 9000 / (1 + far / 45));
+    to(e.side.pan, mine ? 0 : clamp((dx * m[0] + dz * m[2]) / far, -1, 1) * 0.8);
+  });
+  // Tires and ground.
+  const ground = b ? b.wheels[2].surface ?? SURFACES.tarmac : surfaceAt(me.d, me.s), slide = b ? me.slip : min(abs(me.w) * 1.2, 9), touch = !b || !b.air, kerb = ground === SURFACES.kerb, hard = !ground.loose;
+  const cry = touch && hard ? clamp((slide - 1.6) / 6, 0, 1) * (ground === SURFACES.tarmac || kerb ? 1 : 0.35) : 0, pitch = 620 + 26 * min(v, 40) - 14 * min(slide, 14);
+  to(sound.squeal.gain, cry * 0.26, 0.05); to(sound.rough.gain, cry * 0.3); to(sound.rough.at, pitch * 1.2);
+  for (const [o, k] of sound.tones) to(o.frequency, pitch * k + 18 * Math.random());
+  to(sound.road.gain, touch ? min(v / 45, 1.3) * (kerb ? 0.9 : hard ? 0.34 : 0.6) : 0, 0.03); to(sound.road.at, (hard ? 150 : 260) + 5 * v);
+  to(sound.loose.gain, touch ? hard ? (ground === SURFACES.wet || ground === SURFACES.puddle ? min(v / 40, 1) * 0.12 : 0) : min(v / 45, 1) * 0.07 + clamp(slide / 9, 0, 1) * 0.16 : 0);
+  to(sound.loose.at, M.snow ? 2900 : hard ? 4200 : 1700);
+  to(sound.wind.gain, min((v / 62) ** 2, 2) * (inside ? 0.12 : 0.24)); to(sound.wind.at, 380 + 7 * v);
+  const fans = M.id === 'gp' ? smooth(420, 300, abs(apart(me.s, 120))) : smooth(120, 20, abs(apart(me.s, 25)));
+  to(sound.crowd.gain, 0.02 * (M.id === 'gp') + 0.16 * fans * (0.75 + 0.25 * sin(t * 1.7)));
+  // Hits, landings and the lights of the start.
+  if (b) {
+    if (b.hit > 0.12 && b.hit > sound.hit + 0.08) crash(clamp(b.hit, 0.15, 1), 80, M.snow && abs(me.d) > ROAD ? 500 : 1500);
+    if (b.landed > 0.15 && !sound.landed) crash(clamp(b.landed, 0.2, 0.8), 60, 420);
+    sound.hit = b.hit; sound.landed = b.landed > 0.02;
+  }
+  const n = race.state === 'count' ? Math.ceil(race.count) : 0;
+  if (n !== sound.count) { if (n && n < 4) beep(440, 0.16); else if (!n && sound.count === 1) beep(880, 0.5); sound.count = n; }
 }

@@ -125,6 +125,7 @@ test('every map and car in the catalog exists in the game, and no other', () => 
 
 test('the server hands out the game and nothing else', async (t) => {
   const { host } = await setup(t), get = (path, headers) => fetch(`http://${host}${path}`, { headers });
+  for (const [, path] of (await (await get('/')).text()).matchAll(/modulepreload" href="(\/[^"]+)"/g)) assert.equal((await get(path)).status, 200, path);
   for (const [path, type] of [['/', 'text/html'], ['/styles.css', 'text/css'], ['/src/main.js', 'text/javascript'], ['/shared/catalog.js', 'text/javascript']]) {
     const res = await get(path);
     assert.equal(res.status, 200, path);
