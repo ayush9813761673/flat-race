@@ -36,6 +36,15 @@ To have players sign in with a code sent by email instead, also set:
 Email addresses are not stored. Every player's own computer drives their car, and the server only refuses impossible
 positions and times, so this is made for friends, not for prizes.
 
+## The picture
+
+Twelve steps make the picture, plus fresh tire marks from every car. Each has a switch in the panel (keys 1 to 9, the
+rest by click; 0 switches all of them). On a slow computer the game first draws fewer points and then switches off
+Volumetric light and Ambient occlusion.
+
+The evening sky is the photograph [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) from
+Poly Haven (CC0), loaded from their server. Without it, a painted sky stands in.
+
 ## Code
 
 - `index.html`: the whole game. Each effect is one line in `WORDS`; `?auto` drives by itself.
