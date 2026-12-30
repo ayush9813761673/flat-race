@@ -159,6 +159,12 @@ test('the host picks the map and laps, everyone their own car', async (t) => {
   await quiet();
   const room = server.rooms.get(code);
   assert.deepEqual([room.map, room.laps], ['winter', 2]);
+  b.say({ t: 'set', map: 'winter', laps: 2, physics: 'classic' });
+  a.say({ t: 'set', map: 'winter', laps: 2, physics: 'magic' });
+  await quiet();
+  assert.equal(room.physics, 'new');
+  a.say({ t: 'set', map: 'winter', laps: 2, physics: 'classic' });
+  assert.equal((await b.next((m) => m.t === 'room' && m.physics === 'classic')).map, 'winter');
   a.say({ t: 'set', map: 'gp', laps: 3 });
   assert.equal((await b.next((m) => m.t === 'room' && m.map === 'gp')).laps, 3);
   b.say({ t: 'car', car: 'hyper' });
@@ -203,4 +209,21 @@ test('a fifth player finds the room full', async (t) => {
     p.say({ t: 'join', code });
     assert.equal((await p.next((m) => m.t === 'room' || m.t === 'error')).t, i < 4 ? 'room' : 'error');
   }
+});
+
+test('a car may say how high it flies, and an old page that does not is still heard', async (t) => {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code });
+  await b.next((m) => m.t === 'room');
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  server.rooms.get(code).goAt = Date.now() - 10_000;
+  a.say({ t: 'cars', c: [[0, 1, 50, 0, 20, 0, 0, 1.5]] });
+  assert.deepEqual((await b.next((m) => m.t === 'cars')).c, [[0, 1, 50, 0, 20, 0, 0, 1.5]]);
+  a.say({ t: 'cars', c: [[0, 1, 51, 0, 20, 0, 0, 99]] });            // nobody flies that high
+  a.say({ t: 'cars', c: [[0, 1, 52, 0, 20, 0, 0]] });
+  assert.equal((await b.next((m) => m.t === 'cars')).c[0][2], 52);
 });

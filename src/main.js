@@ -14,7 +14,8 @@ import { toGrid, cars, me } from './cars/cars.js';
 import { playSound } from './audio/sound.js';
 import { nextView } from './render/camera.js';
 import { draw, pic, shadePass, beamPass, join, grade } from './render/passes.js';
-import { touch } from './ui/input.js';
+import { touch, readButtons } from './ui/input.js';
+import './ui/settings.js';
 import { lineUp, start, setMap } from './race/rules.js';
 import { advance } from './race/advance.js';
 import { view, HOME } from './ui/card.js';
@@ -52,6 +53,7 @@ renderer.setAnimationLoop((now) => {
   last = now;
   if (paused) return;
   if (measuring) countPicture(dt); else keepUp(dt);
+  readButtons();
   advance(dt);
   if (online.room && race.state === 'go') race.clock = max(race.clock, (now - race.zero) / 1000);   // everyone shares real time
   show();
@@ -62,7 +64,7 @@ if (auto) start();
 
 /** For tests and pictures, from the console: game.pause(), game.run(10) drives ten seconds and draws. */
 window.game = {
-  THREE, scene, camera, renderer, cars, skies, light, icy, passes: { pic, shadePass, beamPass, join, grade }, get me() { return me; }, online, race, WORDS, setWord, start, ground, place, road, MAPS, CARS, WORDS_: WORDS, cam, picked, setMap, lineUp, toGrid, get M() { return M; }, touch, view, pick, nextView,
+  THREE, scene, camera, renderer, cars, skies, light, icy, passes: { pic, shadePass, beamPass, join, grade }, get me() { return me; }, online, race, WORDS, setWord, start, ground, place, road, MAPS, CARS, WORDS_: WORDS, cam, picked, settings, setMap, lineUp, toGrid, get M() { return M; }, touch, view, pick, nextView,
   auto(on = true) { setAuto(on); },
   pause(on = true) { paused = on; },
   drive(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); },

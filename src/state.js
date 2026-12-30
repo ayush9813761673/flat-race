@@ -19,6 +19,14 @@ if (asked.has('laps')) picked.laps = +asked.get('laps');
 picked.map = mapOf(picked.map).id; picked.car = carOf(picked.car).id;
 if (!LAPS.includes(picked.laps)) picked.laps = 2;
 if (!MODES[picked.mode]) picked.mode = 'race';
+/** How the player likes it. `physics`: 'new' has tires, springs and gears, 'classic' is the first, simple handling. */
+export const settings = { physics: 'new', gears: 'auto', abs: true, traction: true, stability: true, steering: true, rumble: true, units: 'km/h', ...store.get('settings') };
+if (['new', 'classic'].includes(asked.get('physics'))) settings.physics = asked.get('physics');
+export function saveSettings(change) { Object.assign(settings, change); store.set('settings', settings); }
+/** Metres a second in the unit the player likes. */
+export const inUnits = (v) => v * (settings.units === 'mph' ? 2.23694 : 3.6);
+/** The handling of this race. In a room the host decides for everybody. */
+export const physics = () => online.room?.physics ?? settings.physics;
 
 // Needs the server (server.js). Everyone drives their own car and sends it 20 times a second;
 // the host also drives the empty seats. Opened as a plain file, the game is for one player.

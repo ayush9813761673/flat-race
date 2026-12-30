@@ -16,7 +16,7 @@ export function report(dt) {
   if (!online.room || (online.since += dt) < 0.05) return;
   online.since = 0;
   const n = (x) => +x.toFixed(3);
-  say({ t: 'cars', c: cars.filter(mine).map((c) => [seatOf(c), n(clamp(c.d, -15, 15)), n(c.s), n(c.psi), n(c.u), n(c.w), n(c.steer)]) });
+  say({ t: 'cars', c: cars.filter(mine).map((c) => [seatOf(c), n(clamp(c.d, -15, 15)), n(c.s), n(c.psi), n(clamp(c.u, -60, 119)), n(clamp(c.w, -60, 60)), n(clamp(c.steer, -1, 1)), n(clamp(c.lift, 0, 20))]) });
 }
 /** Moves a friend's car: on from the last news, and gently towards it. */
 export function ghost(c, dt) {
@@ -30,7 +30,8 @@ export function ghost(c, dt) {
   if (abs(f.s - c.s) > 12) { c.s = f.s; c.d = f.d; c.trail = null; }
   const k = 1 - exp(-9 * dt), push = (f.u - c.u) / 8;
   c.s += along * dt + (f.s - c.s) * k * 0.5;
-  for (const x of ['d', 'psi', 'u', 'w', 'steer']) c[x] = mix(c[x], f[x], k);
+  for (const x of ['d', 'u', 'w', 'steer', 'lift']) c[x] = mix(c[x], f[x], k);
+  c.psi += Math.atan2(sin(f.psi - c.psi), cos(f.psi - c.psi)) * k;           // the short way round
   c.roll = mix(c.roll, clamp(c.steer * 0.06, -0.07, 0.07), k);
   c.dip = mix(c.dip, clamp(push * 0.05, -0.04, 0.035), k);
 }

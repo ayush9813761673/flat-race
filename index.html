@@ -41,6 +41,21 @@
 <link rel="modulepreload" href="/src/render/passes.js">
 <link rel="modulepreload" href="/src/maps/build.js">
 <link rel="modulepreload" href="/src/audio/sound.js">
+<link rel="modulepreload" href="/src/physics/surface.js">
+<link rel="modulepreload" href="/src/physics/tire.js">
+<link rel="modulepreload" href="/src/physics/drivetrain.js">
+<link rel="modulepreload" href="/src/physics/contact.js">
+<link rel="modulepreload" href="/src/physics/body.js">
+<link rel="modulepreload" href="/src/physics/tuning/rally.js">
+<link rel="modulepreload" href="/src/physics/tuning/coupe.js">
+<link rel="modulepreload" href="/src/physics/tuning/muscle.js">
+<link rel="modulepreload" href="/src/physics/tuning/super.js">
+<link rel="modulepreload" href="/src/physics/tuning/hyper.js">
+<link rel="modulepreload" href="/src/physics/tuning/electric.js">
+<link rel="modulepreload" href="/src/physics/tuning/formula.js">
+<link rel="modulepreload" href="/src/physics/tuning/index.js">
+<link rel="modulepreload" href="/src/physics/world.js">
+<link rel="modulepreload" href="/src/physics/drive.js">
 <link rel="modulepreload" href="/src/physics/classic.js">
 <link rel="modulepreload" href="/src/race/ai.js">
 <link rel="modulepreload" href="/src/net/cars.js">
@@ -53,7 +68,10 @@
 <link rel="modulepreload" href="/src/render/light.js">
 <link rel="modulepreload" href="/src/ui/stats.js">
 <link rel="modulepreload" href="/src/ui/effects.js">
+<link rel="modulepreload" href="/src/ui/gamepad.js">
 <link rel="modulepreload" href="/src/ui/input.js">
+<link rel="modulepreload" href="/src/ui/settings.js">
+<link rel="modulepreload" href="/src/ui/debug.js">
 <link rel="modulepreload" href="/src/cars/pose.js">
 <link rel="modulepreload" href="/src/race/advance.js">
 <link rel="modulepreload" href="/src/ui/hud.js">
@@ -63,7 +81,7 @@
 </head>
 <body>
 <canvas id="plan" aria-hidden="true"></canvas>
-<div id="speed" class="num"><b>0</b><span>mph</span></div>
+<div id="speed" class="num"><b>0</b><span>km/h</span><i></i></div>
 <div id="race" class="num"><b></b><span></span><i></i></div>
 <div id="words"></div>
 <div id="count" role="status"></div>
@@ -83,13 +101,18 @@
     <div class="choice" id="modes-row"><div id="modes"></div></div>
   </div>
   <div data-view="home">
-    <div class="row"><button id="go" disabled>Loading&hellip;</button><button id="friends" class="plain" hidden>Race friends</button></div>
+    <div class="row"><button id="go" disabled>Loading&hellip;</button><button id="friends" class="plain" hidden>Race friends</button><button type="button" class="plain" data-settings>Settings</button></div>
     <dl id="keys">
       <dt>&uarr; &darr;</dt><dd>gas, brake</dd><dt>C</dt><dd>camera</dd>
       <dt>&larr; &rarr;</dt><dd>steer</dd><dt>R</dt><dd>start again</dd>
       <dt>Space</dt><dd>handbrake</dd><dt>Esc</dt><dd>menu</dd>
       <dt>M</dt><dd>sound</dd><dt>H</dt><dd>hide the switches</dd>
+      <dt>E Q</dt><dd>gears, if manual</dd><dt>B</dt><dd>look back</dd>
     </dl>
+  </div>
+  <div data-view="settings" hidden>
+    <div id="settings"></div>
+    <div class="row"><button type="button" id="back">Done</button></div>
   </div>
   <div data-view="result" hidden>
     <ol id="places"></ol>

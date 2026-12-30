@@ -3,3 +3,5 @@
 export const MAPS = { winter: 3000, desert: 3400, coast: 3600, city: 3200, alps: 3400, gp: 3600 };
 export const CARS = ['rally', 'coupe', 'muscle', 'super', 'hyper', 'electric', 'formula'];
 export const LAPS = [1, 2, 3, 5];
+/** The kinds of handling a race can have. Everybody in a room has the same. */
+export const HANDLING = ['new', 'classic'];

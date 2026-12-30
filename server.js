@@ -13,7 +13,7 @@ import http from 'node:http';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
-import { MAPS, CARS, LAPS } from './shared/catalog.js';
+import { MAPS, CARS, LAPS, HANDLING } from './shared/catalog.js';
 
 const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
 /** The files of the game. Only plain names in these folders are handed out, so nobody can walk to another one. */
@@ -160,7 +160,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const tell = (ws, msg) => { if (ws.readyState === 1 && ws.bufferedAmount < 65536) ws.send(JSON.stringify(msg)); };
   const all = (room, msg, except) => { for (const p of room.players.values()) if (p !== except) tell(p.ws, msg); };
   const news = (room) => { for (const p of room.players.values()) tell(p.ws, {
-    t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing], map: room.map, laps: room.laps,
+    t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing], map: room.map, laps: room.laps, physics: room.physics,
     players: [...room.players.values()].map((o) => ({ seat: o.seat, name: o.name, car: o.car })),
   }); };
 
@@ -168,7 +168,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
     const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     let code;
     do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
-    const room = { code, players: new Map(), host: 0, state: 'lobby', map: 'winter', laps: 2, racing: new Set(), done: new Map(), last: new Map(), goAt: 0, timer: null };
+    const room = { code, players: new Map(), host: 0, state: 'lobby', map: 'winter', laps: 2, physics: 'new', racing: new Set(), done: new Map(), last: new Map(), goAt: 0, timer: null };
     rooms.set(code, room);
     return room;
   }
@@ -219,11 +219,12 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       if (room !== p.room) enter(p, room);
     },
     leave(p) { leave(p); tell(p.ws, { t: 'left' }); },
-    /** The host picks the map and the laps. */
+    /** The host picks the map, the laps and the handling. */
     set(p, m) {
       const room = p.room;
       if (!room || room.host !== p.seat || room.state !== 'lobby' || !Object.hasOwn(MAPS, m.map) || !LAPS.includes(m.laps)) return;
       room.map = m.map; room.laps = m.laps;
+      if (HANDLING.includes(m.physics)) room.physics = m.physics;
       news(room);
     },
     /** Everyone picks their own car, but not in the middle of a race. */
@@ -244,11 +245,11 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       news(room);
       all(room, { t: 'go' });
     },
-    /** Where cars are: [seat, d, s, psi, u, w, steer] each. */
+    /** Where cars are: [seat, d, s, psi, u, w, steer] each, and how high above the ground if it says so. */
     cars(p, m) {
       if (p.room?.state !== 'race' || !Array.isArray(m.c) || m.c.length > SEATS) return;
-      const good = m.c.filter((c) => Array.isArray(c) && c.length === 7 && drives(p, c[0]) && inside(c[1], -16, 16) && inside(c[2], -200, goal(p.room) + 3000)
-        && inside(c[3], -100, 100) && inside(c[4], -20, 120) && inside(c[5], -60, 60) && inside(c[6], -1, 1) && possible(p.room, c[2]));
+      const good = m.c.filter((c) => Array.isArray(c) && (c.length === 7 || c.length === 8 && inside(c[7], 0, 20)) && drives(p, c[0]) && inside(c[1], -16, 16) && inside(c[2], -200, goal(p.room) + 3000)
+        && inside(c[3], -100, 100) && inside(c[4], -60, 120) && inside(c[5], -60, 60) && inside(c[6], -1, 1) && possible(p.room, c[2]));
       for (const c of good) p.room.last.set(c[0], c[2]);
       if (good.length) all(p.room, { t: 'cars', c: good }, p);
     },

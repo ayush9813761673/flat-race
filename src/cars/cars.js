@@ -33,6 +33,6 @@ export function toGrid() {
   marks.wipe = true;
   marks.todo.length = 0;
   cam.jump = true;
-  for (const c of cars) { Object.assign(c, { d: c.grid.d, s: c.grid.s, psi: 0, u: 0, w: 0, steer: 0, roll: 0, dip: 0, done: 0, trail: null, far: null, best: 0, lapAt: 0, laps: 0 }); c.root.visible = !c.out; }
+  for (const c of cars) { Object.assign(c, { d: c.grid.d, s: c.grid.s, psi: 0, u: 0, w: 0, steer: 0, roll: 0, dip: 0, slip: 0, lift: 0, sim: null, truth: null, think: 0, input: null, stuck: 0, done: 0, trail: null, far: null, best: 0, lapAt: 0, laps: 0 }); c.root.visible = !c.out; }
 }
 export const racers = () => cars.filter((c) => !c.out);

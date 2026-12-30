@@ -3,25 +3,28 @@ import { clamp } from '../util/math.js';
 import { $, phone } from '../env.js';
 import { mapOf, MAPS } from '../maps/data.js';
 import { carOf, CARS } from '../cars/specs.js';
-import { online, picked, store, race, MODES } from '../state.js';
+import { online, picked, store, race, MODES, inUnits, physics, settings } from '../state.js';
+import { topSpeed } from '../physics/drivetrain.js';
+import { TUNING } from '../physics/tuning/index.js';
 import { toGrid, cars } from '../cars/cars.js';
 import { wakeSound } from '../audio/sound.js';
-import { clockText, lineUp, setMap, start } from '../race/rules.js';
+import { bestKey, clockText, lineUp, setMap, start } from '../race/rules.js';
 import { say } from '../net/cars.js';
 import { quit } from './card.js';
 import { LAPS } from '../../shared/catalog.js';
 
 /** Shows what is picked: place, car, laps and kind of race. With friends, the host picks the place and the laps. */
 export function showPick() {
-  const r = online.room, host = !r || r.host === r.seat && r.state === 'lobby', map = mapOf(r?.map ?? picked.map), car = carOf(picked.car), laps = r?.laps ?? picked.laps, best = store.get(`best:${map.id}`);
+  const r = online.room, host = !r || r.host === r.seat && r.state === 'lobby', map = mapOf(r?.map ?? picked.map), car = carOf(picked.car), laps = r?.laps ?? picked.laps, best = store.get(bestKey(map.id));
   const cup = !r && picked.mode === 'cup';
   $('mapname').textContent = cup ? 'All six maps' : map.name;
   $('mapabout').textContent = cup ? 'One race on each, points for every place' : map.about + (best && !r ? `. Your best lap: ${clockText(best.time)}` : '');
   $('carname').textContent = car.name;
   $('carkind').textContent = car.kind;
   const bar = (id, v) => { $(id).style.setProperty('--v', clamp(v, 0.08, 1)); };
-  bar('b-speed', car.top / 102); bar('b-pull', (car.pull - 6) / 12.5); bar('b-grip', (car.grip - 0.7) / 0.6); bar('b-dirt', (car.dirt - 0.5) / 0.5);
-  $('b-speed').lastChild.textContent = `${Math.round(car.top * 0.95 * 2.23694)} mph`;
+  const top = physics() === 'classic' ? car.top * 0.95 : topSpeed(TUNING[car.id]);
+  bar('b-speed', top / 102); bar('b-pull', (car.pull - 6) / 12.5); bar('b-grip', (car.grip - 0.7) / 0.6); bar('b-dirt', (car.dirt - 0.5) / 0.5);
+  $('b-speed').lastChild.textContent = `${Math.round(inUnits(top))} ${settings.units}`;
   for (const b of $('place').querySelectorAll('button')) b.disabled = !host || cup;
   for (const b of $('laps').children) { b.disabled = !host; b.setAttribute('aria-pressed', +b.value === laps); }
   $('modes-row').hidden = !!r;

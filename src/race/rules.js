@@ -4,12 +4,10 @@ import { $ } from '../env.js';
 import { mapOf, MAPS } from '../maps/data.js';
 import { LOOP, M } from '../maps/course.js';
 import { rivals } from '../cars/specs.js';
-import { race, online, picked, store, auto } from '../state.js';
+import { race, online, picked, store, auto, physics } from '../state.js';
 import { buildMap } from '../maps/build.js';
 import { racers, cars, giveCar, toGrid, me } from '../cars/cars.js';
-import { drive } from '../physics/classic.js';
-import { pilot } from './ai.js';
-import { bump } from '../physics/bump.js';
+import { moveOne, hits, stand } from '../physics/drive.js';
 import { spray } from '../render/spray.js';
 import { player } from '../ui/input.js';
 import { showResult } from '../ui/result.js';
@@ -22,6 +20,8 @@ import { WORDS } from '../ui/effects.js';
 const goal = () => LOOP * race.laps;
 export const placeOf = (c) => 1 + racers().filter((o) => o !== c && (c.done ? o.done && o.done < c.done : o.done || o.s > c.s)).length;
 export const clockText = (t) => `${floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+/** Where the best lap of a map is kept: each handling has its own. */
+export const bestKey = (map) => physics() === 'classic' ? `best:${map}` : `best2:${map}`;
 export const nth = (n) => n + ['st', 'nd', 'rd', 'th'][n - 1];
 
 /** Who drives what. Alone: the computer gets cars of the same league. With friends: the server says. */
@@ -76,18 +76,19 @@ function countLap(c) {
   c.lapAt = race.clock;
   if (better) c.best = t;
   if (c !== me) return;
-  const key = `best:${M.id}`, old = store.get(key), record = !(old?.time <= t);
+  const key = bestKey(M.id), old = store.get(key), record = !(old?.time <= t);
   if (record && !auto) store.set(key, { time: t, car: c.spec.id });
   tellMe(`${n + 1 === race.laps ? 'Last lap' : n < race.laps ? `Lap ${n + 1}` : 'Finish'}  ${clockText(t)}${record && old ? '  your record' : better && !first ? '  best lap' : ''}`);
 }
 export const tellMe = (text) => { race.news = { text, until: spray.time + 3 }; };
 export function step(dt) {
   if (race.state === 'count' && (race.count -= dt) <= 0) race.state = 'go';
+  if (race.state === 'count' && physics() !== 'classic') for (const c of racers()) if (mine(c)) stand(c);
   if (race.state === 'go' || race.state === 'done') {
     race.clock += dt;
-    for (const c of racers()) if (mine(c)) drive(c, c === me && !auto && !c.done ? player() : pilot(c), dt); else ghost(c, dt);
+    for (const c of racers()) if (mine(c)) moveOne(c, c === me && !auto && !c.done ? player() : null, dt); else ghost(c, dt);
     report(dt);
-    bump();
+    hits();
     for (const c of racers()) {
       countLap(c);
       if (c.done || c.s < goal() || !mine(c)) continue;
@@ -105,7 +106,7 @@ function finish() {
   document.body.classList.remove('racing');
   const text = `You finished ${nth(placeOf(me))} of ${racers().length} in ${clockText(me.done)}.`;
   if (online.room) return view('lobby', text);
-  if (me.out || racers().length === 1) { const best = store.get(`best:${M.id}`); return view('result', `${clockText(me.done)} for ${race.laps === 1 ? 'one lap' : race.laps + ' laps'}. Your best lap here: ${clockText(best?.time ?? me.best)}.`); }
+  if (me.out || racers().length === 1) { const best = store.get(bestKey(M.id)); return view('result', `${clockText(me.done)} for ${race.laps === 1 ? 'one lap' : race.laps + ' laps'}. Your best lap here: ${clockText(best?.time ?? me.best)}.`); }
   if (race.cup) { cars.map((c) => [c, placeOf(c)]).forEach(([c, n]) => { race.cup.points[seatOf(c)] += POINTS[n - 1]; }); race.cup.round++; }
   view('result', text);
 }

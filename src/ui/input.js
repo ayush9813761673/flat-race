@@ -6,13 +6,32 @@ import { wakeSound, sound } from '../audio/sound.js';
 import { nextView } from '../render/camera.js';
 import { start } from '../race/rules.js';
 import { quit } from './card.js';
+import { pad, readPad } from './gamepad.js';
 import { WORDS, setWord, toggleAll } from './effects.js';
 
 export const keys = new Set(), touch = { gas: 0, brake: 0, hand: 0, steer: 0 };
-export const player = () => ({
-  gas: max(touch.gas, +(keys.has('ArrowUp') || keys.has('KeyW'))), brake: max(touch.brake, +(keys.has('ArrowDown') || keys.has('KeyS'))),
-  steer: clamp(touch.steer + +(keys.has('ArrowRight') || keys.has('KeyD')) - +(keys.has('ArrowLeft') || keys.has('KeyA')), -1, 1), hand: max(touch.hand, +keys.has('Space')),
-});
+let shift = 0;                               // the gear the player just asked for: +1 or -1
+/** What the player wants right now, from the keys, the screen and a gamepad. */
+export function player() {
+  const turn = +(keys.has('ArrowRight') || keys.has('KeyD')) - +(keys.has('ArrowLeft') || keys.has('KeyA')), gear = shift;
+  shift = 0;
+  return {
+    gas: max(touch.gas, pad.gas, +(keys.has('ArrowUp') || keys.has('KeyW'))), brake: max(touch.brake, pad.brake, +(keys.has('ArrowDown') || keys.has('KeyS'))),
+    steer: clamp(touch.steer + pad.steer + turn, -1, 1), hand: max(touch.hand, pad.hand, +keys.has('Space')), analog: !turn, shift: gear,
+  };
+}
+/** Is the player looking back? */
+export const looksBack = () => keys.has('KeyB') || pad.look;
+/** Once for every picture: buttons of the gamepad. */
+export function readButtons() {
+  readPad();
+  const { asks } = pad;
+  if (asks.up) shift = 1;
+  if (asks.down) shift = -1;
+  if (asks.view) nextView();
+  if (asks.menu && race.state !== 'ready') quit();
+  if (asks.go && !online.room && race.state !== 'go' && race.state !== 'count' && !$('card').hidden && !$(race.state === 'done' ? 'again' : 'go').disabled) start();
+}
 
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
@@ -23,6 +42,8 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (!online.room && (e.code === 'KeyR' || (race.state === 'ready' && e.code === 'ArrowUp' && !document.querySelector('[data-view="home"]').hidden && !$('card').hidden))) start();
   if (e.code === 'KeyC') nextView();
+  if (e.code === 'KeyE') shift = 1;
+  if (e.code === 'KeyQ') shift = -1;
   if (e.code === 'Escape' && race.state !== 'ready') quit();
   if (e.code === 'KeyM') sound.on = !sound.on;
   if (e.code === 'KeyH') $('words').hidden = !$('words').hidden;

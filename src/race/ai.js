@@ -1,22 +1,66 @@
-// The driver in the cars of the computer.
-import { min, sqrt, max, abs, clamp } from '../util/math.js';
-import { M, road, ROAD } from '../maps/course.js';
-import { me, racers } from '../cars/cars.js';
+// The driver in the cars of the computer. `all` are the cars in the race, `you` is the player's. No three.js.
+import { sin, cos, abs, clamp, min, max, sqrt, mix, exp } from '../util/math.js';
+import { M, LOOP, road, ROAD, wrap } from '../maps/course.js';
 import { gripOf } from '../physics/classic.js';
+import { surfaceAt, weather, weatherGrip } from '../physics/surface.js';
+import { TUNING } from '../physics/tuning/index.js';
+import { G } from '../physics/body.js';
 
-/** The driver in the other cars: looks ahead, brakes in time for bends, keeps its lane. */
-export function pilot(c) {
+/** The part of the road this driver wants, and how it goes round others. */
+function laneOf(c, far, all) {
+  const inner = ROAD - 1.4;
+  let lane = clamp(c.grid.d * 0.8 + road(c.s + far).k * 90, -inner, inner);
+  for (const o of all) if (o !== c && o.s > c.s && o.s - c.s < 22 && abs(o.d - lane) < 2 && o.u < c.u + 1) lane = o.d > 0 ? o.d - 3 : o.d + 3;
+  return c.done ? c.grid.d : clamp(lane, -inner, inner);
+}
+const nearPlayer = (c, you) => you && c !== you && !you.out ? clamp(1 - (c.s - you.s - 15) * 0.0012, 0.86, 1.07) : 1;       // stay near the player
+
+/** For the classic handling: looks ahead, brakes in time for bends, keeps its lane. */
+export function pilotClassic(c, all, you) {
   const hold = gripOf(c, false), stop = (M.snow ? 13 : c.spec.brakes) * 0.62;
   let speed = c.spec.top * 0.95;
   for (let a = 4; a < 24 + c.u * 2.4; a += 10) speed = min(speed, sqrt(12.2 * hold / max(abs(road(c.s + a).k), 1e-4) + 2 * stop * max(0, a - 8)));
-  speed *= c.grid.skill;
-  if (c !== me && !me.out) speed *= clamp(1 - (c.s - me.s - 15) * 0.0012, 0.86, 1.07);   // stay near the player
-  const inner = ROAD - 1.4;
-  let lane = clamp(c.grid.d * 0.8 + road(c.s + 25).k * 90, -inner, inner);
-  for (const o of racers()) if (o !== c && o.s > c.s && o.s - c.s < 22 && abs(o.d - lane) < 2 && o.u < c.u + 1) lane = o.d > 0 ? o.d - 3 : o.d + 3;
-  lane = clamp(lane, -inner, inner);
-  if (c.done) { speed = min(speed, 22); lane = c.grid.d; }
-  const k = road(c.s + c.u * 0.12).k, u = max(c.u, 1);
+  speed *= c.grid.skill * nearPlayer(c, you);
+  if (c.done) speed = min(speed, 22);
+  const lane = laneOf(c, 25, all), k = road(c.s + c.u * 0.12).k, u = max(c.u, 1);
   const want = k * u - c.psi * 2.4 + clamp((lane - c.d) * 0.1, -0.2, 0.2);
   return { gas: c.u < speed ? 1 : 0, brake: c.u > speed + 1.5 ? clamp((c.u - speed) / 6, 0.2, 1) : 0, hand: 0, steer: clamp(want / min(u * 0.3, 19 * hold / u), -1, 1) };
+}
+
+const plans = new Map();
+/** The fastest a car can be at every metre of this map: what its tires hold in the bend, and what its brakes can still do before it. */
+export function speedPlan(id) {
+  const key = `${M.id}:${id}:${weather.wet.toFixed(1)}:${weather.snowy.toFixed(1)}`, known = plans.get(key);
+  if (known) return known;
+  const t = TUNING[id], v = new Float32Array(LOOP), holds = new Float32Array(LOOP);
+  for (let s = 0; s < LOOP; s++) {
+    let mu = 9, k = 0;
+    for (const d of [-1.5, 0, 1.5]) { const q = surfaceAt(d, s); mu = min(mu, t.grip * (q.loose ? t.loose : t.tarmac) * q.mu * weatherGrip(q)); }
+    for (let i = -6; i <= 6; i += 3) k += road(s + i).k / 5;
+    holds[s] = mu;
+    v[s] = min(110, sqrt(mu * 0.84 * G / max(abs(k) - mu * 0.8 * t.down / t.mass, 1e-4)));
+  }
+  for (let n = 0; n < 2 * LOOP; n++) {
+    const s = LOOP - 1 - n % LOOP, next = v[(s + 1) % LOOP], a = min(holds[s], t.brakes) * G * 0.66 + t.drag * next * next / t.mass;
+    v[s] = min(v[s], sqrt(next * next + 2 * a));
+  }
+  plans.set(key, v);
+  return v;
+}
+/** For the new handling. It aims at a point ahead on its lane, and knows how fast it may be everywhere. */
+export function pilot(c, all, you) {
+  const b = c.sim, t = TUNING[c.spec.id], plan = speedPlan(c.spec.id), v = max(c.u, 1);
+  let speed = min(plan[Math.floor(wrap(c.s + v * 0.08))], plan[Math.floor(wrap(c.s + v * 0.2))]) * c.grid.skill * nearPlayer(c, you);
+  const far = 5 + v * 0.42, lane = c.lane = mix(laneOf(c, far + 8, all), c.lane ?? c.d, exp(-1.6 / 60)), r = road(c.s), q = road(c.s + far);
+  const dx = q.x + cos(q.a) * lane - r.x - cos(r.a) * c.d, dz = q.z + sin(q.a) * lane - r.z - sin(r.a) * c.d, yaw = r.a + c.psi;
+  const right = dx * cos(yaw) + dz * sin(yaw), ahead = dx * sin(yaw) - dz * cos(yaw), k = 2 * right / max(dx * dx + dz * dz, 9);
+  if (c.done) speed = min(speed, 22);
+  if (abs(c.d) > ROAD) speed = min(speed, 30);              // on the grass, gently back
+  let angle = Math.atan(2 * t.axle * k) + k * v * v / G * 0.035 + clamp(Math.atan2(c.w, max(v, 6)), -0.5, 0.5) * 0.7;
+  if (ahead < 0) angle = clamp(right, -1, 1) * t.lock;
+  const over = c.u - speed;
+  // Turned round or against a wall: backwards for a moment.
+  c.stuck = c.u < 1.5 && !c.done ? c.stuck + 1 / 60 : max(0, c.stuck - 1 / 20);
+  if (c.stuck > 1.2 && c.stuck < 3) return { gas: 0, brake: 1, hand: 0, steer: 0, angle: b.gear < 0 ? -clamp(right, -1, 1) * t.lock : angle };
+  return { gas: over < 0 ? clamp(-over / 1.5, 0.15, 1) : 0, brake: over > 0.6 ? clamp(over / 5, 0.1, 1) : 0, hand: 0, steer: 0, angle };
 }

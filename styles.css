@@ -93,3 +93,7 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 @media (max-height: 400px) and (min-width: 620px) { #card h1 { display: none; } #pick { gap: 5px; margin-bottom: 4px; } .turn { min-height: 42px; } }
 [hidden] { display: none !important; }
 #stats { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 4px 10px; border-radius: 6px; background: #0d2233cc; color: #fff; font-size: 13px; white-space: pre; pointer-events: none; z-index: 9; }
+#debug { position: fixed; left: 24px; top: 176px; margin: 0; padding: 10px 14px; border-radius: 4px; background: #0d2233d9; color: #fff; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; z-index: 8; }
+#speed i { display: inline-block; margin-left: 14px; font-style: normal; font-size: 34px; font-weight: 700; }
+.choice.wide > span { flex: 1; color: var(--ink); font-size: 15px; } .choice.wide > div { flex: 0 0 176px; }
+#settings { display: grid; gap: 4px; margin-bottom: 16px; } #settings small { color: var(--soft); margin: -2px 0 8px; font-size: 13px; }

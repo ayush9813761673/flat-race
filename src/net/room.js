@@ -1,6 +1,6 @@
 // Sign-in, rooms, and what the server tells us.
 import { $ } from '../env.js';
-import { online, race, picked } from '../state.js';
+import { online, race, picked, settings } from '../state.js';
 import { setMe, cars, toGrid } from '../cars/cars.js';
 import { lineUp, setMap, start } from '../race/rules.js';
 import { say, mine } from './cars.js';
@@ -48,13 +48,14 @@ function hear(m) {
     const calm = race.state === 'ready' || race.state === 'done';
     if (first) { toMenu(); say({ t: 'car', car: picked.car }); }
     if (calm || first) { setMap(m.map); if (race.state === 'ready') lineUp(); }
+    if (first && m.host === m.seat && m.physics !== settings.physics) say({ t: 'set', map: m.map, laps: m.laps, physics: settings.physics });
     if (first) { setMe(cars[m.seat]); view('lobby', 'Send this code or the link to your friends.'); }
     else if (!$('card').hidden) { showLobby(); showPick(); }
   }
   if (m.t === 'go' && online.room.racing.includes(online.room.seat)) { setMe(cars[online.room.seat]); online.since = 0; start(); }
-  if (m.t === 'cars' && race.state !== 'ready') for (const [seat, d, s, psi, u, w, steer] of m.c) {
+  if (m.t === 'cars' && race.state !== 'ready') for (const [seat, d, s, psi, u, w, steer, lift = 0] of m.c) {
     const c = cars[seat];
-    if (!mine(c)) c.far = { d, s, psi, u, w, steer, age: 0 };
+    if (!mine(c)) c.far = { d, s, psi, u, w, steer, lift, age: 0 };
   }
   if (m.t === 'done') { cars[m.seat].done = m.time; if (!$('card').hidden) showLobby(); }
 }
