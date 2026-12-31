@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import { WebSocket } from 'ws';
-import { readFile } from 'node:fs/promises';
-import { createServer, MAPS, CARS, LAPS } from './server.js';
+import { readFile, readdir } from 'node:fs/promises';
+import { createServer } from '../server.js';
+import { MAPS, CARS } from '../shared/catalog.js';
+import { MAPS as PLACES } from '../src/maps/data.js';
+import { CARS as SPECS } from '../src/cars/specs.js';
 
 async function setup(t, { email = true } = {}) {
   const mails = [];
@@ -114,11 +118,31 @@ test('friends share a room, race and see each other', async (t) => {
   assert.equal(server.rooms.size, 0);
 });
 
-test('the game and the server know the same maps, cars and laps', async () => {
-  const page = await readFile(new URL('index.html', import.meta.url), 'utf8');
-  assert.deepEqual(Object.fromEntries([...page.matchAll(/id: '(\w+)', name: '[^']+', length: (\d+)/g)].map((m) => [m[1], +m[2]])), MAPS);
-  assert.deepEqual([...page.matchAll(/id: '(\w+)', name: '[^']+', kind:/g)].map((m) => m[1]), CARS);
-  assert.deepEqual(JSON.parse(/LAPS = (\[[\d, ]+\])/.exec(page)[1]), LAPS);
+test('every map and car in the catalog exists in the game, and no other', () => {
+  assert.deepEqual(Object.fromEntries(PLACES.map((m) => [m.id, m.length])), MAPS);
+  assert.deepEqual(SPECS.map((c) => c.id), CARS);
+});
+
+test('the server hands out the game and nothing else', async (t) => {
+  const { host } = await setup(t), get = (path, headers) => fetch(`http://${host}${path}`, { headers });
+  for (const [, path] of (await (await get('/')).text()).matchAll(/modulepreload" href="(\/[^"]+)"/g)) assert.equal((await get(path)).status, 200, path);
+  for (const [path, type] of [['/', 'text/html'], ['/styles.css', 'text/css'], ['/src/main.js', 'text/javascript'], ['/shared/catalog.js', 'text/javascript']]) {
+    const res = await get(path);
+    assert.equal(res.status, 200, path);
+    assert.ok(res.headers.get('content-type').startsWith(type), path);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal((await get(path, { 'if-none-match': 'W/' + res.headers.get('etag') })).status, 304);
+  }
+  // fetch() tidies up "..", so these go out as they are.
+  const raw = (path) => new Promise((ok, no) => http.get({ host: 'localhost', port: host.split(':')[1], path }, (res) => { res.resume(); ok(res.statusCode); }).on('error', no));
+  for (const path of ['/server.js', '/package.json', '/.git/config', '/src', '/src/', '/src/../server.js', '/src/%2e%2e/server.js', '/src/..%2fserver.js', '/shared/../package.json', '//server.js', '/src/nothing.js', '/src/main.js/', '/src/main.js%00'])
+    assert.equal(await raw(path), 404, path);
+});
+
+test('the page fetches every module ahead of time', async () => {
+  const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const files = (await Promise.all(['src', 'shared'].map(async (d) => (await readdir(new URL('../' + d, import.meta.url), { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => `/${d}/${f}`)))).flat();
+  assert.deepEqual([...page.matchAll(/modulepreload" href="(\/[^"]+)"/g)].map((m) => m[1]).sort(), files.sort());
 });
 
 test('the host picks the map and laps, everyone their own car', async (t) => {
@@ -136,8 +160,21 @@ test('the host picks the map and laps, everyone their own car', async (t) => {
   await quiet();
   const room = server.rooms.get(code);
   assert.deepEqual([room.map, room.laps], ['winter', 2]);
+  b.say({ t: 'set', map: 'winter', laps: 2, physics: 'classic' });
+  a.say({ t: 'set', map: 'winter', laps: 2, physics: 'magic' });
+  await quiet();
+  assert.equal(room.physics, 'new');
+  a.say({ t: 'set', map: 'winter', laps: 2, physics: 'classic' });
+  assert.equal((await b.next((m) => m.t === 'room' && m.physics === 'classic')).map, 'winter');
+  a.say({ t: 'set', map: 'winter', laps: 2, weather: 'frogs', time: 'constructor' });
+  b.say({ t: 'set', map: 'winter', laps: 2, weather: 'rain' });         // not the host
+  await quiet();
+  assert.deepEqual([room.weather, room.time], ['usual', 'usual']);
+  a.say({ t: 'set', map: 'winter', laps: 2, weather: 'rain', time: 'night' });
+  assert.equal((await b.next((m) => m.t === 'room' && m.weather === 'rain')).time, 'night');
   a.say({ t: 'set', map: 'gp', laps: 3 });
-  assert.equal((await b.next((m) => m.t === 'room' && m.map === 'gp')).laps, 3);
+  const now = await b.next((m) => m.t === 'room' && m.map === 'gp');
+  assert.deepEqual([now.laps, now.weather, now.time], [3, 'rain', 'night']);
   b.say({ t: 'car', car: 'hyper' });
   assert.deepEqual((await a.next((m) => m.t === 'room' && m.players[1]?.car === 'hyper')).players.map((p) => p.car), ['rally', 'hyper']);
   a.say({ t: 'start' });
@@ -180,4 +217,76 @@ test('a fifth player finds the room full', async (t) => {
     p.say({ t: 'join', code });
     assert.equal((await p.next((m) => m.t === 'room' || m.t === 'error')).t, i < 4 ? 'room' : 'error');
   }
+});
+
+test('a car may say how high it flies, and an old page that does not is still heard', async (t) => {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code });
+  await b.next((m) => m.t === 'room');
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  server.rooms.get(code).goAt = Date.now() - 10_000;
+  a.say({ t: 'cars', c: [[0, 1, 50, 0, 20, 0, 0, 1.5]] });
+  assert.deepEqual((await b.next((m) => m.t === 'cars')).c, [[0, 1, 50, 0, 20, 0, 0, 1.5]]);
+  a.say({ t: 'cars', c: [[0, 1, 51, 0, 20, 0, 0, 99]] });            // nobody flies that high
+  a.say({ t: 'cars', c: [[0, 1, 52, 0, 20, 0, 0]] });
+  assert.equal((await b.next((m) => m.t === 'cars')).c[0][2], 52);
+});
+
+/** Two friends in a race of this kind, `ago` seconds after the start. */
+async function racing(t, mode, ago) {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code });
+  await b.next((m) => m.t === 'room');
+  b.say({ t: 'set', map: 'coast', laps: 1, mode });                 // not the host
+  a.say({ t: 'set', map: 'coast', laps: 1, mode: 'career' });       // not for rooms
+  a.say({ t: 'set', map: 'coast', laps: 1, mode });
+  assert.equal((await b.next((m) => m.t === 'room' && m.map === 'coast' && m.mode !== 'race')).mode, mode);
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  server.rooms.get(code).goAt = Date.now() - ago * 1000;
+  return { a, b, room: server.rooms.get(code) };
+}
+
+test('knockout: only the host says who is out', async (t) => {
+  const { a, b, room } = await racing(t, 'knockout', 60);
+  b.say({ t: 'done', seat: 0, time: 60 });
+  b.say({ t: 'done', seat: 1, time: 60 });
+  a.say({ t: 'done', seat: 9, time: 60 });
+  a.say({ t: 'done', seat: 3, time: 20 });                          // long ago
+  await quiet();
+  assert.equal(room.done.size, 0);
+  a.say({ t: 'done', seat: 3, time: 60 });
+  a.say({ t: 'done', seat: 1, time: 60 });
+  assert.equal((await b.next((m) => m.t === 'done' && m.seat === 1)).time, 60);
+  assert.equal(room.state, 'race');
+  a.say({ t: 'done', seat: 0, time: 60 });
+  assert.equal((await b.next((m) => m.t === 'room' && m.state === 'lobby')).mode, 'knockout');
+});
+
+test('drift: points are passed on, but only your own and only real numbers', async (t) => {
+  const { a, b } = await racing(t, 'drift', 90);
+  b.say({ t: 'score', seat: 0, score: 5 });
+  b.say({ t: 'score', seat: 1, score: 'many' });
+  b.say({ t: 'score', seat: 1, score: -4 });
+  b.say({ t: 'score', seat: 1, score: 1234.6 });
+  assert.deepEqual(await a.next((m) => m.t === 'score'), { t: 'score', seat: 1, score: 1235 });
+  b.say({ t: 'cars', c: [[1, 0, MAPS.coast, 0, 30, 0, 0]] });
+  b.say({ t: 'done', seat: 1, time: 90, score: 2000 });
+  assert.equal((await a.next((m) => m.t === 'done')).score, 2000);
+});
+
+test('checkpoint rush: nobody gets further than a car can drive', async (t) => {
+  const { a, b, room } = await racing(t, 'rush', 50);
+  b.say({ t: 'done', seat: 1, time: 50, score: 90_000 });
+  await quiet();
+  assert.equal(room.done.size, 0);
+  b.say({ t: 'done', seat: 1, time: 50, score: 1800 });
+  assert.equal((await a.next((m) => m.t === 'done')).score, 1800);
 });

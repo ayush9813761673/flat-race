@@ -1,0 +1,222 @@
+// The physics without a page: how fast, how far, how round, and always the same.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { TUNING } from '../src/physics/tuning/index.js';
+import { ASSISTS, createBody, placeBody, STEP, stepBody } from '../src/physics/body.js';
+import { SURFACES, surfaceAt } from '../src/physics/surface.js';
+import { dressed, setWeather } from '../src/maps/weather.js';
+import { hitCars } from '../src/physics/contact.js';
+import { M, road, setCourse } from '../src/maps/course.js';
+import { MAPS, mapOf } from '../src/maps/data.js';
+import { CARS } from '../src/cars/specs.js';
+import { pilot } from '../src/race/ai.js';
+import { firstGate, kind, par } from '../src/modes/gates.js';
+
+/** A round, flat course: `wide` metres of road to both sides. */
+function ring(R, wide, more) {
+  const n = 24, length = Math.round(2 * Math.PI * R);
+  setCourse({ id: 'test', length, points: Array.from({ length: n }, (_, i) => [R * Math.cos(i / n * 2 * Math.PI), R * Math.sin(i / n * 2 * Math.PI)]), road: wide, wall: wide + 200, up: [0], hills: 0, ...more });
+}
+const straight = (b) => Math.atan(-b.psi - b.d * 0.02);
+function sprint(id) {
+  const b = createBody(TUNING[id]);
+  placeBody(b, 0, 5);
+  let t = 0;
+  while (b.speed < 100 / 3.6 && t < 40) { stepBody(b, { gas: 1, brake: 0, hand: 0, steer: 0, angle: straight(b) }); t += STEP; }
+  const from = b.s;
+  let n = 0;
+  while (b.speed > 0.3 && n++ < 9000) stepBody(b, { gas: 0, brake: 1, hand: 0, steer: 0, angle: straight(b) });
+  return { t, stop: b.s - from };
+}
+/** Sideways hold in g, on a big flat place with the steering turned all the way. */
+function hold(id, v = 20) {
+  const b = createBody(TUNING[id]);
+  placeBody(b, 0, 5, 0, v);
+  let sum = 0, n = 0;
+  for (let k = 0; k < 240 * 5; k++) { stepBody(b, { gas: b.speed < v ? 0.6 : 0, brake: 0, hand: 0, steer: 1 }); if (k > 480) { sum += b.yawRate * b.speed; n++; } }
+  return sum / n / 9.81;
+}
+
+test('a car at rest stays at rest', () => {
+  ring(3000, 14);
+  for (const id in TUNING) {
+    const b = createBody(TUNING[id]);
+    placeBody(b, 0, 5);
+    for (let i = 0; i < 480; i++) stepBody(b, { gas: 0, brake: 0, hand: 1, steer: 0 });
+    const { x, y, z } = b;
+    let shake = 0;
+    for (let i = 0; i < 1200; i++) { stepBody(b, { gas: 0, brake: 0, hand: 1, steer: 0 }); shake = Math.max(shake, Math.hypot(b.vx, b.vy, b.vz)); }
+    assert.ok(Math.hypot(b.x - x, b.y - y, b.z - z) < 0.01, `${id} crept ${Math.hypot(b.x - x, b.y - y, b.z - z)} m`);
+    assert.ok(shake < 0.02, `${id} shakes with ${shake} m/s`);
+    assert.ok(Math.abs(b.height) < 0.02, `${id} sits ${b.height} m off its height`);
+  }
+});
+
+test('0 to 100 km/h and braking are in a sensible order', () => {
+  ring(3000, 14);
+  const r = Object.fromEntries(Object.keys(TUNING).map((id) => [id, sprint(id)]));
+  assert.ok(r.electric.t < r.hyper.t && r.hyper.t < r.super.t && r.super.t < r.coupe.t && r.coupe.t < r.muscle.t && r.rally.t < r.coupe.t, JSON.stringify(r));
+  for (const id in r) { assert.ok(r[id].t > 1.8 && r[id].t < 6, `${id} takes ${r[id].t} s`); assert.ok(r[id].stop > 15 && r[id].stop < 45, `${id} needs ${r[id].stop} m`); }
+  assert.ok(r.formula.stop < r.hyper.stop && r.hyper.stop < r.coupe.stop && r.coupe.stop < r.muscle.stop);
+});
+
+test('every kind of ground holds differently, and steering right goes right', () => {
+  const g = {};
+  ring(3000, 400); g.tarmac = hold('coupe');
+  ring(3000, 400, { wet: true }); g.wet = hold('coupe');
+  ring(3000, 400, { snow: true }); g.snow = hold('coupe', 14); g.rallySnow = hold('rally', 14);
+  assert.ok(g.tarmac > g.wet && g.wet > g.snow && g.snow > 0.3, JSON.stringify(g));
+  assert.ok(g.rallySnow > g.snow, JSON.stringify(g));
+  assert.ok(g.tarmac > 0.9 && g.tarmac < 1.6);
+});
+
+test('the same drive whatever the frame rate', async () => {
+  // Pictures come at 30, 60 or 144 a second; the car always takes 240 steps a second.
+  const run = (fps) => {
+    setCourse(mapOf('gp'));
+    const b = createBody(TUNING.super);
+    placeBody(b, 0, 5);
+    let left = 0, steps = 0;
+    for (let i = 0; i < fps * 12; i++) { left += 1 / fps; while (left >= STEP - 1e-9) { left -= STEP; const t = steps++ * STEP; stepBody(b, { gas: t % 5 < 3.5 ? 1 : 0, brake: t % 5 > 4 ? 0.7 : 0, hand: 0, steer: Math.sin(t) * 0.4 }); } }
+    return [steps, b.x, b.y, b.z, b.speed];
+  };
+  assert.deepEqual(run(30), run(60));
+  assert.deepEqual(run(60), run(144));
+});
+
+test('no car ever breaks, whatever is pressed', () => {
+  let seed = 1;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ids = Object.keys(TUNING);
+  ids.forEach((id, n) => {
+    setCourse(MAPS[n % MAPS.length]);
+    const b = createBody(TUNING[id], { ...ASSISTS, abs: n % 2 > 0, traction: n % 3 > 0, stability: n % 2 === 0, steering: n % 3 !== 1, gears: n % 2 ? 'manual' : 'auto' });
+    placeBody(b, 0, 5);
+    let input = {};
+    for (let i = 0; i < 240 * 600; i++) {                     // ten minutes
+      if (i % 90 === 0) input = { gas: rnd() < 0.75 ? 1 : 0, brake: rnd() < 0.2 ? 1 : 0, hand: rnd() < 0.1 ? 1 : 0, steer: rnd() * 2 - 1, analog: rnd() < 0.5 };
+      stepBody(b, { ...input, shift: i % 90 === 0 ? Math.round(rnd() * 2 - 1) : 0 });
+      assert.ok(Math.abs(b.x + b.y + b.z + b.vx + b.wy + b.rpm) < 1e6, `${id} broke at ${i / 240} s`);
+      assert.ok(Math.abs(b.d) < M.wall + 1.5, `${id} went through the wall on ${M.id}: ${b.d}`);
+      assert.ok(b.height > -0.6 && b.height < 12, `${id} is ${b.height} m above ${M.id}`);
+    }
+  });
+});
+
+test('cars push each other apart and pass on their speed', () => {
+  const car = (x, z, vz) => ({ body: null, x, y: 0.5, z, vx: 0, vz, X: [1, 0, 0], Z: [0, 0, 1], long: 2.1, half: 0.95, mass: 1500 });
+  ring(3000, 14);
+  const make = (d, s, u) => { const b = createBody(TUNING.coupe); placeBody(b, d, s, 0, u); return b; };
+  const a = make(0, 100, 30), b = make(0, 103.9, 10), out = (q) => ({ body: q, x: q.x, y: q.y, z: q.z, vx: q.vx, vz: q.vz, X: q.X, Z: q.Z, long: 2.15, half: 0.92, mass: q.tune.mass });
+  assert.ok(hitCars(out(a), out(b)));
+  const va = Math.hypot(a.vx, a.vz), vb = Math.hypot(b.vx, b.vz);
+  assert.ok(va < 27 && vb > 13 && Math.abs(va + vb - 40) < 1.5, `${va} and ${vb}`);
+  assert.ok(!hitCars(car(0, 0, 0), car(5, 0, 0)));
+});
+
+test('the computer drives every car round every map without leaving the road', () => {
+  for (const m of MAPS) {
+    setCourse(m);
+    for (const spec of CARS) {
+      const b = createBody(TUNING[spec.id]), c = { spec, sim: b, grid: { d: 1.7, skill: 0.97 }, stuck: 0, done: 0 };
+      placeBody(b, 1.7, -20);
+      let t = 0, n = 0, off = 0, input;
+      const most = Math.max(160, m.length / 20);            // the rally stage is longer than the rest
+      while (b.s < m.length && t < most + 40) {
+        if (n++ % 4 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c); }
+        stepBody(b, input); t += STEP; off += Math.abs(b.d) > m.road + 0.6;
+      }
+      assert.ok(t < most, `${spec.id} on ${m.id}: not round after ${t} s`);
+      assert.ok(off / n < 0.03, `${spec.id} on ${m.id}: ${(off / n * 100).toFixed(1)}% beside the road`);
+    }
+  }
+});
+
+test('the ground under the wheels knows its kind', () => {
+  setCourse(mapOf('winter'));
+  assert.equal(surfaceAt(0, 300).loose, true);
+  assert.equal(surfaceAt(7, 300), SURFACES.deepsnow);
+  setCourse(mapOf('city'));
+  assert.ok([SURFACES.wet, SURFACES.puddle].includes(surfaceAt(0, 300)));
+  setCourse(mapOf('desert'));
+  assert.equal(surfaceAt(0, 300), SURFACES.tarmac);
+  assert.equal(surfaceAt(9, 300), SURFACES.sand);
+  assert.ok(road(0));
+});
+
+test('rain and snow take grip away, and the computer still gets round', () => {
+  const stop = (sort) => {
+    const m = dressed({ ...mapOf('gp'), kerbs: false }, sort);
+    setCourse(m); setWeather(m);
+    const b = createBody(TUNING.coupe); placeBody(b, 0, 40, 0, 30);
+    let n = 0;
+    while (b.u > 0.3 && n++ < 5000) stepBody(b, { gas: 0, brake: 1, steer: 0, hand: 0, gear: 0 });
+    return b.s - 40;
+  };
+  const dry = stop('clear'), rain = stop('rain'), snow = stop('snow');
+  assert.ok(rain > dry * 1.15 && snow > rain * 1.05, `${dry}, ${rain} and ${snow} m to stop`);
+  for (const sort of ['rain', 'snow']) for (const id of ['rally', 'super']) {
+    const m = dressed(mapOf('coast'), sort, 'night'), b = createBody(TUNING[id]), c = { spec: CARS.find((x) => x.id === id), sim: b, grid: { d: 1.7, skill: 0.97 }, stuck: 0, done: 0 };
+    setCourse(m); setWeather(m); placeBody(b, 1.7, -20);
+    let t = 0, n = 0, off = 0, input;
+    while (b.s < m.length && t < 260) {
+      if (n++ % 4 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c); }
+      stepBody(b, input); t += STEP; off += Math.abs(b.d) > m.road + 0.6;
+    }
+    assert.ok(t < 200 && off / n < 0.05, `${id} in ${sort}: ${t.toFixed(0)} s, ${(off / n * 100).toFixed(1)}% beside the road`);
+  }
+  setWeather(dressed(mapOf('coast')));
+});
+
+test('a map as usual is the map as it was made', () => {
+  for (const m of MAPS) { const { look, fall, cover, ...rest } = dressed(m); assert.deepEqual(rest, m); assert.deepEqual([look, fall, cover], ['usual:usual', null, 0]); }
+  assert.equal(dressed(mapOf('coast'), 'snow').cover > 0, true);
+  assert.equal(dressed(mapOf('winter'), 'snow').cover, 0);
+  assert.equal(dressed(mapOf('city'), 'clear', 'day').night, false);
+});
+
+test('the rally stage has gravel, tarmac and jumps that lift a car off the ground', () => {
+  const m = mapOf('himal');
+  setCourse(m); setWeather(dressed(m));
+  assert.equal(surfaceAt(0, 800), SURFACES.dirt);
+  assert.equal(surfaceAt(0, 1500), SURFACES.tarmac);
+  assert.ok(m.finish < m.length);
+  for (const [at, high] of m.jumps) {
+    const b = createBody(TUNING.rally), c = { spec: CARS.find((x) => x.id === 'rally'), sim: b, grid: { d: 0, skill: 1 }, stuck: 0, done: 0 };
+    placeBody(b, 0, at - 60, 0, 30);
+    let air = 0, n = 0, input;
+    while (b.s < at + 120 && n < 240 * 12) {
+      if (n++ % 4 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c); }
+      stepBody(b, input);
+      if (b.wheels.every((w) => !w.load)) air += STEP;
+    }
+    assert.ok(high > 0 && air > 0.15 && air < 2, `jump at ${at}: ${air.toFixed(2)} s in the air`);
+    assert.ok(b.s >= at + 120 && Math.abs(b.d) < m.wall && b.n !== null && !b.flipped, `jump at ${at}: goes on`);
+  }
+});
+
+test('beside the road of the dock is still concrete', () => {
+  const m = mapOf('park');
+  setCourse(m); setWeather(dressed(m));
+  assert.equal(surfaceAt(m.road + 2, 300), SURFACES.tarmac);
+});
+
+test('checkpoint rush: every car can reach the first gates, on every map and in snow', () => {
+  for (const place of MAPS) for (const sort of ['usual', 'rain', 'snow']) {
+    const m = dressed(place, sort);
+    setCourse(m); setWeather(m);
+    const step = m.length / Math.round(m.length / 380);
+    for (const spec of CARS) {
+      const b = createBody(TUNING[spec.id]), c = { spec, sim: b, grid: { d: 1.7, skill: 0.88 }, stuck: 0, done: 0 };
+      placeBody(b, 1.7, -20);
+      let left = firstGate(spec, { d: 1.7, s: -20 }, step), gate = 0, n = 0, input;
+      while (left > 0 && gate < 3) {
+        if (n++ % 8 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c); }
+        stepBody(b, input); left -= STEP;
+        if (b.s >= (gate + 1) * step) { gate++; left += par(spec.id, gate * step, (gate + 1) * step) * kind(gate); }
+      }
+      assert.equal(gate, 3, `${spec.id} on ${m.id} in ${sort}: only ${gate} gates`);
+    }
+  }
+  setWeather(dressed(MAPS[0]));
+});

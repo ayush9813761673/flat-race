@@ -1,0 +1,55 @@
+// Moves the whole game on.
+import { clamp, max } from '../util/math.js';
+import { camera } from '../render/renderer.js';
+import { snowUniforms } from '../render/groundShader.js';
+import { detailPlants } from '../maps/plants.js';
+import { seaTime } from '../render/propMaterials.js';
+import { snow } from '../maps/build.js';
+import { physics, race } from '../state.js';
+import { mode } from '../modes/index.js';
+import { playOn, record } from '../modes/replay.js';
+import { cars, racers } from '../cars/cars.js';
+import { STEP, remember, toShown, toTruth } from '../physics/world.js';
+import { pose } from '../cars/pose.js';
+import { spray, throwSnow } from '../render/spray.js';
+import { follow } from '../render/camera.js';
+import { aimSun, aimBeams } from '../render/light.js';
+import { view_ } from '../render/passes.js';
+import { step } from './rules.js';
+import { engineOf } from '../audio/voices.js';
+
+let left = 0;
+/** Moves the cars on. The new handling always takes the same small steps, so it drives the same on every screen. */
+function move(dt) {
+  if (race.state === 'replay') return playOn(dt);
+  if (physics() === 'classic') {
+    const n = max(1, Math.ceil(dt * 120));
+    for (let i = 0; i < n; i++) step(dt / n);
+    return;
+  }
+  toTruth();
+  left += dt;
+  while (left >= STEP - 1e-9) { left -= STEP; step(STEP); for (const c of racers()) remember(c); }
+  toShown(clamp(left / STEP, 0, 1));
+}
+/** Moves the whole game on by dt seconds. */
+export function advance(dt) {
+  move(dt);
+  cars.forEach((c, i) => { if (c.out) { snowUniforms.uCars.value[i].set(9999, 0, 0); return; } pose(c, dt); snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
+  mode().picture?.(dt);
+  record(dt);
+  for (const c of racers()) {
+    const slower = dt > 0 ? (c.u - (c.lastU ?? c.u)) / dt < -3.5 : false;
+    c.lastU = c.u;
+    c.tail.emissiveIntensity = (c.sim ? c.sim.braking > 0.05 : slower) ? 6 : 1.4;                 // the brake lights
+    c.ear = engineOf(c, c.ear);
+  }
+  spray.time += dt;
+  seaTime.value += dt;
+  for (const c of cars) throwSnow(c, dt);
+  follow(dt);
+  snow.detail(camera.position); detailPlants(camera.position);
+  aimSun();
+  aimBeams();
+  view_.dt += dt;
+}

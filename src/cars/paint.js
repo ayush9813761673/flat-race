@@ -1,0 +1,52 @@
+// Paint: metal flakes under clear lacquer, stripes and start numbers that follow the shape of the car.
+import * as THREE from 'three';
+
+/** The start number on a white disc. */
+function numberPic(n) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(128, 128, 124, 0, 7); x.fill();
+  x.lineWidth = 8; x.strokeStyle = '#16212c'; x.beginPath(); x.arc(128, 128, 112, 0, 7); x.stroke();
+  x.fillStyle = '#16212c'; x.font = '800 170px "Avenir Next", "Segoe UI", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 128, 138);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  return map;
+}
+const pics = {};
+/** kind of stripes: 0 none, 1 two along the middle, 2 a slash over the flanks, 3 one thin and off the middle, 4 dark lower flanks */
+const LIVERY = { rally: [2, '#dfe3e7'], coupe: [3, '#dfe3e7'], muscle: [1, '#dfe3e7'], super: [0, '#101418'], hyper: [4, '#101418'], electric: [0, '#101418'], formula: [0, '#dfe3e7'] };
+const DOOR = { rally: [0.1, 0.68, 0.5], coupe: [0.28, 0.6, 0.44], muscle: [0.42, 0.66, 0.46], super: [0.05, 0.56, 0.4], hyper: [0, 0.52, 0.4], electric: [0.06, 0.58, 0.4] };
+
+function change(sh) {
+  Object.assign(sh.uniforms, this.userData.uniforms);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt, vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vFace = normal;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
+    varying vec3 vAt, vFace; uniform int uKind; uniform vec3 uBand, uDoor; uniform sampler2D uNumber;
+    float fleck(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    float line(float v, float a, float b) { float w = fwidth(v) + 0.002; return smoothstep(a - w, a + w, v) * (1.0 - smoothstep(b - w, b + w, v)); }`)
+    .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+    {
+      float x = abs(vAt.x), up = smoothstep(0.1, 0.3, vFace.y), flank = smoothstep(0.35, 0.55, abs(vFace.x)), band = 0.0;
+      if (uKind == 1) band = line(x, 0.09, 0.33) * up;
+      if (uKind == 2) { float k = vAt.z * 0.8 + vAt.y * 1.1; band = max(max(line(k, 0.95, 1.2), line(k, 1.28, 1.36)), smoothstep(1.45, 1.46, k)) * step(vFace.y, 0.75) * flank; band = max(band, line(vAt.x, -0.16, 0.16) * up * step(vAt.z, 0.0)); }
+      if (uKind == 3) band = max(line(vAt.x, 0.2, 0.42), line(vAt.x, 0.46, 0.485)) * up;
+      if (uKind == 4) band = 1.0 - smoothstep(0.0, 0.012, vAt.y - 0.47 - 0.10 * smoothstep(-1.2, 1.6, vAt.z));
+      diffuseColor.rgb = mix(diffuseColor.rgb, uBand, band);
+      vec2 q = vec2((vAt.z - uDoor.x) * -sign(vAt.x), vAt.y - uDoor.y) / uDoor.z + 0.5;
+      vec4 disc = texture2D(uNumber, q);
+      if (uDoor.z > 0.0 && all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) diffuseColor.rgb = mix(diffuseColor.rgb, disc.rgb, disc.a * step(0.5, abs(vFace.x)));
+    }`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor += (fleck(vAt * 420.0) - 0.5) * 0.22 * smoothstep(14.0, 4.0, length(vViewPosition));')
+    .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.0;');
+}
+/** The paint of one car. */
+export function paintOf(k, color, number) {
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 1, clearcoatRoughness: 0.04 }), [kind, band] = LIVERY[k.id], door = DOOR[k.id] ?? [0, 0, 0];
+  m.userData.uniforms = { uKind: { value: kind }, uBand: { value: new THREE.Color(band) }, uDoor: { value: new THREE.Vector3(...door) }, uNumber: { value: pics[number] ??= numberPic(number) } };
+  m.onBeforeCompile = change;
+  m.customProgramCacheKey = () => 'paint';
+  return m;
+}
+export const PAINT_SHINE = { roughness: 0.42, metalness: 0.45, clearcoat: 1 };
+export const numberOf = (n) => pics[n] ??= numberPic(n);

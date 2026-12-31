@@ -1,0 +1,44 @@
+// The card with the menu, the forms and the results.
+import { $ } from '../env.js';
+import { online, race } from '../state.js';
+import { stopPlay } from '../modes/replay.js';
+import { openCareer } from '../modes/career.js';
+import { showResult } from './result.js';
+import { say } from '../net/cars.js';
+import { toMenu } from '../net/room.js';
+import { showLobby } from './friends.js';
+import { showPick } from './menu.js';
+import { openPhoto, photo } from '../modes/photo.js';
+
+/** Shows one page of the card, with a line of text above it. */
+export function view(name, text) {
+  $('card').hidden = false;
+  $('oops').textContent = '';
+  if (text !== undefined) $('say').textContent = text;
+  for (const v of document.querySelectorAll('[data-view]')) v.hidden = v.dataset.view !== name;
+  if (name === 'lobby') showLobby();
+  document.body.classList.toggle('career', name === 'career');
+  if (name === 'result') showResult();
+  $('pick').hidden = name !== 'home' && name !== 'lobby';
+  $('card').scrollTop = 0;
+  showPick();
+  if (['name', 'email', 'verify', 'online'].includes(name)) document.querySelector(`[data-view="${name}"] input`).focus();
+}
+export const HOME = 'Pick a place and a car.';
+/** Runs what a form or button does, keeps it from being pressed twice and shows what went wrong. */
+export async function act(from, work) {
+  const buttons = from.querySelectorAll('button');
+  buttons.forEach((b) => { b.disabled = true; });
+  $('oops').textContent = '';
+  try { await work(); } catch (e) { $('oops').textContent = e instanceof TypeError ? 'The server does not answer. Check your connection.' : e.message; }
+  buttons.forEach((b) => { b.disabled = false; });
+}
+/** Leaves the race for the menu. */
+export function quit() {
+  if (photo.on) return openPhoto(false);
+  if (race.state === 'replay') return stopPlay();
+  if (online.room) return say({ t: 'leave' });
+  const back = race.event;
+  toMenu();
+  if (back) openCareer(); else view('home', HOME);
+}

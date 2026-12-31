@@ -1,0 +1,75 @@
+// The six closed cars: the stretched model of shapes.js, and what makes each of them its own.
+import * as THREE from 'three';
+import { PI } from '../util/math.js';
+import { mat } from '../render/materials.js';
+import { NAMES, shapeOf } from './shapes.js';
+import { bar, blade, both, box, loft, tube } from './kit.js';
+
+/** Adds the parts of one car. `near` and `far` are groups: far is a lighter copy for cars that are a long way off. */
+export function buildClosed(k, near, far, { paint, disc, tail, add, hide }) {
+  const s = shapeOf(k), f = k.form, h = k.wide / 2, dark = { rally: mat.white, muscle: mat.trim }[k.id] ?? mat.carbon;
+  const looks = { paint, second: k.id === 'coupe' || k.id === 'super' ? paint : dark, roof: k.id === 'electric' ? mat.glass : k.id === 'hyper' || k.id === 'super' ? mat.carbon : paint, glass: mat.window, dark: mat.under, headlight: mat.headlight, taillight: tail, signal: mat.signal, mirror: mat.mirror, seats: mat.seat, cabin: mat.leather };
+  const part = {};
+  for (const name of NAMES) for (const [group, set, far_] of [[near, s.near, false], [far, s.far, true]]) {
+    if (far_ && (name === 'cabin' || name === 'seats' || name === 'mirror')) continue;
+    const m = new THREE.Mesh(set[name], far_ && name === 'glass' ? mat.glass : looks[name]);
+    m.userData.shared = true;
+    m.castShadow = ['paint', 'second', 'roof', 'dark'].includes(name) || far_ && name === 'glass';
+    m.receiveShadow = name !== 'glass';
+    group.add(m);
+    if (!far_) part[name] = m;
+  }
+  const at = (g, m, x, z, up = 0, ...turn) => add(g, m, x, s.top(x, z) + up, z, ...turn);
+  const lean = (x, z) => Math.atan2(s.top(x + 0.011, z - 0.15) - s.top(x + 0.011, z + 0.15), 0.3);                              // how much the metal slopes there
+  const pipes = (x, y, r = 0.05) => both((e) => { const z = s.tail(e * x, y) + 0.02; add(tube(r, 0.16, 18), mat.hub, e * x, y, z); add(tube(r * 0.82, 0.165, 18), mat.rubber, e * x, y, z + 0.004); });
+  /** A flat lip that follows the nose, seen from above. */
+  const lip = (wide, out) => { const n = 24, shape = new THREE.Shape(), y = f.ride + 0.07, edge = (x) => -(s.nose(x, y) - out * 0.35); for (let i = 0; i <= n; i++) { const x = (i / n - 0.5) * wide; shape[i ? 'lineTo' : 'moveTo'](x, edge(x * 0.98)); } shape.lineTo(wide / 2, k.axle + 0.42); shape.lineTo(-wide / 2, k.axle + 0.42); return new THREE.ExtrudeGeometry(shape, { depth: 0.022, bevelEnabled: false }).rotateX(-PI / 2); };
+  const splitter = (wide, deep = 0.2) => add(lip(wide, deep), mat.carbon, 0, f.ride + 0.025, 0);
+  const wing = (wide, z, y, deep, tilt, m = mat.carbon) => { add(blade(wide, deep, tilt, 0.045, 0.026), m, 0, y, z); both((e) => { add(box(0.018, 0.17, deep + 0.08), m, e * wide / 2, y + 0.01, z); const x = wide * 0.3; add(bar([e * x, s.top(e * x, z - 0.22) - 0.02, z - 0.22], [e * x, y - 0.02, z - 0.02], 0.018), mat.trim); add(bar([e * x, s.top(e * x, z - 0.05) - 0.02, z - 0.05], [e * x, y - 0.02, z + 0.08], 0.018), mat.trim); }); };
+  // A number plate and reflectors for the look of a real tail.
+  add(box(0.42, 0.11, 0.015), mat.plate, 0, k.tire + 0.17, s.tail(0, k.tire + 0.17) + 0.01, -0.12);
+
+  if (k.id === 'rally') {
+    // Lamps on the nose, a scoop for air on the roof, a big wing, plates under the engine and flaps behind the wheels.
+    const y = 0.72, z = s.nose(0.2, y) - 0.06;
+    add(bar([-0.62, y - 0.05, z + 0.02], [0.62, y - 0.05, z + 0.02], 0.02), mat.trim);
+    for (const x of [-0.48, -0.17, 0.17, 0.48]) { const q = s.nose(x, y) - 0.07; add(tube(0.115, 0.1, 22, 0.09), mat.trim, x, y + 0.03, q); add(tube(0.1, 0.02, 22), mat.lens, x, y + 0.03, q - 0.05); add(tube(0.03, 0.03, 12), mat.headlight, x, y + 0.03, q - 0.052); }
+    add(loft([[-0.12, 0, 0, 0.2, 0.055, 3.4], [0.2, 0, 0.005, 0.19, 0.05, 3], [0.55, 0, -0.02, 0.12, 0.02, 2.6]], 20, 3).translate(0, s.top(0, 0.1) + 0.03, 0.05), paint); add(box(0.3, 0.06, 0.02), mat.rubber, 0, s.top(0, 0.0) + 0.035, -0.075);
+    wing(1.56, 1.66, s.top(0, 1.5) + 0.34, 0.32, 0.22, mat.white);
+    add(box(1.1, 0.03, 0.7), mat.bumper, 0, f.ride + 0.0, -f.nose + 0.42, 0.18); both((e) => { for (const w of [-1, 1]) add(box(0.3, 0.26, 0.015), mat.rubber, e * (h - 0.17), 0.24, w * k.axle + 0.42, -0.1); add(box(0.06, 0.09, 1.5), mat.trim, e * (h - 0.05), f.ride + 0.06, 0); });
+    add(new THREE.PlaneGeometry(0.5, 0.5).rotateX(-PI / 2), disc, 0, s.top(0, 0.62) + 0.012, 0.62, lean(0, 0.62)); pipes(0.45, 0.36, 0.045);
+  }
+  if (k.id === 'coupe') {
+    splitter(1.6); at(blade(1.4, 0.22, 0.45, 0.02), mat.carbon, 0, f.tail - 0.16, 0.02); pipes(0.5, 0.33); pipes(0.36, 0.33);
+    both((e) => { add(box(0.03, 0.06, 1.9), mat.carbon, e * (h - 0.03), f.ride + 0.05, 0.02); add(box(0.2, 0.02, 0.26), mat.trim, e * 0.42, s.top(e * 0.42, -1.45) + 0.004, -1.45, lean(e * 0.42, -1.45)); });
+  }
+  if (k.id === 'muscle') {
+    // A scoop on the bonnet, a wide dark mouth with a chrome line, a lip on the tail.
+    const z = -1.5, y = s.top(0, z);
+    add(loft([[-0.42, 0, 0.03, 0.27, 0.055, 3.6], [0, 0, 0.03, 0.28, 0.06, 3.2], [0.5, 0, 0, 0.2, 0.03, 2.6]], 20, 3).rotateX(lean(0, z)).translate(0, y + 0.02, z), paint); add(box(0.46, 0.06, 0.02), mat.rubber, 0, s.top(0.011, z - 0.4) + 0.055, z - 0.425);
+    both((e) => { add(box(0.52, 0.13, 0.03), mat.rubber, e * 0.3, 0.47, s.nose(e * 0.3, 0.47) - 0.012, 0, e * 0.06); add(box(0.52, 0.014, 0.03), mat.bumper, e * 0.3, 0.545, s.nose(e * 0.3, 0.545) - 0.018, 0, e * 0.06); });
+    at(blade(1.46, 0.24, 0.4, 0.02), paint, 0, f.tail - 0.16, 0.03); splitter(1.5, 0.16); pipes(0.55, 0.32, 0.06); pipes(0.41, 0.32, 0.06);
+  }
+  if (k.id === 'super') {
+    splitter(1.7); at(blade(1.3, 0.2, 0.35, 0.02), mat.carbon, 0, f.tail - 0.14, 0.02); pipes(0.14, 0.42, 0.055);
+    both((e) => { add(box(0.02, 0.05, 2.0), mat.carbon, e * (h - 0.02), f.ride + 0.05, 0.02); for (let i = 0; i < 3; i++) { const x = e * (0.2 + i * 0.2); add(box(0.018, 0.1, 0.2), mat.carbon, x, f.ride + 0.09, s.tail(x, f.ride + 0.14) - 0.08, -0.2); }; });
+  }
+  if (k.id === 'hyper') {
+    splitter(1.86, 0.3); wing(1.74, 1.78, s.top(0, 1.6) + 0.3, 0.36, 0.2);
+    add(loft([[-0.5, 0, 0, 0.02, 0.02, 2], [0.1, 0, 0.09, 0.02, 0.1, 2], [0.75, 0, 0.12, 0.018, 0.15, 2]], 12, 4).translate(0, s.top(0, 1.0) - 0.04, 1.0), mat.carbon);                    // the fin
+    both((e) => { add(box(0.05, 0.03, 2.1), mat.accent, e * (h - 0.01), f.ride + 0.03, 0.02); add(blade(0.22, 0.14, 0.3, 0.01), mat.carbon, e * (h - 0.12), 0.42, -f.nose + 0.28, 0, e * -0.35); for (let i = 0; i < 4; i++) { const x = e * (0.12 + i * 0.18); add(box(0.018, 0.13, 0.26), mat.carbon, x, f.ride + 0.1, s.tail(x, f.ride + 0.16) - 0.1, -0.2); }; });
+    for (const x of [-0.13, 0, 0.13]) { const z = s.tail(x, 0.6) + 0.01; add(tube(0.055, 0.12, 6), mat.accent, x, 0.62, z); add(tube(0.045, 0.125, 6), mat.rubber, x, 0.62, z + 0.004); }
+  }
+  if (k.id === 'electric') {
+    // Thin lines of light from side to side.
+    const line = (y, nose, m, half) => { const p = Array.from({ length: 15 }, (_, i) => { const x = (i / 7 - 1) * half; return new THREE.Vector3(x, y - 0.03 * (x / half) ** 2, (nose ? s.nose(x, y) - 0.008 : s.tail(x, y) + 0.008)); }); add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 40, 0.011, 6), m); };
+    line(0.56, true, mat.headlight, 0.72); line(0.66, false, tail, 0.82); at(blade(1.34, 0.16, 0.25, 0.01), mat.carbon, 0, f.tail - 0.14, 0.015);
+    both((e) => add(box(0.02, 0.05, 2.0), mat.carbon, e * (h - 0.02), f.ride + 0.05, 0.02));
+  }
+  // The driver sits in the middle, with both hands on the wheel.
+  const seat = s.warp(0, 0.74, -0.34), hy = Math.min(seat.y + 0.2, f.roof - 0.2);
+  hide(new THREE.SphereGeometry(0.135, 20, 14).scale(1, 1.06, 1.12), mat.helmet, 0, hy, seat.z);
+  hide(new THREE.SphereGeometry(0.138, 20, 8, PI * 1.14, PI * 0.72, PI * 0.38, PI * 0.2).scale(1, 1.06, 1.12), mat.visor, 0, hy, seat.z);
+  hide(loft([[-0.12, 0, 0, 0.17, 0.2], [0.02, 0, 0, 0.23, 0.24], [0.14, 0, 0.02, 0.2, 0.22]], 18, 3).translate(0, hy - 0.38, seat.z + 0.05), mat.suit);
+  return { part, eye: [0, hy + 0.01, seat.z - 0.02], hands: s.warp(0, 0.66, -0.93) };
+}
