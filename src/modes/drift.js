@@ -24,7 +24,7 @@ export const drift = {
   name: 'Drift', about: 'Slide for points: angle, speed and long chains', alone: true, medals: [5000, 15000, 32000],
   begin() {
     Object.assign(chain, { points: 0, time: 0, rest: 0, told: 0 });
-    race.assist = { ...settings, stability: false, traction: false };       // help that stops slides would spoil it
+    race.assist = { ...settings, stability: false, traction: false, road: false, braking: false };       // help that stops slides would spoil it
   },
   step(dt) {
     if (me.done) return;

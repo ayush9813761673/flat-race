@@ -1,7 +1,7 @@
 // Moves a car by one step, with the handling of this race.
-import { physics } from '../state.js';
+import { physics, race, settings } from '../state.js';
 import { me, racers } from '../cars/cars.js';
-import { pilot, pilotClassic } from '../race/ai.js';
+import { brakeHelp, LEVELS, pilot, pilotClassic } from '../race/ai.js';
 import { drive } from './classic.js';
 import { bump } from './bump.js';
 import { hitAll, moveCar, simOf } from './world.js';
@@ -9,12 +9,14 @@ import { rescue } from './body.js';
 
 /** `own`: what the player does, or null when the computer drives. */
 export function moveOne(c, own, dt) {
-  if (physics() === 'classic') return drive(c, own ?? pilotClassic(c, racers(), me), dt);
+  // How strong the computer cars are is the choice of whoever computes them. Your own car, after the finish, just drives on.
+  const level = c === me ? undefined : LEVELS[settings.level];
+  if (physics() === 'classic') return drive(c, own ?? pilotClassic(c, racers(), me, level), dt);
   if (!own) {
     simOf(c);
-    if (c.think-- <= 0) { c.think = 3; c.input = pilot(c, racers(), me); }                // 60 times a second is enough
+    if (c.think-- <= 0) { c.think = 3; c.input = pilot(c, racers(), me, level); }         // 60 times a second is enough
     if (c.stuck > 5) { rescue(c.sim); c.stuck = 0; }
-  }
+  } else if ((race.assist ?? settings).braking) own = brakeHelp(c, own);
   moveCar(c, own ?? c.input, !!own);
 }
 export function hits() { if (physics() === 'classic') bump(); else hitAll(); }

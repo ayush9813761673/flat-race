@@ -4,7 +4,7 @@ import { M, LOOP, road, ROAD, wrap } from '../maps/course.js';
 import { gripOf } from '../physics/classic.js';
 import { surfaceAt, weather, weatherGrip } from '../physics/surface.js';
 import { TUNING } from '../physics/tuning/index.js';
-import { G } from '../physics/body.js';
+import { G, HELP } from '../physics/body.js';
 
 /** The part of the road this driver wants, and how it goes round others. */
 function laneOf(c, far, all) {
@@ -13,19 +13,35 @@ function laneOf(c, far, all) {
   for (const o of all) if (o !== c && !o.gone && o.s > c.s && o.s - c.s < 22 && abs(o.d - lane) < 2 && o.u < c.u + 1) lane = o.d > 0 ? o.d - 3 : o.d + 3;
   return c.done ? c.grid.d : clamp(lane, -inner, inner);
 }
-const nearPlayer = (c, you) => you && c !== you && !you.out ? clamp(1 - (c.s - you.s - 15) * 0.0012, 0.86, 1.07) : 1;       // stay near the player
+/**
+ * How strong the computer cars are. pace: share of their speed in bends, for the slower and the fast cars.
+ * power: the most gas they give. catchUp: how much they speed up when behind you. wait: how far they slow down when ahead.
+ */
+export const LEVELS = {
+  easy: { pace: [0.88, 0.85], power: 0.85, catchUp: 1, wait: 0.86 },
+  normal: { pace: [0.95, 0.92], power: 0.93, catchUp: 1.02, wait: 0.86 },
+  hard: { pace: [1, 1], power: 1, catchUp: 1.07, wait: 0.86 },
+};
+const paceOf = (c, level) => level.pace[c.spec.level > 1 ? 1 : 0];
+const nearPlayer = (c, you, level) => you && c !== you && !you.out ? clamp(1 - (c.s - you.s - 15) * 0.0012, level.wait, level.catchUp) : 1;       // stay near the player
+/** Brake help: slows a person's car in time for the next bend. */
+export function brakeHelp(c, input) {
+  if (input.hand > 0.5 || c.u < 8) return input;
+  const plan = speedPlan(c.spec.id), over = c.u - min(plan[Math.floor(wrap(c.s + c.u * 0.1))], plan[Math.floor(wrap(c.s + c.u * HELP.look))]) * (c.spec.level > 1 ? HELP.fastBrake : HELP.brake);
+  return over > 0.5 ? { ...input, gas: 0, brake: max(input.brake, clamp(over / 5, 0.15, 1)) } : input;
+}
 
 /** For the classic handling: looks ahead, brakes in time for bends, keeps its lane. */
-export function pilotClassic(c, all, you) {
+export function pilotClassic(c, all, you, level = LEVELS.hard) {
   const hold = gripOf(c, false), stop = (M.snow ? 13 : c.spec.brakes) * 0.62;
   let speed = c.spec.top * 0.95;
   for (let a = 4; a < 24 + c.u * 2.4; a += 10) speed = min(speed, sqrt(12.2 * hold / max(abs(road(c.s + a).k), 1e-4) + 2 * stop * max(0, a - 8)));
-  speed *= (c.skill ?? c.grid.skill);
-  speed *= nearPlayer(c, you);
+  speed *= (c.skill ?? c.grid.skill) * paceOf(c, level);
+  speed *= nearPlayer(c, you, level);
   if (c.done) speed = min(speed, 22);
   const lane = laneOf(c, 25, all), k = road(c.s + c.u * 0.12).k, u = max(c.u, 1);
   const want = k * u - c.psi * 2.4 + clamp((lane - c.d) * 0.1, -0.2, 0.2);
-  return { gas: c.u < speed ? 1 : 0, brake: c.u > speed + 1.5 ? clamp((c.u - speed) / 6, 0.2, 1) : 0, hand: 0, steer: clamp(want / min(u * 0.3, 19 * hold / u), -1, 1) };
+  return { gas: c.u < speed ? level.power : 0, brake: c.u > speed + 1.5 ? clamp((c.u - speed) / 6, 0.2, 1) : 0, hand: 0, steer: clamp(want / min(u * 0.3, 19 * hold / u), -1, 1) };
 }
 
 const plans = new Map();
@@ -49,9 +65,9 @@ export function speedPlan(id) {
   return v;
 }
 /** For the new handling. It aims at a point ahead on its lane, and knows how fast it may be everywhere. */
-export function pilot(c, all, you) {
+export function pilot(c, all, you, level = LEVELS.hard) {
   const b = c.sim, t = TUNING[c.spec.id], plan = speedPlan(c.spec.id), v = max(c.u, 1);
-  let speed = min(plan[Math.floor(wrap(c.s + v * 0.08))], plan[Math.floor(wrap(c.s + v * 0.2))]) * (c.skill ?? c.grid.skill) * nearPlayer(c, you);
+  let speed = min(plan[Math.floor(wrap(c.s + v * 0.08))], plan[Math.floor(wrap(c.s + v * 0.2))]) * (c.skill ?? c.grid.skill) * paceOf(c, level) * nearPlayer(c, you, level);
   const far = 5 + v * 0.42, lane = c.lane = mix(laneOf(c, far + 8, all), c.lane ?? c.d, exp(-1.6 / 60)), r = road(c.s), q = road(c.s + far);
   const dx = q.x + cos(q.a) * lane - r.x - cos(r.a) * c.d, dz = q.z + sin(q.a) * lane - r.z - sin(r.a) * c.d, yaw = r.a + c.psi;
   const right = dx * cos(yaw) + dz * sin(yaw), ahead = dx * sin(yaw) - dz * cos(yaw), k = 2 * right / max(dx * dx + dz * dz, 9);
@@ -63,5 +79,5 @@ export function pilot(c, all, you) {
   // Turned round or against a wall: backwards for a moment.
   c.stuck = c.u < 1.5 && !c.done ? c.stuck + 1 / 60 : max(0, c.stuck - 1 / 20);
   if (c.stuck > 1.2 && c.stuck < 3) return { gas: 0, brake: 1, hand: 0, steer: 0, angle: b.gear < 0 ? -clamp(right, -1, 1) * t.lock : angle };
-  return { gas: over < 0 ? clamp(-over / 1.5, 0.15, 1) : 0, brake: over > 0.6 ? clamp(over / 5, 0.1, 1) : 0, hand: 0, steer: 0, angle };
+  return { gas: over < 0 ? clamp(-over / 1.5, 0.15, 1) * level.power : 0, brake: over > 0.6 ? clamp(over / 5, 0.1, 1) : 0, hand: 0, steer: 0, angle };
 }

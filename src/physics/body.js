@@ -1,7 +1,7 @@
 // A car as a stiff body on four springs. No three.js.
 // Axes of the world: y is up. Axes of the car: x right, y up, z backwards, from its centre of gravity.
-import { abs, clamp, cos, hypot, max, min, mix, sin, sqrt } from '../util/math.js';
-import { road } from '../maps/course.js';
+import { abs, clamp, cos, hypot, max, min, mix, sign, sin, sqrt } from '../util/math.js';
+import { M, road } from '../maps/course.js';
 import { heightAt, surfaceAt, weatherGrip } from './surface.js';
 import { tireForce, PEAK_ANGLE } from './tire.js';
 import { drive, fullTorque, shift } from './drivetrain.js';
@@ -9,6 +9,8 @@ import { hitWalls, hitGround } from './contact.js';
 
 export const G = 9.81, STEP = 1 / 240;
 export const ASSISTS = { gears: 'auto', abs: true, traction: true, stability: true, steering: true };
+// follow: share of a bend the road help takes by itself. turn: how much a key adds (m/s²). straight: how hard it lines the car up.
+export const HELP = { follow: 0.6, turn: 7, straight: 1.4, edge: 1, brake: 0.97, fastBrake: 0.92, look: 0.3 };
 
 /** A new car with these numbers from tuning/. */
 export function createBody(tune, assist = ASSISTS) {
@@ -89,6 +91,19 @@ export function ease(b, rx, ry, rz, nx, ny, nz) {
   return 1 / b.tune.mass + (tx * X[0] + ty * X[1] + tz * X[2]) ** 2 / I[0] + (tx * Y[0] + ty * Y[1] + tz * Y[2]) ** 2 / I[1] + (tx * Z[0] + ty * Z[1] + tz * Z[2]) ** 2 / I[2];
 }
 
+/**
+ * Road help: with no key held the car goes with the road, and a key moves you across it.
+ * Near the edge it leans back in. It never asks the front tires for more than they hold.
+ */
+function alongRoad(b, peak) {
+  const t = b.tune, v = max(b.speed, 6), r = road(b.s + v * 0.2);
+  let yaw = v * r.k / max(0.3, 1 - b.d * r.k) * HELP.follow + b.steer * min(1.2, HELP.turn / v) - (1 - abs(b.steer)) * b.psi * HELP.straight;
+  const out = abs(b.d) - (M.road - 1.5);
+  if (out > 0) yaw -= sign(b.d) * min(out, 2) * clamp(b.psi * sign(b.d) + 0.12, 0, 0.4) * HELP.edge;
+  const follow = Math.atan2(b.w + b.yawRate * t.axle, max(b.speed, 4)) * 0.94;
+  const angle = Math.atan(2 * t.axle * yaw / v) + yaw * v / G * 0.035 + clamp(Math.atan2(b.w, v), -0.5, 0.5) * 0.7;
+  return clamp(angle, follow - peak * 1.15, follow + peak * 1.15);
+}
 /** Turns what the player wants into the angle of the front wheels. */
 function steering(b, input, dt) {
   const t = b.tune, v = abs(b.speed), rate = input.analog ? 14 : input.steer * b.steer < 0 || abs(input.steer) < abs(b.steer) ? 9 : 4.5 - 2 * min(v / 70, 1);
@@ -97,7 +112,9 @@ function steering(b, input, dt) {
   if (input.angle !== undefined) want = input.angle;       // the computer knows the angle it wants
   else {
     const peak = PEAK_ANGLE * (b.wheels[0].surface?.peak ?? 1);
-    if (b.assist.steering && b.speed > 0) {
+    // Not with the handbrake, not backwards, and not after a spin: then the wheels are all yours.
+    if (b.assist.road && b.speed > 3 && !(input.hand > 0.5) && abs(b.psi) < 1.3) want = alongRoad(b, peak);
+    else if (b.assist.steering && b.speed > 0) {
       // The wheels follow the way the front of the car moves, and steering adds as much slip as the tires can use.
       const side = b.w + b.yawRate * t.axle, follow = Math.atan2(side, max(b.speed, 4)) * (input.hand > 0.5 ? 0.6 : 0.94);
       want = follow + b.steer * mix(t.lock, peak * 1.12, min(v / 9, 1));

@@ -9,7 +9,7 @@ import { hitCars } from '../src/physics/contact.js';
 import { M, road, setCourse } from '../src/maps/course.js';
 import { MAPS, mapOf } from '../src/maps/data.js';
 import { CARS } from '../src/cars/specs.js';
-import { pilot } from '../src/race/ai.js';
+import { brakeHelp, LEVELS, pilot } from '../src/race/ai.js';
 import { firstGate, kind, par } from '../src/modes/gates.js';
 
 /** A round, flat course: `wide` metres of road to both sides. */
@@ -219,4 +219,52 @@ test('checkpoint rush: every car can reach the first gates, on every map and in 
     }
   }
   setWeather(dressed(MAPS[0]));
+});
+
+const helped = () => createBody(TUNING.rally, { ...ASSISTS, road: true });
+
+test('road help lines the car up with the road, and a key moves you across it', () => {
+  ring(3000, 8);
+  const b = helped();
+  placeBody(b, 0, 5, 0.15, 20);
+  const go = (seconds, steer) => { for (let i = 0; i < 240 * seconds; i++) stepBody(b, { gas: b.speed < 20 ? 0.6 : 0, brake: 0, hand: 0, steer }); };
+  go(2, 0);
+  assert.ok(Math.abs(b.psi) < 0.03, `still ${b.psi} off the road's direction`);
+  const from = b.d;
+  go(0.6, 1);
+  go(1.5, 0);
+  assert.ok(b.d - from > 0.8 && b.d - from < 6, `moved ${b.d - from} m to the right`);
+  assert.ok(Math.abs(b.psi) < 0.05);
+});
+
+test('brake help slows a car that holds the gas into a bend', () => {
+  ring(60, 8);
+  const run = (help) => {
+    const b = helped(), c = { spec: CARS[0], sim: b };
+    placeBody(b, 0, 5, 0, 38);
+    for (let i = 0; i < 240 * 5; i++) {
+      let input = { gas: 1, brake: 0, hand: 0, steer: 0 };
+      if (help) input = brakeHelp(Object.assign(c, { u: b.u, s: b.s }), input);
+      stepBody(b, input);
+    }
+    return b.speed;
+  };
+  const without = run(false), withIt = run(true);
+  assert.ok(withIt < 27 && without > withIt + 4, `${withIt} m/s with help, ${without} without`);
+});
+
+test('easy computer cars take longer round than hard ones', () => {
+  setCourse(mapOf('gp'));
+  const lap = (level) => {
+    const b = createBody(TUNING.rally), c = { spec: CARS[0], sim: b, grid: { d: 1.7, skill: 0.96 }, stuck: 0, done: 0 };
+    placeBody(b, 1.7, -20);
+    let t = 0, n = 0, input;
+    while (b.s < mapOf('gp').length && t < 200) {
+      if (n++ % 4 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c, level); }
+      stepBody(b, input); t += STEP;
+    }
+    return t;
+  };
+  const easy = lap(LEVELS.easy), normal = lap(LEVELS.normal), hard = lap(LEVELS.hard);
+  assert.ok(easy > normal && normal > hard && easy > hard * 1.06, `${easy}, ${normal} and ${hard} s`);
 });
