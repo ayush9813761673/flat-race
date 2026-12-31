@@ -22,7 +22,7 @@ const kindOf = () => mode();
 export function showPick() {
   const r = online.room, host = !r || r.host === r.seat && r.state === 'lobby', map = mapOf(r?.map ?? picked.map), car = carOf(picked.car), laps = r?.laps ?? picked.laps, best = store.get(bestKey(map.id));
   const cup = !r && picked.mode === 'cup';
-  $('mapname').textContent = cup ? 'All six maps' : map.name;
+  $('mapname').textContent = cup ? `All ${MAPS.length} maps` : map.name;
   $('mapabout').textContent = cup ? 'One race on each, points for every place' : map.about + (best && !r && !kindOf().endless ? `. Your best lap: ${clockText(best.time)}` : '');
   $('carname').textContent = car.name;
   $('carkind').textContent = car.kind;

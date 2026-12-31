@@ -1,6 +1,7 @@
 // What is under a wheel: how high the ground is, how it holds and how much it brakes. No three.js.
-import { abs, sin, min, smooth, fbm } from '../util/math.js';
+import { abs, cos, sin, min, smooth, fbm } from '../util/math.js';
 import { M, ROAD, flat, gravel, icy, lakeAt, road } from '../maps/course.js';
+import { awayAt, landAt, looseAt } from '../maps/land.js';
 
 // mu: grip of a good tire. peak: slip at which it holds best (loose ground lets a tire slide further).
 // fall: how much grip is left when it slides freely. roll: rolling resistance. drag: deep ground, grows with speed.
@@ -20,8 +21,16 @@ export const SURFACES = {
 export const weather = { wet: 0, snowy: 0 };
 
 const kerbAt = (d, s) => M.kerbs && abs(d) > ROAD - 0.1 && abs(d) < ROAD + 0.95 && abs(road(s).k) > 1 / 160;
-/** The kind of ground at a place. */
-export function surfaceAt(d, s) {
+/** An open map asks where the nearest road is, whatever line the place is measured along. */
+function openSurface(d, s, x, z) {
+  if (x === undefined) { const r = road(s); x = r.x + cos(r.a) * d; z = r.z + sin(r.a) * d; }
+  if (awayAt(x, z) > ROAD + 0.35) return SURFACES.grass;
+  if (looseAt(x, z)) return SURFACES.dirt;
+  return weather.wet > 0.4 ? SURFACES.wet : SURFACES.tarmac;
+}
+/** The kind of ground at a place. x and z, if known, are the same place in the world. */
+export function surfaceAt(d, s, x, z) {
+  if (M.open) return openSurface(d, s, x, z);
   const a = abs(d), off = a > ROAD + 0.35;
   if (M.snow) return lakeAt(d, s) < 1 ? SURFACES.ice : off ? SURFACES.deepsnow : icy(d, s) > 0.5 ? SURFACES.ice : SURFACES.snow;
   if (kerbAt(d, s)) return SURFACES.kerb;
@@ -32,6 +41,7 @@ export function surfaceAt(d, s) {
 }
 /** Height of what carries a wheel. Smoother than the picture: a tire is 25 cm wide and rolls over crumbs. */
 export function heightAt(d, s, x, z) {
+  if (M.open) return landAt(x, z);
   const a = abs(d), h = flat(d, s, x, z);
   if (M.snow) return h + (a > 4 && lakeAt(d, s) > 1 ? 0.2 * smooth(4.1, 5.5, a) : 0);
   if (a < ROAD + 0.95) return kerbAt(d, s) ? h + 0.035 * (0.5 + 0.5 * sin(s * 7)) * smooth(ROAD - 0.1, ROAD + 0.2, a) : h;

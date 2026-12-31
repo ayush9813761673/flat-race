@@ -5,7 +5,7 @@ import { M, road } from '../maps/course.js';
 import { heightAt, surfaceAt, weatherGrip } from './surface.js';
 import { tireForce, PEAK_ANGLE } from './tire.js';
 import { drive, fullTorque, shift } from './drivetrain.js';
-import { hitWalls, hitGround } from './contact.js';
+import { hitGround, hitLand, hitWalls } from './contact.js';
 
 export const G = 9.81, STEP = 1 / 240;
 export const ASSISTS = { gears: 'auto', abs: true, traction: true, stability: true, steering: true };
@@ -154,7 +154,7 @@ export function stepBody(b, input = NONE, dt = STEP) {
     w.d = b.d + px * ca + pz * sa; w.s = b.s + (px * sa - pz * ca) / bend;
     const wx = b.x + px, wz = b.z + pz, h = w.ground = heightAt(w.d, w.s, wx, wz);
     const dist = (b.y + py - h) / max(Y[1], 0.35), press = 0.3 + w.sag - (dist - t.tire);
-    w.surface = surfaceAt(w.d, w.s);
+    w.surface = surfaceAt(w.d, w.s, wx, wz);
     const was = w.press;
     w.touch = press > 0 && Y[1] > 0.2;
     w.press = clamp(press, 0, w.sag + t.travel + 0.12);
@@ -264,7 +264,7 @@ export function stepBody(b, input = NONE, dt = STEP) {
   b.hit = max(0, b.hit - dt * 4);
   hitGround(b);
   locate(b);
-  hitWalls(b);
+  if (M.open) hitLand(b); else hitWalls(b);
   // On its roof, or stuck on its side: back on the wheels after a moment.
   b.flipped = Y[1] < 0.35 && v < 4 ? b.flipped + dt : 0;
   if (b.flipped > 1.5 || !Number.isFinite(b.x + b.y + b.z)) rescue(b);

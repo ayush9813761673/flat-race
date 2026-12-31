@@ -1,5 +1,6 @@
 // The maps. A map is one entry here. No three.js, no page.
 import { FINISH, MAPS as LENGTHS } from '../../shared/catalog.js';
+import { LOOPS } from './festival.js';
 
 /** A line of corners: a third number makes one tight, with its bend starting that many metres before it. */
 const corners = (list) => list.flatMap(([x, z, tight], i) => {
@@ -67,9 +68,15 @@ export const MAPS = [
     field: ['#7c7f85', '#686b71'], tar: '#4e5158', ripple: 0.05, rough: [0.85, 0.6], spray: '#d4d6da', stone: '#77797c', peaks: ['#6a7788', 0.45, 0],
     sky: { photo: 'belfast_sunset_puresky', side: 40, up: 12, lamp: '#ffa765', power: 6.4, view: 0.29, light: 0.27, near: [1, 0.82, 0.62], haze: 0.0004, paint: [[0.36, 0.42, 0.56], [1, 0.6, 0.38], [0.08, 0.16, 0.36]], fog: 0.16 },
   },
+  {
+    id: 'fest', name: 'Festival', length: LENGTHS.fest, about: 'Two by two kilometres of open country with roads that cross. Drive where you like',
+    open: true, route: 'ring', points: LOOPS.ring.points, road: 5.5, wall: 9, grip: 1.2, neon: 1.2, beams: 0.4, up: [9], hills: 0,
+    field: ['#6f9440', '#8a9a4a'], tar: '#4c4f54', earth: '#84694a', ripple: 0.4, rough: [0.95, 0.75], spray: '#b8a888', stone: '#86837c', peaks: ['#6f8794', 1.1, 0],
+    sky: { photo: 'kloofendal_43d_clear_puresky', side: -28, up: 26, lamp: '#ffe6bd', power: 4.9, view: 0.45, light: 0.32, near: [1, 0.95, 0.84], haze: 0.0003, paint: [[0.56, 0.66, 0.78], [1, 0.84, 0.62], [0.1, 0.26, 0.6]], fog: 0.05 },
+  },
 ];
 // The photographs under our feet: beside the road, and how many metres one picture covers.
-const UNDER = { desert: ['sand', 3.4], coast: ['grass', 2.6], city: ['paving', 2.4], alps: ['leaves', 2.6], gp: ['grass', 2.4], himal: ['grass', 2.6], park: ['paving', 3.2] };
+const UNDER = { desert: ['sand', 3.4], coast: ['grass', 2.6], city: ['paving', 2.4], alps: ['leaves', 2.6], gp: ['grass', 2.4], himal: ['grass', 2.6], park: ['paving', 3.2], fest: ['grass', 2.6] };
 for (const m of MAPS) {
   m.under = UNDER[m.id] ?? null;
   m.finish = FINISH[m.id] ?? null;

@@ -1,6 +1,8 @@
 // The map we are on: its road, and the height of the ground everywhere. No three.js, no page.
 import { hypot, mix, cos, sin, PI, min, sqrt, floor, max, sign, abs, smooth, fbm, noise } from '../util/math.js';
 import { MAPS } from './data.js';
+import { LOOPS } from './festival.js';
+import { landAt, raiseLand } from './land.js';
 
 export let M = MAPS[0];                     // the map we are on
 export let ROAD = M.road;                   // half the road's width
@@ -15,7 +17,7 @@ export const wrap = (s) => ((s % LOOP) + LOOP) % LOOP;
 export const apart = (a, b) => { const x = wrap(a - b); return x > LOOP / 2 ? x - LOOP : x; };
 
 /** Turns the points of a map into a smooth line with one entry a metre: x, z, heading, bend and room to each side. */
-function layCourse({ points, length: L }) {
+function layCourse({ points, length: L, open }) {
   const n = points.length, raw = [];
   const curve = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
   for (let i = 0; i < n; i++) for (let j = 0; j < 60; j++) {
@@ -42,7 +44,7 @@ function layCourse({ points, length: L }) {
   [Q, long] = even(Q);
   // Scaled to its exact length, with the start at 0, looking along -z.
   const k = L / long, a0 = Math.atan2(Q[1][0] - Q[L - 1][0], Q[L - 1][1] - Q[1][1]), [x0, z0] = Q[0], c = cos(-a0), s = sin(-a0);
-  Q = Q.map(([x, z]) => { x = (x - x0) * k; z = (z - z0) * k; return [x * c - z * s, x * s + z * c]; });
+  if (!open) Q = Q.map(([x, z]) => { x = (x - x0) * k; z = (z - z0) * k; return [x * c - z * s, x * s + z * c]; });
   const X = new Float32Array(L), Z = new Float32Array(L), A = new Float32Array(L), K = new Float32Array(L), room = [new Float32Array(L), new Float32Array(L)];
   let last = 0;
   for (let i = 0; i < L; i++) {
@@ -53,6 +55,7 @@ function layCourse({ points, length: L }) {
   }
   const turn = Math.round((A[L - 1] - A[0]) / (2 * PI)) * 2 * PI;
   for (let i = 0; i < L; i++) K[i] = ((A[(i + 1) % L] + (i + 1 === L ? turn : 0)) - (A[(i + L - 1) % L] - (i ? 0 : turn))) / 2;
+  if (open) return { X, Z, A, K, turn, L, long };             // its ground comes from land.js
   // How far one can walk sideways before another part of the road is nearer.
   const rough = [[], []], STEP = 10;
   for (let i = 0; i < L; i += STEP) for (const e of [0, 1]) {
@@ -72,21 +75,43 @@ function layCourse({ points, length: L }) {
     for (let q = -1; q <= 2; q++) v += rough[e][(j + q + m) % m] / 4;
     room[e][i] = max(v, 14);
   }
-  return { X, Z, A, K, turn, room };
+  return { X, Z, A, K, turn, room, L };
+}
+// On an open map a place can also be plain x and z: d = x and s = -z. That is a straight line without bends.
+const PLAIN = { plain: true, L: 1e6, turn: 0 };
+/** The loops of the open map, there and back. */
+export const lines = {};
+function layLines() {
+  if (lines.ring) return;
+  for (const [id, l] of Object.entries(LOOPS)) {
+    let length = 100 * l.points.length;                      // a first guess; then exactly as long as it is
+    for (let i = 0; i < 3; i++) length = Math.round(layCourse({ points: l.points, length, open: true }).long);
+    const line = lines[id] = { id, loose: l.loose, jumps: l.jumps, ...layCourse({ points: l.points, length, open: true }) }, n = line.L;
+    const back = (a, k) => a.map((_, i) => k(a[(n - i) % n]));
+    // The same road the other way round.
+    line.back = { id: id + '-', of: line, L: n, X: back(line.X, (v) => v), Z: back(line.Z, (v) => v), A: back(line.A, (v) => v + PI), K: back(line.K, (v) => -v), turn: -line.turn };
+    line.back.A[0] = line.A[0] + line.turn + PI;
+  }
+  raiseLand(Object.values(lines), ROAD);
 }
 export let path = layCourse(M);
+/** Measures along another line: one of `lines`, or null for plain x and z. Only on an open map. */
+export function use(line) { path = line ?? PLAIN; LOOP = path.L; }
+/** Does something with places as plain x and z, whatever line is in use. */
+export function plainly(work) { if (!M.open) return work(); const was = path; use(null); try { return work(); } finally { use(was); } }
 /** Goes to another map. Only build.js calls this: the rest of the map has to follow. */
 export function setCourse(m) {
   M = m; ROAD = m.road; LOOP = m.length;
-  path = layCourse(m);
+  if (m.open) { layLines(); use(m.route ? lines[m.route] : null); } else path = layCourse(m);
 }
 /** The road's middle at s, its direction a and its bend k (1/radius, right is positive). */
 export function road(s) {
+  if (path.plain) return { x: 0, z: -s, a: 0, k: 0 };
   const lap = floor(s / LOOP), f = s - lap * LOOP, i = min(floor(f), LOOP - 1), j = (i + 1) % LOOP, t = f - i, { X, Z, A, K, turn } = path;
   return { x: mix(X[i], X[j], t), z: mix(Z[i], Z[j], t), a: mix(A[i], A[j] + (j ? 0 : turn), t) + turn * lap, k: mix(K[i], K[j], t) };
 }
 /** How much ground there is beside the road at s. */
-export const roomAt = (d, s) => path.room[+(d > 0)][floor(wrap(s))];
+export const roomAt = (d, s) => M.open ? FIELD : path.room[+(d > 0)][floor(wrap(s))];
 
 /** How far a place is from the middle of the lake: 1 is the shore. */
 export const lakeAt = (d, s) => M.lake ? hypot((d - LAKE.d) / LAKE.rd, apart(s, LAKE.s) / LAKE.rs) : 9;
@@ -113,6 +138,7 @@ export const seaside = (d) => M.sea && sign(d) !== sign(path.turn);
 
 /** The plain ground, before the drifts. x and z are the same place in the world. */
 export function flat(d, s, x, z) {
+  if (M.open) return landAt(x, z);
   const a = abs(d), away = smooth(ROAD + 4, 60, a);
   let h = mix(rise(s), M.up[0], smooth(25, 100, a));
   if (M.hills) h += away * M.hills * (fbm(x / 90 + 60, z / 90 + 60) * 2 - 0.75);
@@ -126,7 +152,7 @@ export function depth(d, s, x, z) {
   const a = abs(d);
   if (!M.snow) {
     if (a < ROAD + 1) return 0;
-    if (M.paved) return 0;
+    if (M.paved || M.open) return 0;
     const far = smooth(ROAD + 1, ROAD + 7, a);
     if (M.id === 'city') return 0.14 * smooth(M.wall + 1, M.wall + 1.3, a);
     if (M.id === 'desert') return far * (0.5 * (1 - abs(2 * noise(x / 13 + z / 40 + 70, z / 24 + 70) - 1)) + 0.12 * fbm(x / 3 + 90, z / 3 + 90));
@@ -161,4 +187,4 @@ export function firm(d, s) {
   return flat(d, s, x, z) + (deep && min(depth(d, s, x, z), 0.2));
 }
 /** How far from the middle of the road a car can get. */
-export const wallAt = () => M.snow && !deep ? 7.5 : M.wall;
+export const wallAt = () => M.open ? 1e4 : M.snow && !deep ? 7.5 : M.wall;
