@@ -21,7 +21,7 @@ if (!MODES.includes(picked.mode)) picked.mode = 'race';
 if (!WEATHERS.includes(picked.weather)) picked.weather = 'usual';
 if (!TIMES.includes(picked.time)) picked.time = 'usual';
 /** How the player likes it. `physics`: 'new' has tires, springs and gears, 'classic' is the first, simple handling. `level`: the computer cars. */
-export const settings = { physics: 'new', level: 'easy', road: true, braking: true, gears: 'auto', abs: true, traction: true, stability: true, steering: true, rumble: true, shake: true, units: 'km/h', ...store.get('settings') };
+export const settings = { physics: 'new', level: 'easy', road: 'strong', braking: true, gears: 'auto', abs: true, traction: true, stability: true, steering: true, rumble: true, shake: true, units: 'km/h', ...store.get('settings') };
 if (['new', 'classic'].includes(asked.get('physics'))) settings.physics = asked.get('physics');
 export function saveSettings(change) { Object.assign(settings, change); store.set('settings', settings); }
 /** Metres a second in the unit the player likes. */

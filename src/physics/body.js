@@ -9,8 +9,16 @@ import { hitWalls, hitGround } from './contact.js';
 
 export const G = 9.81, STEP = 1 / 240;
 export const ASSISTS = { gears: 'auto', abs: true, traction: true, stability: true, steering: true };
-// follow: share of a bend the road help takes by itself. turn: how much a key adds (m/s²). straight: how hard it lines the car up.
-export const HELP = { follow: 0.6, turn: 7, straight: 1.4, edge: 1, brake: 0.97, fastBrake: 0.92, look: 0.3 };
+// Two strengths of help. follow: share of a bend the road help takes by itself. turn: how much a key adds (m/s²).
+// straight: how hard it lines the car up. edge: how hard it leans back in, ahead: how many seconds early. hold: 1 when a key cannot push you off the road.
+// ease: 1 when the gas eases off while the front tires have no grip left to turn with.
+// brake and fastBrake: how much of the possible speed the brake help lets slow and fast cars take into a bend.
+export const HELP = {
+  strong: { follow: 1, turn: 6.5, straight: 1.4, edge: 4, hold: 1, ease: 1, ahead: 0.6, brake: 0.93, fastBrake: 0.87, look: 0.3 },
+  light: { follow: 0.6, turn: 7, straight: 1.4, edge: 1, hold: 0, ease: 0, ahead: 0, brake: 0.97, fastBrake: 0.92, look: 0.3 },
+};
+/** The help these settings ask for. `road` is 'strong', 'light' or false; true was saved before there were two. */
+export const helpOf = (assist) => HELP[assist.road === true ? 'strong' : assist.road] ?? HELP.light;
 
 /** A new car with these numbers from tuning/. */
 export function createBody(tune, assist = ASSISTS) {
@@ -96,14 +104,19 @@ export function ease(b, rx, ry, rz, nx, ny, nz) {
  * Near the edge it leans back in. It never asks the front tires for more than they hold.
  */
 function alongRoad(b, peak) {
-  const t = b.tune, v = max(b.speed, 6), r = road(b.s + v * 0.2);
-  let yaw = v * r.k / max(0.3, 1 - b.d * r.k) * HELP.follow + b.steer * min(1.2, HELP.turn / v) - (1 - abs(b.steer)) * b.psi * HELP.straight;
-  const out = abs(b.d) - (M.road - 1.5);
-  if (out > 0) yaw -= sign(b.d) * min(out, 2) * clamp(b.psi * sign(b.d) + 0.12, 0, 0.4) * HELP.edge;
+  const t = b.tune, help = helpOf(b.assist), v = max(b.speed, 6);
+  if (b.air > 0.05) return Math.atan2(b.w, v);              // in the air the wheels point where the car flies, so it lands straight
+  const r = road(b.s + v * 0.2), d = b.d + sideways(b) * help.ahead, out = abs(d) - (M.road - 1.5);
+  // Near the edge a key that points off the road counts less and less.
+  const steer = out > 0 && b.steer * d > 0 ? b.steer * (1 - help.hold * min(out / 1.2, 1)) : b.steer;
+  let yaw = v * r.k / max(0.3, 1 - b.d * r.k) * help.follow + steer * min(1.2, help.turn / v) - (1 - abs(steer)) * b.psi * help.straight;
+  if (out > 0) yaw -= sign(d) * min(out, 2) * clamp(b.psi * sign(d) + 0.12, 0, 0.4) * help.edge;
   const follow = Math.atan2(b.w + b.yawRate * t.axle, max(b.speed, 4)) * 0.94;
   const angle = Math.atan(2 * t.axle * yaw / v) + yaw * v / G * 0.035 + clamp(Math.atan2(b.w, v), -0.5, 0.5) * 0.7;
   return clamp(angle, follow - peak * 1.15, follow + peak * 1.15);
 }
+/** How fast the car moves across the road, to the right, in metres a second. */
+export const sideways = (b) => b.u * sin(b.psi) + b.w * cos(b.psi);
 /** Turns what the player wants into the angle of the front wheels. */
 function steering(b, input, dt) {
   const t = b.tune, v = abs(b.speed), rate = input.analog ? 14 : input.steer * b.steer < 0 || abs(input.steer) < abs(b.steer) ? 9 : 4.5 - 2 * min(v / 70, 1);
@@ -177,6 +190,10 @@ export function stepBody(b, input = NONE, dt = STEP) {
     if (gas * full > most) push_ = most / full;
   }
   if (assist.stability && input.hand < 0.5 && b.speed > 8) push_ *= clamp(1.35 - abs(Math.atan2(b.w, b.speed)) * 2.2, 0.25, 1);
+  if (assist.road && helpOf(assist).ease && input.hand < 0.5 && b.speed > 12) {
+    const used = (abs(wheels[0].slipAngle) + abs(wheels[1].slipAngle)) / 2 / (PEAK_ANGLE * (wheels[0].surface.peak ?? 1));
+    push_ *= clamp(1 - (used - 0.7) / 0.3, 0, 1);
+  }
   drive(b, push_, dt);
 
   // 3. Tires.

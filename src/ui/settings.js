@@ -10,7 +10,7 @@ const ON = [[true, 'On'], [false, 'Off']];
 // key, name, choices, what it does.
 const ROWS = [
   ['level', 'Bots', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], 'How fast the cars of the computer are. With friends, the host picks.'],
-  ['road', 'Road help', ON, 'The car goes with the road by itself. Steer to move across it.'],
+  ['road', 'Road help', [['strong', 'Strong'], ['light', 'Light'], [false, 'Off']], 'Strong: the car goes round bends by itself and stays on the road, you steer across it. Light: you do part of the turning.'],
   ['braking', 'Brake help', ON, 'Brakes for you before a bend.'],
   ['quality', 'Picture', Object.entries(QUALITY).map(([id, q]) => [id, q.name]), 'Lower it if the game does not run smoothly. H shows a switch for every effect.'],
   ['physics', 'Handling', [['new', 'New'], ['classic', 'Classic']], 'New has tires, springs and gears. Classic is the first, simple handling, without road or brake help.'],
@@ -47,7 +47,7 @@ function change(key, value) {
 export function showSettings() {
   const r = online.room;
   for (const row of box.querySelectorAll('[data-key]')) {
-    const { key } = row.dataset, now = key === 'physics' ? physics() : key === 'quality' ? quality.now : settings[key];
+    const { key } = row.dataset, now = key === 'physics' ? physics() : key === 'quality' ? quality.now : key === 'road' && settings.road === true ? 'strong' : settings[key];
     for (const b of row.querySelectorAll('button')) { b.setAttribute('aria-pressed', b.value === String(now)); b.disabled = !!r && (key === 'physics' && (r.host !== r.seat || r.state !== 'lobby') || key === 'level' && r.host !== r.seat); }
   }
 }
