@@ -8,6 +8,9 @@ import { view, HOME } from '../ui/card.js';
 import { showLobby } from '../ui/friends.js';
 import { showPick } from '../ui/menu.js';
 import { mode, MODES } from '../modes/index.js';
+import { roaming } from '../modes/roam.js';
+import { M } from '../maps/course.js';
+import { OPEN } from '../../shared/catalog.js';
 
 export async function ask(path, body) {
   const res = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -32,24 +35,32 @@ export function connect() {
 export function toMenu() {
   setMe(cars[0]);
   endMode();
-  race.cup = race.event = null;
+  race.cup = race.event = race.visit = null;
   race.state = 'ready';
   document.body.classList.remove('racing');
   lineUp();
   toGrid();
-  if (!online.room) setMap(picked.map);
+  if (!online.room) setMap(MODES[picked.mode].free ? M.open ? M.id : OPEN[0] : picked.map);
+}
+/** Free drive with friends: somebody came or left while we are driving. */
+function dropIn() {
+  const was = cars.map((c) => c.out);
+  lineUp();
+  cars.forEach((c, i) => { if (c !== me && was[i] && !c.out) Object.assign(c, { far: null, trail: null, truth: null, sim: null, shown: null, d: 0, s: 1190 }); c.root.visible = !c.out; });
 }
 /** What the server tells us. */
 function hear(m) {
-  if (m.t === 'hello') { if (online.invite) { say({ t: 'join', code: online.invite }); online.invite = null; } }
+  if (m.t === 'hello') { if (online.invite) { say({ t: 'join', code: online.invite, car: picked.car }); online.invite = null; } }
   if (m.t === 'error') $('oops').textContent = m.text;
   if (m.t === 'left') { online.room = null; toMenu(); view('online', 'Open a room, or join a friend.'); }
   if (m.t === 'room') {
-    const first = !online.room;
+    const first = !online.room, drove = roaming() && race.state !== 'ready';
     online.room = m;
+    if (drove && m.state === 'race') dropIn();
+    if (drove && m.state === 'lobby') { endMode(); race.state = 'ready'; document.body.classList.remove('racing'); lineUp(); toGrid(); view('lobby', 'Back in the lobby.'); }
     const calm = race.state === 'ready' || race.state === 'done';
     if (first) { toMenu(); say({ t: 'car', car: picked.car }); }
-    if (calm || first) { setMap(m.map); if (race.state === 'ready') lineUp(); }
+    if (calm || first) { setMap(MODES[m.mode].free && !OPEN.includes(m.map) ? OPEN[0] : m.map); if (race.state === 'ready') lineUp(); }
     if (first && m.host === m.seat && m.physics !== settings.physics) say({ t: 'set', map: m.map, laps: m.laps, physics: settings.physics });
     if (first) { setMe(cars[m.seat]); view('lobby', 'Send this code or the link to your friends.'); }
     else if (!$('card').hidden) { showLobby(); showPick(); }

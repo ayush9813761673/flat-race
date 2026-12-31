@@ -22,5 +22,6 @@ export function showResult() {
   }));
   if (cup) $('say').textContent = over ? `The cup is over. You came ${nth(1 + list.indexOf(me))} with ${cup.points[seatOf(me)]} points.` : `Race ${cup.round} of ${CUP.length}: you came ${nth(placeOf(me))}. Next: ${CUP[cup.round].name}.`;
   $('watch').hidden = !filmed();
+  $('home').textContent = race.visit ? 'Back to the festival' : 'Menu';
   $('again').textContent = over ? 'New cup' : cup ? 'Next race' : 'Race again';
 }

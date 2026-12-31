@@ -38,7 +38,7 @@ function dress(pos, nor, ds, dir, thin, index) {
   return g;
 }
 
-const ACROSS = [-7.6, -5.9, -5.5, -5, -2.5, 0, 2.5, 5, 5.5, 5.9, 7.6], LONG = 80, ROW = 2;
+const ACROSS = [-7.6, -5.9, -5.5, -5, -2.5, 0, 2.5, 5, 5.5, 5.9, 7.6], LONG = 180, ROW = 2;
 /** A piece of road. In `dir.w` stands how open its sides are (1: a crossing), in `thin` whether it is gravel. */
 function ribbon(line, from, to, lift) {
   const rows = Math.round((to - from) / ROW) + 1, n = ACROSS.length, count = rows * n, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), ds = new Float32Array(count * 2), dir = new Int16Array(count * 4), thin = new Uint8Array(count), idx = [];

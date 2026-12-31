@@ -13,6 +13,6 @@ export const HANDLING = ['new', 'classic'];
 export const WEATHERS = ['usual', 'clear', 'rain', 'fog', 'snow'];
 export const TIMES = ['usual', 'day', 'sunset', 'night'];
 /** Kinds of race. A room can play the ones in ROOM_MODES. ENDLESS ones do not count laps. */
-export const MODES = ['race', 'cup', 'time', 'knockout', 'drift', 'rush', 'career'];
-export const ROOM_MODES = ['race', 'knockout', 'drift', 'rush'];
-export const ENDLESS = ['knockout', 'rush'];
+export const MODES = ['race', 'roam', 'cup', 'time', 'knockout', 'drift', 'rush', 'career'];
+export const ROOM_MODES = ['race', 'roam', 'knockout', 'drift', 'rush'];
+export const ENDLESS = ['roam', 'knockout', 'rush'];

@@ -4,14 +4,21 @@ import { me, racers } from '../cars/cars.js';
 import { brakeHelp, LEVELS, pilot, pilotClassic } from '../race/ai.js';
 import { drive } from './classic.js';
 import { bump } from './bump.js';
-import { hitAll, moveCar, simOf } from './world.js';
-import { rescue } from './body.js';
+import { hitAll, moveCar, read, simOf } from './world.js';
+import { ASSISTS, rescue } from './body.js';
+import { cruise, roamMove } from './roam.js';
+import { path } from '../maps/course.js';
 
 /** `own`: what the player does, or null when the computer drives. */
 export function moveOne(c, own, dt) {
   // How strong the computer cars are is the choice of whoever computes them. Your own car, after the finish, just drives on.
   const level = c === me ? undefined : LEVELS[settings.level];
   if (physics() === 'classic') return drive(c, own ?? pilotClassic(c, racers(), me, level), dt);
+  if (path.plain) {
+    simOf(c);
+    if (own) roamMove(c, own, race.assist ?? settings, dt); else { c.sim.assist = ASSISTS; cruise(c, racers(), dt); }
+    return read(c);
+  }
   if (!own) {
     simOf(c);
     if (c.think-- <= 0) { c.think = 3; c.input = pilot(c, racers(), me, level); }         // 60 times a second is enough

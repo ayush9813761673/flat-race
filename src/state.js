@@ -8,7 +8,8 @@ import { LAPS, MODES, TIMES, WEATHERS } from '../shared/catalog.js';
 export const cam = { yaw: 0, back: 7, up: 2.4, fast: 0, rush: false, jump: true, view: 0 };
 export const VIEWS = ['Behind', 'Far behind', 'Bonnet', 'Driver'];
 
-export const race = { state: 'ready', clock: 0, count: 0, laps: 1, cup: null, event: null, assist: null };       // ready, count, go, done, replay
+export const race = { state: 'ready', clock: 0, count: 0, laps: 1, cup: null, event: null, visit: null, assist: null };       // visit: a race found on the festival map
+//       // ready, count, go, done, replay
 export let auto = asked.has('auto');        // ?auto drives by itself
 export function setAuto(on) { auto = on; }
 /** What the player picked in the menu. It is remembered on this device. */

@@ -9,6 +9,7 @@ import { G, helpOf, sideways } from '../physics/body.js';
 /** The part of the road this driver wants, and how it goes round others. */
 function laneOf(c, far, all) {
   const inner = ROAD - 1.4;
+  if (c.cruise) return all.some((o) => o !== c && o.s > c.s && o.s - c.s < 26 && abs(o.d - 2.8) < 2.4 && o.u < 3) ? -1.6 : 2.8;      // traffic keeps to the right, and goes round who stands there
   let lane = clamp(c.grid.d * 0.8 + road(c.s + far).k * 90, -inner, inner);
   for (const o of all) if (o !== c && !o.gone && o.s > c.s && o.s - c.s < 22 && abs(o.d - lane) < 2 && o.u < c.u + 1) lane = o.d > 0 ? o.d - 3 : o.d + 3;
   return c.done ? c.grid.d : clamp(lane, -inner, inner);
@@ -77,6 +78,7 @@ export function pilot(c, all, you, level = LEVELS.hard) {
   const dx = q.x + cos(q.a) * lane - r.x - cos(r.a) * c.d, dz = q.z + sin(q.a) * lane - r.z - sin(r.a) * c.d, yaw = r.a + c.psi;
   const right = dx * cos(yaw) + dz * sin(yaw), ahead = dx * sin(yaw) - dz * cos(yaw), k = 2 * right / max(dx * dx + dz * dz, 9);
   if (c.done) speed = min(speed, 22);
+  if (c.cruise) { speed = min(speed, c.cruise); for (const o of all) if (o !== c && o.s > c.s && o.s - c.s < 7 + v * 1.3 && abs(o.d - c.d) < 2.3) speed = min(speed, max(o.u - 1, o.u < 3 && abs(c.d) < 2 ? 5 : 0)); }
   if (abs(c.d) > ROAD) speed = min(speed, 30);              // on the grass, gently back
   let angle = Math.atan(2 * t.axle * k) + k * v * v / G * 0.035 + clamp(Math.atan2(c.w, max(v, 6)), -0.5, 0.5) * 0.7;
   if (ahead < 0) angle = clamp(right, -1, 1) * t.lock;

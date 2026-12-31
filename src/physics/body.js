@@ -1,7 +1,7 @@
 // A car as a stiff body on four springs. No three.js.
 // Axes of the world: y is up. Axes of the car: x right, y up, z backwards, from its centre of gravity.
 import { abs, clamp, cos, hypot, max, min, mix, sign, sin, sqrt } from '../util/math.js';
-import { M, road } from '../maps/course.js';
+import { M, path, road } from '../maps/course.js';
 import { heightAt, surfaceAt, weatherGrip } from './surface.js';
 import { tireForce, PEAK_ANGLE } from './tire.js';
 import { drive, fullTorque, shift } from './drivetrain.js';
@@ -15,6 +15,7 @@ export const ASSISTS = { gears: 'auto', abs: true, traction: true, stability: tr
 // brake and fastBrake: how much of the possible speed the brake help lets slow and fast cars take into a bend.
 export const HELP = {
   strong: { follow: 1, turn: 6.5, straight: 1.4, edge: 4, hold: 1, ease: 1, ahead: 0.6, brake: 0.93, fastBrake: 0.87, look: 0.3 },
+  free: { follow: 1, turn: 6.5, straight: 1.4, edge: 1.2, hold: 0, ease: 1, ahead: 0.3, brake: 0.93, fastBrake: 0.87, look: 0.3 },       // driving freely: strong, but you can leave the road
   light: { follow: 0.6, turn: 7, straight: 1.4, edge: 1, hold: 0, ease: 0, ahead: 0, brake: 0.97, fastBrake: 0.92, look: 0.3 },
 };
 /** The help these settings ask for. `road` is 'strong', 'light' or false; true was saved before there were two. */
@@ -264,13 +265,14 @@ export function stepBody(b, input = NONE, dt = STEP) {
   b.hit = max(0, b.hit - dt * 4);
   hitGround(b);
   locate(b);
-  if (M.open) hitLand(b); else hitWalls(b);
+  if (M.open) { hitLand(b); if (abs(b.d) > 45 && !path.plain) rescue(b); } else hitWalls(b);
   // On its roof, or stuck on its side: back on the wheels after a moment.
   b.flipped = Y[1] < 0.35 && v < 4 ? b.flipped + dt : 0;
   if (b.flipped > 1.5 || !Number.isFinite(b.x + b.y + b.z)) rescue(b);
 }
 /** Puts a car back on the road, facing the right way. */
 export function rescue(b) {
+  if (path.plain) return placeBody(b, b.x || 0, -b.z || 0, b.psi || 0, 0);       // driving freely: upright where it is
   if (!Number.isFinite(b.s)) b.s = 0;
   if (!Number.isFinite(b.d)) b.d = 0;
   placeBody(b, clamp(b.d, -2.5, 2.5), b.s, 0, 0);

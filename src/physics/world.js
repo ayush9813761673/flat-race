@@ -17,7 +17,7 @@ export function simOf(c) {
   return b;
 }
 /** Tells the game where the body is. */
-function read(c) {
+export function read(c) {
   const b = c.sim;
   c.d = b.d; c.s = b.s; c.psi = b.psi; c.u = b.u; c.w = b.w; c.steer = b.angle / b.tune.lock; c.slip = b.slide; c.lift = Math.max(0, b.height);
 }

@@ -48,3 +48,19 @@ export const SPURS = [
 export const PLAZAS = [{ id: 'plaza', name: 'Drift plaza', x: 58, z: -45, r: 50 }];
 /** What stands where on the festival ground. +x of the stage points away from its crowd. */
 export const STAGE = { x: -128, z: 0, turn: Math.PI }, WHEEL = { x: 122, z: 22, r: 20 };
+/** Places to drive to, with what one, two and three stars take: km/h, metres, points, or the place in the race. */
+export const PLACES = [
+  { id: 'race-ring', kind: 'race', name: 'Festival ring race', line: 'ring', s: -62, d: 10.5, r: 6 },
+  { id: 'race-street', kind: 'race', name: 'Main street race', line: 'street', s: -62, d: -10.5, r: 6 },
+  { id: 'race-hill', kind: 'race', name: 'Hill climb race', line: 'hill', s: -62, d: 10.5, r: 6 },
+  { id: 'race-forest', kind: 'race', name: 'Forest rally race', line: 'forest', s: -62, d: 10.5, r: 6 },
+  { id: 'trap-ring', kind: 'trap', name: 'East side speed trap', line: 'ring', s: 1400, stars: [130, 170, 210] },
+  { id: 'trap-west', kind: 'trap', name: 'West side speed trap', line: 'ring', s: 2950, stars: [130, 170, 210] },
+  { id: 'trap-street', kind: 'trap', name: 'North road speed trap', line: 'street', s: 2100, stars: [120, 160, 200] },
+  { id: 'trap-hill', kind: 'trap', name: 'Lookout speed trap', line: 'hill', s: 2050, stars: [100, 130, 160] },
+  { id: 'jump1', kind: 'jump', name: 'Hay field jump', stars: [20, 38, 55] },
+  { id: 'jump2', kind: 'jump', name: 'Meadow jump', stars: [20, 38, 55] },
+  { id: 'jump3', kind: 'jump', name: 'Ridge jump', stars: [20, 40, 60] },
+  { id: 'plaza', kind: 'drift', name: 'Drift plaza', stars: [2000, 6000, 14000] },
+];
+export const starsFor = (place, value) => !value ? 0 : place.kind === 'race' ? max(0, 4 - value) : place.stars.filter((n) => value >= n).length;

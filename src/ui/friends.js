@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { abs } from '../util/math.js';
 import { $ } from '../env.js';
 import { carOf } from '../cars/specs.js';
-import { online, race } from '../state.js';
+import { online, picked, race } from '../state.js';
 import { camera } from '../render/renderer.js';
 import { cars, me } from '../cars/cars.js';
 import { wakeSound } from '../audio/sound.js';
@@ -33,7 +33,7 @@ export function showLobby() {
   $('seats').replaceChildren(...list.sort((a, b) => a[0] - b[0]).map((x) => x[1]));
   const ready = r.host === r.seat && r.state === 'lobby';
   $('begin').disabled = !ready;
-  $('begin').textContent = r.state === 'race' ? 'Race is running' : ready ? (over ? 'Race again' : 'Start the race') : `Waiting for ${host?.name ?? 'the host'}`;
+  $('begin').textContent = r.state === 'race' ? 'Race is running' : ready ? (mode().free ? 'Drive' : over ? 'Race again' : 'Start the race') : `Waiting for ${host?.name ?? 'the host'}`;
 }
 /** Name tags above the cars of friends. */
 const tags = cars.map(() => { const e = document.createElement('div'); e.className = 'tag'; e.hidden = true; document.body.append(e); return e; });
@@ -42,7 +42,7 @@ export function showTags() {
   cars.forEach((c, seat) => {
     const p = online.room?.players.find((o) => o.seat === seat), e = tags[seat];
     _tag.copy(c.root.position); _tag.y += 2.1; _tag.project(camera);
-    e.hidden = !p || c === me || race.state === 'ready' || _tag.z > 1 || abs(_tag.x) > 1.1 || abs(c.s - me.s) > 250 || c.out;
+    e.hidden = !p || c === me || race.state === 'ready' || _tag.z > 1 || abs(_tag.x) > 1.1 || c.root.position.distanceTo(me.root.position) > 300 || c.out;
     if (e.hidden) return;
     if (e.textContent !== p.name) e.textContent = p.name;
     e.style.transform = `translate(${((_tag.x + 1) / 2) * innerWidth}px, ${((1 - _tag.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
@@ -63,8 +63,8 @@ form('verify', async (f) => {
   f.code.value = '';
   await toFriends();
 });
-$('join').onsubmit = (e) => { e.preventDefault(); $('oops').textContent = ''; connect(); const code = e.target.elements.room.value; whenOpen({ t: 'join', code }); };
-$('create').onclick = () => { $('oops').textContent = ''; connect(); whenOpen({ t: 'create' }); };
+$('join').onsubmit = (e) => { e.preventDefault(); $('oops').textContent = ''; connect(); const code = e.target.elements.room.value; whenOpen({ t: 'join', code, car: picked.car }); };
+$('create').onclick = () => { $('oops').textContent = ''; connect(); whenOpen({ t: 'create', car: picked.car }); };
 $('out').onclick = () => act($('join'), async () => { await ask('/api/logout', {}); online.name = null; const ws = online.ws; online.ws = online.room = null; ws?.close(); if (online.login === 'name') await toFriends(); else view('home', HOME); });
 $('begin').onclick = () => { wakeSound(); goWide(); say({ t: 'start' }); };
 $('quit').onclick = () => say({ t: 'leave' });

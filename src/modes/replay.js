@@ -8,6 +8,7 @@ import { cars, me } from '../cars/cars.js';
 import { camera } from '../render/renderer.js';
 import { marks } from '../render/marks.js';
 import { view } from '../ui/card.js';
+import { mode } from './index.js';
 
 const EVERY = 0.05, KEYS = ['d', 's', 'psi', 'u', 'w', 'steer', 'lift'], N = KEYS.length + 1, LONGEST = 20 * 60 * 8;
 const film = { rows: 0, wait: 0, tracks: [], time: 0, speed: 1, tv: true, shot: null };
@@ -17,7 +18,7 @@ export const filmed = () => film.rows > 60;
 export function newFilm() { Object.assign(film, { rows: 0, wait: 0, tracks: cars.map(() => []) }); }
 /** Writes the cars down while they race. */
 export function record(dt) {
-  if (race.state !== 'go' && !(race.state === 'done' && race.clock < (me.done || 0) + 4)) return;
+  if (mode().free || race.state !== 'go' && !(race.state === 'done' && race.clock < (me.done || 0) + 4)) return;
   if ((film.wait -= dt) > 0 || film.rows >= LONGEST) return;
   film.wait += EVERY; if (film.wait < 0) film.wait = 0;
   cars.forEach((c, i) => film.tracks[i]?.push(...KEYS.map((k) => c[k] ?? 0), c.root.visible && !c.out ? 1 : 0));
