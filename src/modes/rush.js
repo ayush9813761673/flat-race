@@ -5,16 +5,12 @@ import { LOOP, M, road } from '../maps/course.js';
 import { place } from '../maps/place.js';
 import { race } from '../state.js';
 import { me, racers } from '../cars/cars.js';
-import { speedPlan } from '../race/ai.js';
+import { firstGate, kind, par } from './gates.js';
 import { endFor, nth, placeOf, tellMe } from '../race/rules.js';
 import { scene } from '../render/renderer.js';
 import { medalFor } from './medals.js';
 
 const state = { left: 0, gate: 0, step: 400 };
-/** The seconds a good driver needs from one place to another. */
-export function par(id, from, to) { const v = speedPlan(id); let t = 0; for (let s = Math.round(from); s < to; s++) t += 1 / max(v[((s % LOOP) + LOOP) % LOOP] * 0.93, 8); return t; }
-/** How generous gate number n is. */
-export const kind = (n) => max(1.3 - 0.018 * n, 0.8);
 // Two glowing arches that jump ahead: the next gate and the one after it.
 const glow = new THREE.MeshStandardMaterial({ color: '#0b2a1c', emissive: '#2dffa0', emissiveIntensity: 2.2 }), faint = new THREE.MeshStandardMaterial({ color: '#0b2a1c', emissive: '#2dffa0', emissiveIntensity: 0.5 });
 const arches = [glow, faint].map((m) => {
@@ -36,7 +32,7 @@ export const rush = {
   name: 'Checkpoint rush', about: 'Reach the next gate before the time is up', alone: true, endless: true, medals: [8, 16, 26],
   begin() {
     state.step = LOOP / Math.round(LOOP / 380); state.gate = 0;
-    state.left = 6 + par(me.spec.id, 0, state.step) * 1.3;
+    state.left = firstGate(me.spec, me.grid, state.step);
     show();
   },
   step(dt) {

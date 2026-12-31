@@ -10,6 +10,7 @@ import { M, road, setCourse } from '../src/maps/course.js';
 import { MAPS, mapOf } from '../src/maps/data.js';
 import { CARS } from '../src/cars/specs.js';
 import { pilot } from '../src/race/ai.js';
+import { firstGate, kind, par } from '../src/modes/gates.js';
 
 /** A round, flat course: `wide` metres of road to both sides. */
 function ring(R, wide, more) {
@@ -198,4 +199,24 @@ test('beside the road of the dock is still concrete', () => {
   const m = mapOf('park');
   setCourse(m); setWeather(dressed(m));
   assert.equal(surfaceAt(m.road + 2, 300), SURFACES.tarmac);
+});
+
+test('checkpoint rush: every car can reach the first gates, on every map and in snow', () => {
+  for (const place of MAPS) for (const sort of ['usual', 'rain', 'snow']) {
+    const m = dressed(place, sort);
+    setCourse(m); setWeather(m);
+    const step = m.length / Math.round(m.length / 380);
+    for (const spec of CARS) {
+      const b = createBody(TUNING[spec.id]), c = { spec, sim: b, grid: { d: 1.7, skill: 0.88 }, stuck: 0, done: 0 };
+      placeBody(b, 1.7, -20);
+      let left = firstGate(spec, { d: 1.7, s: -20 }, step), gate = 0, n = 0, input;
+      while (left > 0 && gate < 3) {
+        if (n++ % 8 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c); }
+        stepBody(b, input); left -= STEP;
+        if (b.s >= (gate + 1) * step) { gate++; left += par(spec.id, gate * step, (gate + 1) * step) * kind(gate); }
+      }
+      assert.equal(gate, 3, `${spec.id} on ${m.id} in ${sort}: only ${gate} gates`);
+    }
+  }
+  setWeather(dressed(MAPS[0]));
 });
