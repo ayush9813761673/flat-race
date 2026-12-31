@@ -1,6 +1,7 @@
 // What several parts share: the race, what the player picked, and the room with friends.
 import { asked } from './env.js';
 import { mapOf } from './maps/data.js';
+import { M } from './maps/course.js';
 import { carOf } from './cars/specs.js';
 import { LAPS, MODES, TIMES, WEATHERS } from '../shared/catalog.js';
 
@@ -26,8 +27,8 @@ if (['new', 'classic'].includes(asked.get('physics'))) settings.physics = asked.
 export function saveSettings(change) { Object.assign(settings, change); store.set('settings', settings); }
 /** Metres a second in the unit the player likes. */
 export const inUnits = (v) => v * (settings.units === 'mph' ? 2.23694 : 3.6);
-/** The handling of this race. In a room the host decides for everybody. */
-export const physics = () => online.room?.physics ?? (race.event ? 'new' : settings.physics);
+/** The handling of this race. In a room the host decides for everybody. The festival only knows the new one. */
+export const physics = () => M.open ? 'new' : online.room?.physics ?? (race.event ? 'new' : settings.physics);
 
 // Needs the server (server.js). Everyone drives their own car and sends it 20 times a second;
 // the host also drives the empty seats. Opened as a plain file, the game is for one player.

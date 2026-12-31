@@ -136,6 +136,9 @@ export function gravel(s) {
 /** Is a place beside the road, and is it gravel? On an open map any road counts. */
 export function beside(d, s) { if (!M.open) return abs(d) > ROAD + 0.2; const r = road(s); return awayAt(r.x + cos(r.a) * d, r.z + sin(r.a) * d) > ROAD + 0.2; }
 export function gravelAt(d, s) { if (!M.open) return gravel(s); const r = road(s); return +looseAt(r.x + cos(r.a) * d, r.z + sin(r.a) * d); }
+/** Things are drawn in pieces, so that only the ones in the picture count: a stretch of road, or a square of 160 m on an open map. */
+export const pieceOf = (o, long) => M.open ? floor((o.d + 1200) / TILE) * 100 + floor((o.s + 1200) / TILE) : floor(wrap(o.s) / long);
+export const TILE = 160;
 /** Is this side of the road the one that looks at the sea? */
 export const seaside = (d) => M.sea && sign(d) !== sign(path.turn);
 

@@ -8,6 +8,12 @@ const corners = (list) => list.flatMap(([x, z, tight], i) => {
   const to = ([a, b]) => { const l = Math.hypot(a - x, b - z); return [x + (a - x) / l * tight, z + (b - z) / l * tight]; }, before = to(list.at(i - 1)), after = to(list[(i + 1) % list.length]);
   return [before, [x * 0.6 + (before[0] + after[0]) * 0.2, z * 0.6 + (before[1] + after[1]) * 0.2], after];
 });
+// The festival: open country with four roads. Each road is a map of its own on the same land.
+const FESTIVAL = {
+  open: true, road: 5.5, wall: 9, grip: 1.2, neon: 1.2, beams: 0.4, up: [9], hills: 0,
+  field: ['#6f9440', '#8a9a4a'], tar: '#4c4f54', earth: '#84694a', ripple: 0.4, rough: [0.95, 0.75], spray: '#b8a888', stone: '#86837c', peaks: ['#6f8794', 1.1, 0],
+  sky: { photo: 'kloofendal_43d_clear_puresky', side: -28, up: 26, lamp: '#ffe6bd', power: 4.9, view: 0.45, light: 0.32, near: [1, 0.95, 0.84], haze: 0.00017, paint: [[0.56, 0.66, 0.78], [1, 0.84, 0.62], [0.1, 0.26, 0.6]], fog: 0.03 },
+};
 export const MAPS = [
   {
     id: 'winter', name: 'Winter lake', length: LENGTHS.winter, about: 'Deep snow, a dark forest and a frozen lake',
@@ -68,17 +74,14 @@ export const MAPS = [
     field: ['#7c7f85', '#686b71'], tar: '#4e5158', ripple: 0.05, rough: [0.85, 0.6], spray: '#d4d6da', stone: '#77797c', peaks: ['#6a7788', 0.45, 0],
     sky: { photo: 'belfast_sunset_puresky', side: 40, up: 12, lamp: '#ffa765', power: 6.4, view: 0.29, light: 0.27, near: [1, 0.82, 0.62], haze: 0.0004, paint: [[0.36, 0.42, 0.56], [1, 0.6, 0.38], [0.08, 0.16, 0.36]], fog: 0.16 },
   },
-  {
-    id: 'fest', name: 'Festival', length: LENGTHS.fest, about: 'Two by two kilometres of open country with roads that cross. Drive where you like',
-    open: true, route: 'ring', points: LOOPS.ring.points, road: 5.5, wall: 9, grip: 1.2, neon: 1.2, beams: 0.4, up: [9], hills: 0,
-    field: ['#6f9440', '#8a9a4a'], tar: '#4c4f54', earth: '#84694a', ripple: 0.4, rough: [0.95, 0.75], spray: '#b8a888', stone: '#86837c', peaks: ['#6f8794', 1.1, 0],
-    sky: { photo: 'kloofendal_43d_clear_puresky', side: -28, up: 26, lamp: '#ffe6bd', power: 4.9, view: 0.45, light: 0.32, near: [1, 0.95, 0.84], haze: 0.0003, paint: [[0.56, 0.66, 0.78], [1, 0.84, 0.62], [0.1, 0.26, 0.6]], fog: 0.05 },
-  },
+  ...Object.entries(LOOPS).map(([id, l]) => ({ ...FESTIVAL, id, route: id, points: l.points, length: LENGTHS[id], name: `Festival: ${l.name}`, about: l.about })),
 ];
 // The photographs under our feet: beside the road, and how many metres one picture covers.
-const UNDER = { desert: ['sand', 3.4], coast: ['grass', 2.6], city: ['paving', 2.4], alps: ['leaves', 2.6], gp: ['grass', 2.4], himal: ['grass', 2.6], park: ['paving', 3.2], fest: ['grass', 2.6] };
+const UNDER = { desert: ['sand', 3.4], coast: ['grass', 2.6], city: ['paving', 2.4], alps: ['leaves', 2.6], gp: ['grass', 2.4], himal: ['grass', 2.6], park: ['paving', 3.2], festival: ['grass', 2.6] };
 for (const m of MAPS) {
-  m.under = UNDER[m.id] ?? null;
+  m.under = UNDER[m.open ? 'festival' : m.id] ?? null;
   m.finish = FINISH[m.id] ?? null;
 }
+/** The maps of the cup. */
+export const CUP = MAPS.filter((m) => !m.open);
 export const mapOf = (id) => MAPS.find((m) => m.id === id) ?? MAPS[0];

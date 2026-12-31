@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { PI, cos, sin, dice, floor, hypot, mix } from '../util/math.js';
 import { phone } from '../env.js';
-import { road, wrap } from './course.js';
+import { M, pieceOf, road, TILE } from './course.js';
 
 /** Collects corners: place, the way they face (for the light), place on the leaf sheet and colour. */
 class Cards {
@@ -107,9 +107,9 @@ const LONG = 100, GRASS_LONG = 40;
 /** Puts plants into pieces of road; every piece has a near and a far mesh, and one of them shows. */
 export function growPlants(name, material, all, add) {
   const parts = new Map(), long = name === 'grass' ? GRASS_LONG : LONG;
-  for (const o of all) { const k = floor(wrap(o.s) / long); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }
+  for (const o of all) { const k = pieceOf(o, long); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }
   for (const [k, list] of parts) {
-    const mid = road((k + 0.5) * long), pair = {};
+    const mid = M.open ? { x: (floor(k / 100) + 0.5) * TILE - 1200, z: 1200 - (k % 100 + 0.5) * TILE } : road((k + 0.5) * long), pair = {};
     for (const [way, shapes] of [['near', NEAR], ['far', FAR]]) {
       if (!shapes[name]) continue;
       const mesh = pair[way] = new THREE.InstancedMesh(make(shapes, name), material, list.length);
@@ -117,7 +117,7 @@ export function growPlants(name, material, all, add) {
       mesh.castShadow = name !== 'grass'; mesh.receiveShadow = true; mesh.visible = way === 'far'; mesh.shares = true;
       add(mesh, list);
     }
-    groups.push({ ...pair, x: mid.x, z: mid.z, name, half: long / 2 });
+    groups.push({ ...pair, x: mid.x, z: mid.z, name, half: M.open ? TILE * 0.7 : long / 2 });
   }
 }
 /** Shows the near or the far shape of every piece, seen from a place. */

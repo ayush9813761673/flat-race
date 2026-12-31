@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clamp, cos, floor, hypot, max, min, PI, sin, smooth } from '../util/math.js';
 import { phone } from '../env.js';
 import { lines, ROAD } from '../maps/course.js';
-import { EDGE } from '../maps/festival.js';
+import { EDGE, PLAZAS } from '../maps/festival.js';
 import { awayAt, land, landAt } from '../maps/land.js';
 import { mat } from './materials.js';
 
@@ -44,14 +44,15 @@ function ribbon(line, from, to, lift) {
   const rows = Math.round((to - from) / ROW) + 1, n = ACROSS.length, count = rows * n, pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), ds = new Float32Array(count * 2), dir = new Int16Array(count * 4), thin = new Uint8Array(count), idx = [];
   const near = [];
   for (let r = 0, i = 0; r < rows; r++) {
-    const s = min(from + r * ROW, to), q = floor(s) % line.L, x = line.X[q], z = line.Z[q], c = cos(line.A[q]), e = sin(line.A[q]);
+    const s = min(from + r * ROW, to), q = line.open ? min(floor(s), line.L - 1) : floor(s) % line.L, x = line.X[q], z = line.Z[q], c = cos(line.A[q]), e = sin(line.A[q]);
     let away = 1e9; for (const o of land.crossings) away = min(away, hypot(o.x - x, o.z - z) - o.r);
     near.push(away);
     const soft = (line.loose ?? []).reduce((g, [a, b]) => max(g, smooth(a - 3, a + 3, s) * smooth(b + 3, b - 3, s)), 0) * smooth(-2, 4, away);
     for (const d of ACROSS) {
       const px = x + c * d, pz = z + e * d;
       pos[i * 3] = px; pos[i * 3 + 1] = landAt(px, pz) + lift; pos[i * 3 + 2] = pz; slope(px, pz, nor, i * 3);
-      ds[i * 2] = d; ds[i * 2 + 1] = s; dir[i * 4] = c * 32767; dir[i * 4 + 1] = e * 32767; dir[i * 4 + 2] = clamp(line.K[q] * 60, -1, 1) * 32767; dir[i * 4 + 3] = 0.5 * smooth(6, 1, away) * 32767;
+      ds[i * 2] = d; ds[i * 2 + 1] = s + 100;                  // 100: only the race that runs has a start line, see gate()
+      dir[i * 4] = c * 32767; dir[i * 4 + 1] = e * 32767; dir[i * 4 + 2] = clamp(line.K[q] * 60, -1, 1) * 32767; dir[i * 4 + 3] = 0.5 * smooth(6, 1, away) * 32767;
       thin[i] = soft * 255; i++;
     }
   }
@@ -60,10 +61,11 @@ function ribbon(line, from, to, lift) {
   return dress(pos, nor, new THREE.BufferAttribute(ds, 2), new THREE.BufferAttribute(dir, 4, true), new THREE.BufferAttribute(thin, 1, true), new THREE.BufferAttribute(new Uint16Array(idx), 1));
 }
 /** The round tarmac of a crossing. */
-function round({ x, z, r, roads }, lift) {
+function round({ x, z, r }, lift) {
   const N = 120, RINGS = [0, 6, r - 2.5, r - 0.5, r, r + 0.4, r + 2.1], SIDE = [3, 3, 3, 5, 5.5, 5.9, 7.6], count = RINGS.length * (N + 1), pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), ds = new Float32Array(count * 2), dir = new Int16Array(count * 4), idx = [];
-  // Is this place on one of the two roads?
-  const onRoad = (px, pz) => roads.some(([id, s]) => { const l = lines[id]; for (let i = -24; i <= 24; i += 1) { const q = (s + i + l.L) % l.L; if (hypot(l.X[q] - px, l.Z[q] - pz) < ROAD - 0.1) return true; } return false; });
+  // Is this place on a road?
+  const spots = []; for (const l of Object.values(lines)) for (let i = 0; i < l.L; i++) if (hypot(l.X[i] - x, l.Z[i] - z) < r + 10) spots.push([l.X[i], l.Z[i]]);
+  const onRoad = (px, pz) => spots.some(([a, b]) => hypot(a - px, b - pz) < ROAD - 0.1);
   RINGS.forEach((R, j) => { for (let k = 0; k <= N; k++) {
     const a = k / N * 2 * PI, px = x + cos(a) * R, pz = z + sin(a) * R, i = j * (N + 1) + k;
     pos[i * 3] = px; pos[i * 3 + 1] = landAt(px, pz) + lift; pos[i * 3 + 2] = pz; slope(px, pz, nor, i * 3);
@@ -82,7 +84,8 @@ export function buildOpenGround() {
     tiles.push({ x, z, kept, mesh: add(kept[last], mat.snow), level: last });
   }
   Object.values(lines).forEach((line, n) => { for (let s = 0; s < line.L; s += LONG) { const g = ribbon(line, s, min(s + LONG, line.L), 0.03 - n * 0.005); if (g) add(g, mat.road); } });
-  for (const c of land.crossings) add(round(c, 0.045), mat.crossing);
+  for (const line of land.spurs) for (let s = 0; s < line.L; s += LONG) add(ribbon(line, s, min(s + LONG, line.L), 0.03), mat.road);
+  for (const c of [...land.crossings, ...PLAZAS]) add(round(c, 0.045), mat.crossing);
   group.lift = () => {};
   let first = true;
   /** Finer tiles near a place. Only one is made for a picture, so nothing ever stops. */

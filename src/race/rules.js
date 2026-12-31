@@ -1,7 +1,7 @@
 // The race: countdown, laps, places, finish and the cup.
 import { floor } from '../util/math.js';
 import { $ } from '../env.js';
-import { mapOf, MAPS } from '../maps/data.js';
+import { CUP, mapOf } from '../maps/data.js';
 import { LOOP, M } from '../maps/course.js';
 import { rivals } from '../cars/specs.js';
 import { race, online, picked, store, auto, physics, sky_ } from '../state.js';
@@ -86,7 +86,7 @@ export function start() {
   if (online.room) race.event = null;
   if (race.event) setMap(race.event.map, true);
   else if (!online.room) {
-    if (picked.mode === 'cup') { race.cup ??= { round: 0, points: [0, 0, 0, 0] }; setMap(MAPS[race.cup.round].id, true); }
+    if (picked.mode === 'cup') { race.cup ??= { round: 0, points: [0, 0, 0, 0] }; setMap(CUP[race.cup.round].id, true); }
     else { race.cup = null; setMap(picked.map, true); }
   } else setMap(online.room.map, true);
   lineUp();

@@ -1,6 +1,6 @@
 // The land of an open map: heights and roads by x and z, on a grid of 2 m. No three.js, no page.
 import { abs, cos, floor, hypot, max, min, sin, smooth } from '../util/math.js';
-import { EDGE, hills, knolls } from './festival.js';
+import { EDGE, hills, knolls, PLAZAS, SPURS } from './festival.js';
 
 const CELL = 2, N = EDGE + 1, BESIDE = 48;                 // N points to a side; roads are felt this far away
 export const land = { ready: false, height: null, away: null, loose: null, crossings: [], N, CELL };
@@ -9,9 +9,10 @@ const at = (v) => (v + EDGE) / CELL;
 /** Lays the roads into the hills. `lines` are the loops, as course.js lays them. `half` is half a road's width. */
 export function raiseLand(lines, half) {
   if (land.ready) return;
+  const strips = land.spurs = SPURS.map((o) => { const all = (f) => Float64Array.from({ length: o.L }, (_, i) => f(i)); return { ...o, open: true, loose: [[-9, o.L + 9]], X: all((i) => o.x + sin(o.a) * i), Z: all((i) => o.z - cos(o.a) * i), A: all(() => o.a), K: all(() => 0) }; });
   const height = land.height = new Float32Array(N * N), away = land.away = new Float32Array(N * N).fill(BESIDE), loose = land.loose = new Uint8Array(N * N), level = new Float32Array(N * N);        // level: how high the nearest road is
-  for (const l of lines) for (let i = 0; i < l.L; i += 3) {
-    const x = l.X[i], z = l.Z[i], c = cos(l.A[i]), s = sin(l.A[i]), soft = l.loose?.some(([a, b]) => i > a && i < b) ? 1 : 0, next = (i + 1) % l.L, high = hills(x, z), rise = (hills(l.X[next], l.Z[next]) - high);
+  for (const l of [...lines, ...strips]) for (let i = 0; i < l.L; i += 3) {
+    const x = l.X[i], z = l.Z[i], c = cos(l.A[i]), s = sin(l.A[i]), soft = l.loose?.some(([a, b]) => i > a && i < b) ? 1 : 0, next = l.open ? min(i + 1, l.L - 1) : (i + 1) % l.L, high = hills(x, z), rise = (hills(l.X[next], l.Z[next]) - high);
     const x0 = max(0, floor(at(x - BESIDE))), x1 = min(N - 1, floor(at(x + BESIDE)) + 1), z0 = max(0, floor(at(z - BESIDE))), z1 = min(N - 1, floor(at(z + BESIDE)) + 1);
     for (let j = z0; j <= z1; j++) for (let k = x0; k <= x1; k++) {
       const dx = k * CELL - EDGE - x, dz = j * CELL - EDGE - z, along = dx * s - dz * c, d = abs(along) < 2.2 ? abs(dx * c + dz * s) : hypot(dx, dz), q = j * N + k;
@@ -20,10 +21,11 @@ export function raiseLand(lines, half) {
   }
   land.crossings = findCrossings(lines);
   // A round of tarmac where roads cross, so that you can turn from one into the other.
-  for (const { x, z, r } of land.crossings) for (let j = floor(at(z - 60)); j <= at(z + 60); j++) for (let k = floor(at(x - 60)); k <= at(x + 60); k++) {
+  for (const { x, z, r } of [...land.crossings, ...PLAZAS]) for (let j = floor(at(z - r - 46)); j <= at(z + r + 46); j++) for (let k = floor(at(x - r - 46)); k <= at(x + r + 46); k++) {
     const q = j * N + k, d = hypot(k * CELL - EDGE - x, j * CELL - EDGE - z);
     if (d < r + 1) loose[q] = 0;
-    away[q] = min(away[q], max(0, d - r + half));
+    const edge = max(0, d - r + half);
+    if (edge < away[q]) { away[q] = edge; level[q] = hills(k * CELL - EDGE, j * CELL - EDGE); }
   }
   for (let j = 0; j < N; j++) for (let k = 0; k < N; k++) {
     const x = k * CELL - EDGE, z = j * CELL - EDGE, q = j * N + k, d = away[q], off = smooth(half + 1.5, BESIDE - 2, d);
@@ -34,7 +36,7 @@ export function raiseLand(lines, half) {
     for (const c of land.crossings) cut *= smooth(18, 50, hypot(x - c.x, z - c.z));
     height[q] += (level[q] - height[q]) * cut;
   }
-  for (const l of lines) for (const jump of l.jumps ?? []) ramp(l, jump, half);
+  for (const l of [...lines, ...strips]) for (const jump of l.jumps ?? []) ramp(l, jump, half);
   land.ready = true;
 }
 /** Builds a ramp of 18 m with a lip, and the way down after it. */

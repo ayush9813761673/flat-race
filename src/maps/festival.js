@@ -37,3 +37,14 @@ export function hills(x, z) {
 }
 /** What is added away from the roads: knolls and hollows. */
 export const knolls = (x, z) => 9 * (fbm(x / 95 + 60, z / 95 + 60) * 2 - 0.8) * smooth(SITE.r - 20, SITE.r + 90, hypot(x - SITE.x, z - SITE.z)) + 0.5 * (fbm(x / 8 + 90, z / 8 + 90) - 0.5);
+
+/** Straight strips of gravel in the fields with a big ramp: x and z where they begin, the way they go (0 is north) and how long they are. */
+export const SPURS = [
+  { id: 'jump1', name: 'Hay field jump', x: -600, z: 130, a: 0, L: 190, jumps: [[85, 2.6]] },
+  { id: 'jump2', name: 'Meadow jump', x: 240, z: -160, a: 1.45, L: 190, jumps: [[85, 2.3]] },
+  { id: 'jump3', name: 'Ridge jump', x: 330, z: -690, a: 1.6, L: 200, jumps: [[90, 3]] },
+];
+/** Round places of tarmac. */
+export const PLAZAS = [{ id: 'plaza', name: 'Drift plaza', x: 58, z: -45, r: 50 }];
+/** What stands where on the festival ground. +x of the stage points away from its crowd. */
+export const STAGE = { x: -128, z: 0, turn: Math.PI }, WHEEL = { x: 122, z: 22, r: 20 };

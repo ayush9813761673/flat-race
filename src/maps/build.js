@@ -14,9 +14,16 @@ import { raiseMountains } from '../render/horizon.js';
 import { setWeather } from './weather.js';
 import { beamPass } from '../render/passes.js';
 
-export let world = new THREE.Group(), snow = null, lake = null;
+export let world = new THREE.Group(), snow = null, lake = null, gates = [];
 /** Clears the old map and builds a new one. */
 export function buildMap(m) {
+  if (M.open && m.open && M.look === m.look && snow) {      // the same land: only the race is another
+    setCourse(m); setWeather(m);
+    for (const g of gates) world.remove(g);
+    gates = [gate('START  ·  FINISH')];
+    marks.wipe = true; marks.todo.length = 0; beamPass.fit();
+    return;
+  }
   scene.remove(world);
   snow?.free?.();
   world.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); } else if (o.isMesh) { o.geometry.dispose(); for (const x of [o.material].flat()) if (x.map) { x.map.dispose(); x.dispose(); } } });
@@ -28,7 +35,7 @@ export function buildMap(m) {
   lake = m.lake ? buildLake() : null;
   if (lake) world.add(lake);
   furnish();
-  if (M.finish) { gate('START'); gate('FINISH', M.finish); } else gate('START  ·  FINISH');
+  gates = M.finish ? [gate('START'), gate('FINISH', M.finish)] : [gate('START  ·  FINISH')];
   raiseMountains();
   dressGround();
   paintSky();
