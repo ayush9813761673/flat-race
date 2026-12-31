@@ -123,7 +123,7 @@ export const roam = {
     e.hidden = !near || race.state !== 'go';
     if (!near) return;
     const old = stored[near.id], tell = !old ? '' : near.kind === 'race' ? `best ${old}${['st', 'nd', 'rd', 'th'][old - 1]}` : near.kind === 'trap' ? `best ${Math.round(inUnits(old / 3.6))} ${settings.units}` : near.kind === 'jump' ? `best ${Math.round(old)} m` : `best ${Math.round(old).toLocaleString('en')} points`;
-    const line = near.kind !== 'race' ? tell : online.room ? 'Races with friends start in the lobby' : state.here ? 'Enter: start the race' : tell || 'Stop in the light to race';
+    const line = near.kind !== 'race' ? tell : online.room ? 'Races with friends start in the lobby' : state.here ? phone ? 'Tap here to race' : 'Enter: start the race' : tell || 'Stop in the light to race';
     const text = `${near.name}\n${dots(starsFor(near, old))}  ${line}`;
     if (e.textContent !== text) e.textContent = text;
     e.classList.toggle('ready', !!state.here && !online.room);

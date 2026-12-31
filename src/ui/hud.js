@@ -29,16 +29,17 @@ const INK = { race: '#ff4a3a', trap: '#35c9ff', jump: '#ffb224', drift: '#d65bff
 /** The places of the festival, with their names on the big map. */
 function showPlaces(pen, at, dpr, big) {
   pen.font = `600 ${11 * dpr}px "Avenir Next", "Segoe UI", sans-serif`; pen.textBaseline = 'middle';
-  const told = [];
+  const told = big ? places().map((p) => { const [x, y] = at(p.x, p.z); return { x: x - 6 * dpr, y, w: 12 * dpr }; }) : [];     // taken room: the squares, then the names
   for (const p of places()) {
     const [x, y] = at(p.x, p.z), r = (big ? 5 : 2.8) * dpr;
     pen.beginPath(); pen.rect(x - r, y - r, 2 * r, 2 * r); pen.fillStyle = INK[p.kind]; pen.fill();
     if (!big) continue;
-    const right = x > pen.canvas.width * 0.68; pen.textAlign = right ? 'right' : 'left'; pen.fillStyle = '#fff';
-    // Not over another name: a little lower or higher until there is room.
-    const wide = pen.measureText(p.name).width, left = right ? x - 9 * dpr - wide : x + 9 * dpr, high = 13 * dpr; let at_ = y;
-    for (const by of [0, 1, -1, 2, -2, 3]) { at_ = y + by * high; if (!told.some((o) => abs(o.y - at_) < high * 0.95 && o.x < left + wide + 4 && left < o.x + o.w + 4)) break; }
-    told.push({ x: left, y: at_, w: wide }); pen.lineWidth = 3 * dpr; pen.strokeStyle = '#12283c'; pen.lineJoin = 'round'; pen.strokeText(p.name, x + (right ? -9 : 9) * dpr, at_); pen.fillText(p.name, x + (right ? -9 : 9) * dpr, at_);
+    // Not over another name: the other side, or a little lower or higher, until there is room.
+    const wide = pen.measureText(p.name).width, gap = 9 * dpr, high = 13 * dpr, sides = x > pen.canvas.width * 0.68 ? [x - gap - wide, x + gap] : [x + gap, x - gap - wide];
+    const spots = [0, 1, -1, 2, -2].flatMap((by) => sides.map((left) => ({ x: left, y: y + by * high, w: wide })));
+    const free = (o) => o.x > 4 * dpr && o.x + wide < pen.canvas.width - 4 * dpr && !told.some((q) => abs(q.y - o.y) < high * 0.95 && q.x < o.x + wide + 4 && o.x < q.x + q.w + 4);
+    const spot = spots.find(free) ?? spots[0];
+    told.push(spot); pen.textAlign = 'left'; pen.lineWidth = 3 * dpr; pen.strokeStyle = '#12283c'; pen.lineJoin = 'round'; pen.strokeText(p.name, spot.x, spot.y); pen.fillStyle = '#fff'; pen.fillText(p.name, spot.x, spot.y);
   }
 }
 /** The big map, and back. */

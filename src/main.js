@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { max, clamp, sqrt } from './util/math.js';
 import { $ } from './env.js';
 import { mapOf, MAPS } from './maps/data.js';
-import { icy, ground, road, M } from './maps/course.js';
+import { icy, ground, lines, road, M } from './maps/course.js';
 import { CARS } from './cars/specs.js';
 import { picked, online, race, auto, cam, setAuto, sky_ } from './state.js';
 import { dressed } from './maps/weather.js';
@@ -83,7 +83,7 @@ window.game = {
   jump(by) { for (const c of cars) moveTo(c, c.s + by); },
   pause(on = true) { paused = on; },
   drive(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); },
-  draw, landAt, places, detail: (p) => snow.detail(p),
+  draw, landAt, places, lines, detail: (p) => snow.detail(p),
   /** Free drive: puts your car somewhere on the map. */
   put(x, z, yaw) { Object.assign(me, { d: x, s: -z, psi: yaw, u: 0, w: 0, sim: null, truth: null, trail: null, on: null }); cam.jump = true; },
   run(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); show(); draw(); },

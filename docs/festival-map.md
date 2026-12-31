@@ -1,19 +1,20 @@
-# Plan: the festival map
+# The festival map
 
-Not built. This is the plan to agree on first. It would be a free-roam map of about 2 × 2 km with roads that cross.
+A free-roam map of 2 × 2 km with four roads that cross. This is how it is made.
 
-**Why it is a job of its own.** Everything in the game finds its place by one line: metres along the road and metres beside
-it. Laps, the computer's drivers, tire marks, the ground, the network messages and the walls all use it. Roads that cross
-need places in x and z instead.
+**Two ways to say where something is.** Races use metres along a road and metres beside it (`d`, `s`), as on every map. In
+free drive `path` is a plain line, so `d` is x and `s` is -z. `use(line)` in `src/maps/course.js` changes between them, and
+`use(null)` is the open country. So laps, records, rooms and the career work on the festival's roads without changes.
 
-| Step | What | Done when |
-|---|---|---|
-| 1 | The physics asks a "world" for height, ground and walls at (x, z). The eight maps answer through their line, as now | All tests pass, driving traces are the same as before |
-| 2 | A height map with roads pressed into it, cut into tiles of 128 m. Near tiles fine, far tiles coarse, built a little per frame | Driving across at 300 km/h never stops the picture |
-| 3 | Trees and houses per tile, tire marks in a square around the player | No more than 500 draw calls |
-| 4 | Roads as a net: the computer's drivers and events follow routes through it | Four cars finish three routes |
-| 5 | Friends drive freely in one room, messages carry x and z | Two browsers see each other everywhere |
-| 6 | The festival: a stage, lights, a drift place, jumps, and the career's events as places to drive to | |
+| Part | Where |
+|---|---|
+| Roads, hills, ramps, the plaza, places and stars | `src/maps/festival.js` |
+| Heights, with the roads pressed into them, and solid things | `src/maps/land.js` |
+| Which road is near, and which way | `src/maps/roads.js` |
+| Road help for whichever road you are on, and traffic | `src/physics/roam.js` |
+| Ground in tiles of 200 m, fine near and coarse far | `src/render/openGround.js`, grass in `src/render/meadow.js` |
+| Woods, villages, stage, big wheel, stalls | `src/maps/festivalScenery.js` |
+| Free drive: places, results, coming back from a race | `src/modes/roam.js` |
 
-**Risks.** Memory and frame rate on phones, and step 1 touches the handling. So it should start only after the handling on
-the eight maps has been approved.
+**Adding a place:** one entry in `PLACES`. **Adding a road:** one entry in `LOOPS`, plus its id in `shared/catalog.js`.
+`npm test` checks that roads are not too steep and that every car gets round.

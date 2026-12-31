@@ -121,6 +121,9 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 #visit.ready { background: #d8382b; cursor: pointer; }
 #t-road { display: none; } .roam #t-road { display: block; }
 .roam #plan { cursor: pointer; }
-.atlas #plan { width: min(440px, 88vmin); height: min(440px, 88vmin); }
+.atlas #plan { z-index: 5; width: min(440px, 88vmin); height: min(440px, 88vmin); }
 .phone #visit { bottom: auto; top: calc(64px + env(safe-area-inset-top)); font-size: 14px; padding: 7px 14px; }
-.atlas #speed, .atlas #race, .atlas #visit { display: none; }
+.atlas #note, .atlas #speed, .atlas #race, .atlas #visit, .phone.atlas #tools, .phone.atlas #touch { display: none !important; }
+.roam #plan, #visit, #tools { z-index: 4; }
+.phone.roam #race { top: calc(60px + env(safe-area-inset-top)); font-size: 0.62em; }
+.phone.roam #note { top: calc(124px + env(safe-area-inset-top)); }
