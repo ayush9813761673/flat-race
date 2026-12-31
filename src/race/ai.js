@@ -1,8 +1,8 @@
 // The driver in the cars of the computer. `all` are the cars in the race, `you` is the player's. No three.js.
 import { sin, cos, abs, clamp, min, max, sqrt, mix, exp } from '../util/math.js';
-import { M, LOOP, road, ROAD, wrap } from '../maps/course.js';
+import { M, LOOP, path, road, ROAD, wrap } from '../maps/course.js';
 import { gripOf } from '../physics/classic.js';
-import { surfaceAt, weather, weatherGrip } from '../physics/surface.js';
+import { heightAt, surfaceAt, weather, weatherGrip } from '../physics/surface.js';
 import { TUNING } from '../physics/tuning/index.js';
 import { G, helpOf, sideways } from '../physics/body.js';
 
@@ -47,10 +47,10 @@ export function pilotClassic(c, all, you, level = LEVELS.hard) {
   return { gas: c.u < speed ? level.power : 0, brake: c.u > speed + 1.5 ? clamp((c.u - speed) / 6, 0.2, 1) : 0, hand: 0, steer: clamp(want / min(u * 0.3, 19 * hold / u), -1, 1) };
 }
 
-const plans = new Map();
+const plans = new Map(), high = (s) => { const r = road(s); return heightAt(0, s, r.x, r.z); };
 /** The fastest a car can be at every metre of this map: what its tires hold in the bend, and what its brakes can still do before it. */
 export function speedPlan(id) {
-  const key = `${M.id}:${M.look}:${id}:${weather.wet.toFixed(1)}:${weather.snowy.toFixed(1)}`, known = plans.get(key);
+  const key = `${path.id ?? M.id}:${M.look}:${id}:${weather.wet.toFixed(1)}:${weather.snowy.toFixed(1)}`, known = plans.get(key);
   if (known) return known;
   const t = TUNING[id], v = new Float32Array(LOOP), holds = new Float32Array(LOOP);
   for (let s = 0; s < LOOP; s++) {
@@ -58,7 +58,9 @@ export function speedPlan(id) {
     for (const d of [-1.5, 0, 1.5]) { const q = surfaceAt(d, s); mu = min(mu, t.grip * (q.loose ? t.loose : t.tarmac) * q.mu * weatherGrip(q)); }
     for (let i = -6; i <= 6; i += 3) k += road(s + i).k / 5;
     holds[s] = mu;
-    v[s] = min(110, sqrt(mu * 0.84 * G / max(abs(k) - mu * 0.8 * t.down / t.mass, 1e-4)));
+    // Over a hilltop a car gets light, and holds less.
+    const light = M.open ? min(0, high(s + 12) + high(s - 12) - 2 * high(s)) / 144 : 0;
+    v[s] = min(110, sqrt(mu * 0.84 * G / max(abs(k) - mu * 0.8 * t.down / t.mass - mu * 0.84 * light, 1e-4)));
   }
   for (let n = 0; n < 2 * LOOP; n++) {
     const s = LOOP - 1 - n % LOOP, next = v[(s + 1) % LOOP], a = min(holds[s], t.brakes) * G * 0.66 + t.drag * next * next / t.mass;
