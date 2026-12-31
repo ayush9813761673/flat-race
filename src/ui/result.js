@@ -1,6 +1,6 @@
 // The list after a race.
 import { $ } from '../env.js';
-import { MAPS } from '../maps/data.js';
+import { CUP } from '../maps/data.js';
 import { race } from '../state.js';
 import { mode } from '../modes/index.js';
 import { filmed } from '../modes/replay.js';
@@ -10,7 +10,7 @@ import { seatOf } from '../net/cars.js';
 
 /** The list of who came when, and what comes next. */
 export function showResult() {
-  const list = racers().sort((a, b) => placeOf(a) - placeOf(b)), cup = race.cup, over = cup && cup.round >= MAPS.length;
+  const list = racers().sort((a, b) => placeOf(a) - placeOf(b)), cup = race.cup, over = cup && cup.round >= CUP.length;
   if (cup) list.sort((a, b) => cup.points[seatOf(b)] - cup.points[seatOf(a)]);
   $('places').replaceChildren(...list.map((c) => {
     const li = document.createElement('li'), note = document.createElement('span');
@@ -20,7 +20,8 @@ export function showResult() {
     li.append(note);
     return li;
   }));
-  if (cup) $('say').textContent = over ? `The cup is over. You came ${nth(1 + list.indexOf(me))} with ${cup.points[seatOf(me)]} points.` : `Race ${cup.round} of ${MAPS.length}: you came ${nth(placeOf(me))}. Next: ${MAPS[cup.round].name}.`;
+  if (cup) $('say').textContent = over ? `The cup is over. You came ${nth(1 + list.indexOf(me))} with ${cup.points[seatOf(me)]} points.` : `Race ${cup.round} of ${CUP.length}: you came ${nth(placeOf(me))}. Next: ${CUP[cup.round].name}.`;
   $('watch').hidden = !filmed();
+  $('home').textContent = race.visit ? 'Back to the festival' : 'Menu';
   $('again').textContent = over ? 'New cup' : cup ? 'Next race' : 'Race again';
 }

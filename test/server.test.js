@@ -290,3 +290,43 @@ test('checkpoint rush: nobody gets further than a car can drive', async (t) => {
   b.say({ t: 'done', seat: 1, time: 50, score: 1800 });
   assert.equal((await a.next((m) => m.t === 'done')).score, 1800);
 });
+
+test('free drive: a car can be anywhere on the map, friends drop in, and only the host ends it', async (t) => {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create', car: 'super' });
+  const { code } = await a.next((m) => m.t === 'room');
+  a.say({ t: 'set', map: 'ring', laps: 1, mode: 'roam' });
+  a.say({ t: 'start' });
+  await a.next((m) => m.t === 'go');
+  b.say({ t: 'join', code, car: 'nonsense' });                      // the drive is on: Bo is let in at once
+  await b.next((m) => m.t === 'go');
+  const room = server.rooms.get(code);
+  assert.deepEqual([...room.racing], [0, 1]);
+  a.say({ t: 'cars', c: [[0, 5000, 0, 0, 20, 0, 0]] });             // off the map
+  a.say({ t: 'cars', c: [[1, 0, 0, 0, 20, 0, 0]] });                // not Ana's car
+  a.say({ t: 'cars', c: [[0, -800, -900, 0, 20, 0, 0]] });
+  assert.deepEqual((await b.next((m) => m.t === 'cars')).c[0].slice(0, 3), [0, -800, -900]);
+  a.say({ t: 'done', seat: 0, time: 60 });                          // there is nothing to finish
+  b.say({ t: 'end' });
+  await quiet();
+  assert.equal(room.state, 'race'); assert.equal(room.done.size, 0);
+  a.say({ t: 'end' });
+  await b.next((m) => m.t === 'room' && m.state === 'lobby');
+});
+
+test('a race on the festival roads lets cars off the road, but no further than that', async (t) => {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code });
+  a.say({ t: 'set', map: 'hill', laps: 1, mode: 'race' });
+  await b.next((m) => m.t === 'room' && m.map === 'hill');
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  server.rooms.get(code).goAt = Date.now() - 10_000;
+  a.say({ t: 'cars', c: [[0, 200, 50, 0, 20, 0, 0]] });
+  a.say({ t: 'cars', c: [[0, 40, 51, 0, 20, 0, 0]] });
+  assert.equal((await b.next((m) => m.t === 'cars')).c[0][1], 40);
+});

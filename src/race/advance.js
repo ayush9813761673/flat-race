@@ -2,13 +2,16 @@
 import { clamp, max } from '../util/math.js';
 import { camera } from '../render/renderer.js';
 import { snowUniforms } from '../render/groundShader.js';
-import { detailPlants } from '../maps/plants.js';
+import { detailPlants, reach } from '../maps/plants.js';
 import { seaTime } from '../render/propMaterials.js';
 import { snow } from '../maps/build.js';
+import { moveMeadow } from '../render/meadow.js';
 import { physics, race } from '../state.js';
 import { mode } from '../modes/index.js';
 import { playOn, record } from '../modes/replay.js';
-import { cars, racers } from '../cars/cars.js';
+import { cars, me, racers } from '../cars/cars.js';
+import { M, road } from '../maps/course.js';
+import { followMarks } from '../render/marks.js';
 import { STEP, remember, toShown, toTruth } from '../physics/world.js';
 import { pose } from '../cars/pose.js';
 import { spray, throwSnow } from '../render/spray.js';
@@ -35,7 +38,8 @@ function move(dt) {
 /** Moves the whole game on by dt seconds. */
 export function advance(dt) {
   move(dt);
-  cars.forEach((c, i) => { if (c.out) { snowUniforms.uCars.value[i].set(9999, 0, 0); return; } pose(c, dt); snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
+  cars.forEach((c, i) => { if (c.out) { snowUniforms.uCars.value[i].set(9999, 0, 0); return; } pose(c, dt); if (M.open) snowUniforms.uCars.value[i].set(c.root.position.x, -c.root.position.z, road(c.s).a + c.psi); else snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
+  followMarks(me.root.position.x, me.root.position.z);
   mode().picture?.(dt);
   record(dt);
   for (const c of racers()) {
@@ -48,7 +52,7 @@ export function advance(dt) {
   seaTime.value += dt;
   for (const c of cars) throwSnow(c, dt);
   follow(dt);
-  snow.detail(camera.position); detailPlants(camera.position);
+  snow.detail(camera.position); detailPlants(camera.position); if (M.open) moveMeadow(camera.position, reach.grass > 0);
   aimSun();
   aimBeams();
   view_.dt += dt;

@@ -1,7 +1,7 @@
 // Puts the model of a car where the car is.
 import * as THREE from 'three';
 import { sin, cos, min, abs, clamp } from '../util/math.js';
-import { road, firm, M, lakeAt, ROAD } from '../maps/course.js';
+import { beside, road, firm, M, lakeAt, ROAD } from '../maps/course.js';
 import { addMark } from '../render/marks.js';
 import { snowUniforms } from '../render/groundShader.js';
 
@@ -15,8 +15,8 @@ export function pose(c, dt) {
   // In the snow every wheel presses its mark, wider when the car slides and deeper beside the road. Tarmac only keeps the rubber of a slide.
   c.trail ??= at;
   c.trail = at.map(([d, s], i) => {
-    const [d0, s0] = c.trail[i], half = c.spec.tw * 0.46 + min(abs(c.w) * 0.012, 0.09), beside = abs(d) > ROAD + 0.2;
-    const press = M.snow ? clamp(0.72 + abs(c.w) * 0.03 + (abs(d) > ROAD ? 0.28 : 0), 0, 1) : beside ? 0.8 : clamp(((c.slip ?? 0) - 1.6) * 0.32, 0, 0.9);
+    const [d0, s0] = c.trail[i], half = c.spec.tw * 0.46 + min(abs(c.w) * 0.012, 0.09), off = beside(d, s);
+    const press = M.snow ? clamp(0.72 + abs(c.w) * 0.03 + (abs(d) > ROAD ? 0.28 : 0), 0, 1) : off ? 0.8 : clamp(((c.slip ?? 0) - 1.6) * 0.32, 0, 0.9);
     return addMark(d0, s0, d, s, half, press) ? [d, s] : [d0, s0];
   });
   const nose = (h[0] + h[1] - h[2] - h[3]) / 2, side = (h[1] + h[3] - h[0] - h[2]) / 2;
@@ -53,8 +53,8 @@ function poseBody(c, dt) {
     w.turn.position.y = tire + clamp(travel[i], -0.16, 0.14);
     w.spin.rotation.x -= clamp(spin[i], -90, 90) * dt;       // faster than this the eye sees nothing but a blur
     if (!on.touch || !last) { c.trail[i] = on.touch ? [d, s] : null; return; }
-    const beside = abs(d) > ROAD + 0.2, slide = on.slide, half = tw * 0.46 + min(abs(b.w) * 0.012, 0.09);
-    const press = M.snow ? clamp(0.7 + slide * 0.03 + (abs(d) > ROAD ? 0.28 : 0), 0, 1) : beside || on.surface.loose ? 0.8 : clamp((slide - 1.4) * 0.16, 0, 0.9) * min(on.load / on.rated, 1.2);
+    const off = !M.open && abs(d) > ROAD + 0.2, slide = on.slide, half = tw * 0.46 + min(abs(b.w) * 0.012, 0.09);
+    const press = M.snow ? clamp(0.7 + slide * 0.03 + (abs(d) > ROAD ? 0.28 : 0), 0, 1) : off || on.surface.loose ? 0.8 : clamp((slide - 1.4) * 0.16, 0, 0.9) * min(on.load / on.rated, 1.2);
     if (addMark(last[0], last[1], d, s, half, press)) c.trail[i] = [d, s];
   });
 }

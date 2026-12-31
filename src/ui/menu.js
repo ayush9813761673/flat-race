@@ -1,7 +1,7 @@
 // Picking a map, a car, laps and the kind of race.
 import { clamp } from '../util/math.js';
 import { $, phone } from '../env.js';
-import { mapOf, MAPS } from '../maps/data.js';
+import { CUP, mapOf, MAPS } from '../maps/data.js';
 import { carOf, CARS } from '../cars/specs.js';
 import { online, picked, store, race, inUnits, physics, settings, sky_ } from '../state.js';
 import { topSpeed } from '../physics/drivetrain.js';
@@ -15,22 +15,23 @@ import { mode, MODES } from '../modes/index.js';
 import { inCareer, openCareer } from '../modes/career.js';
 import { play } from '../modes/replay.js';
 import { TIME_NAMES, WEATHER_NAMES } from '../maps/weather.js';
-import { LAPS, MODES as ALL, ROOM_MODES, TIMES, WEATHERS } from '../../shared/catalog.js';
+import { M } from '../maps/course.js';
+import { LAPS, OPEN, MODES as ALL, ROOM_MODES, TIMES, WEATHERS } from '../../shared/catalog.js';
 
 const kindOf = () => mode();
 /** Shows what is picked: place, car, laps and kind of race. With friends, the host picks the place and the laps. */
 export function showPick() {
   const r = online.room, host = !r || r.host === r.seat && r.state === 'lobby', map = mapOf(r?.map ?? picked.map), car = carOf(picked.car), laps = r?.laps ?? picked.laps, best = store.get(bestKey(map.id));
-  const cup = !r && picked.mode === 'cup';
-  $('mapname').textContent = cup ? 'All six maps' : map.name;
-  $('mapabout').textContent = cup ? 'One race on each, points for every place' : map.about + (best && !r && !kindOf().endless ? `. Your best lap: ${clockText(best.time)}` : '');
+  const cup = !r && picked.mode === 'cup', free = MODES[r?.mode ?? picked.mode].free;
+  $('mapname').textContent = cup ? `All ${CUP.length} maps` : free ? 'Festival' : map.name;
+  $('mapabout').textContent = cup ? 'One race on each, points for every place' : free ? 'Two by two kilometres of open country, all yours' : map.about + (best && !r && !kindOf().endless ? `. Your best lap: ${clockText(best.time)}` : '');
   $('carname').textContent = car.name;
   $('carkind').textContent = car.kind;
   const bar = (id, v) => { $(id).style.setProperty('--v', clamp(v, 0.08, 1)); };
   const top = physics() === 'classic' ? car.top * 0.95 : topSpeed(TUNING[car.id]);
   bar('b-speed', top / 102); bar('b-pull', (car.pull - 6) / 12.5); bar('b-grip', (car.grip - 0.7) / 0.6); bar('b-dirt', (car.dirt - 0.5) / 0.5);
   $('b-speed').lastChild.textContent = `${Math.round(inUnits(top))} ${settings.units}`;
-  for (const b of $('place').querySelectorAll('button')) b.disabled = !host || cup;
+  for (const b of $('place').querySelectorAll('button')) b.disabled = !host || cup || !!free;
   for (const b of $('laps').children) { b.disabled = !host; b.setAttribute('aria-pressed', +b.value === laps); }
   for (const [box, now] of [['weather', sky_()[0]], ['time', sky_()[1]]]) for (const b of $(box).children) { b.disabled = !host; b.setAttribute('aria-pressed', b.value === now); }
   const kind = r ? MODES[r.mode] : MODES[picked.mode], career = !r && picked.mode === 'career';
@@ -38,7 +39,7 @@ export function showPick() {
   for (const b of document.querySelectorAll('[data-mode]')) b.disabled = !host;
   $('laps').parentElement.hidden = !!kind.endless || career || !!mapOf(r?.map ?? picked.map).finish;
   for (const id of ['place', 'carturn', 'bars', 'skyrow', 'timerow']) $(id).hidden = career;
-  if (race.state === 'ready' || !$('go').disabled) $('go').textContent = career ? 'Open career' : 'Race';
+  if (race.state === 'ready' || !$('go').disabled) $('go').textContent = career ? 'Open career' : free ? 'Drive' : 'Race';
 }
 export function pick(change) {
   const r = online.room;
@@ -47,11 +48,11 @@ export function pick(change) {
   store.set('picked', picked);
   if (!r) {
     endMode();
-    race.cup = race.event = null;
+    race.cup = race.event = race.visit = null;
     if (race.state === 'done') { race.state = 'ready'; toGrid(); }
     lineUp();
     for (const c of cars) c.root.visible = !c.out;
-    setMap(picked.map);
+    setMap(MODES[picked.mode].free ? M.open ? M.id : OPEN[0] : picked.map);
   }
   showPick();
 }
@@ -68,6 +69,6 @@ export function goWide() {
   if (!phone || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
   document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => window.screen.orientation?.lock?.('landscape')).catch(() => {});
 }
-$('go').onclick = $('again').onclick = () => { if (inCareer() && !race.event) return openCareer(); wakeSound(); goWide(); if (race.cup?.round >= MAPS.length) race.cup = null; start(); };
+$('go').onclick = $('again').onclick = () => { if (inCareer() && !race.event) return openCareer(); wakeSound(); goWide(); if (race.cup?.round >= CUP.length) race.cup = null; start(); };
 $('home').onclick = quit;
 $('watch').onclick = play;

@@ -1,14 +1,15 @@
 // The driver in the cars of the computer. `all` are the cars in the race, `you` is the player's. No three.js.
-import { sin, cos, abs, clamp, min, max, sqrt, mix, exp } from '../util/math.js';
-import { M, LOOP, road, ROAD, wrap } from '../maps/course.js';
+import { sin, cos, abs, clamp, min, max, sqrt, hypot, mix, exp } from '../util/math.js';
+import { M, LOOP, path, road, ROAD, wrap } from '../maps/course.js';
 import { gripOf } from '../physics/classic.js';
-import { surfaceAt, weather, weatherGrip } from '../physics/surface.js';
+import { heightAt, surfaceAt, weather, weatherGrip } from '../physics/surface.js';
 import { TUNING } from '../physics/tuning/index.js';
 import { G, helpOf, sideways } from '../physics/body.js';
 
 /** The part of the road this driver wants, and how it goes round others. */
 function laneOf(c, far, all) {
   const inner = ROAD - 1.4;
+  if (c.cruise) return all.some((o) => o !== c && o.s > c.s && o.s - c.s < 26 && abs(o.d - 2.8) < 2.4 && o.u < 3) ? -1.6 : 2.8;      // traffic keeps to the right, and goes round who stands there
   let lane = clamp(c.grid.d * 0.8 + road(c.s + far).k * 90, -inner, inner);
   for (const o of all) if (o !== c && !o.gone && o.s > c.s && o.s - c.s < 22 && abs(o.d - lane) < 2 && o.u < c.u + 1) lane = o.d > 0 ? o.d - 3 : o.d + 3;
   return c.done ? c.grid.d : clamp(lane, -inner, inner);
@@ -47,21 +48,29 @@ export function pilotClassic(c, all, you, level = LEVELS.hard) {
   return { gas: c.u < speed ? level.power : 0, brake: c.u > speed + 1.5 ? clamp((c.u - speed) / 6, 0.2, 1) : 0, hand: 0, steer: clamp(want / min(u * 0.3, 19 * hold / u), -1, 1) };
 }
 
-const plans = new Map();
+const plans = new Map(), high = (s) => { const r = road(s); return heightAt(0, s, r.x, r.z); };
 /** The fastest a car can be at every metre of this map: what its tires hold in the bend, and what its brakes can still do before it. */
 export function speedPlan(id) {
-  const key = `${M.id}:${M.look}:${id}:${weather.wet.toFixed(1)}:${weather.snowy.toFixed(1)}`, known = plans.get(key);
+  const key = `${path.id ?? M.id}:${M.look}:${id}:${weather.wet.toFixed(1)}:${weather.snowy.toFixed(1)}`, known = plans.get(key);
   if (known) return known;
-  const t = TUNING[id], v = new Float32Array(LOOP), holds = new Float32Array(LOOP);
+  const t = TUNING[id], v = new Float32Array(LOOP), holds = new Float32Array(LOOP), bend = new Float32Array(LOOP), down = new Float32Array(LOOP);
   for (let s = 0; s < LOOP; s++) {
     let mu = 9, k = 0;
     for (const d of [-1.5, 0, 1.5]) { const q = surfaceAt(d, s); mu = min(mu, t.grip * (q.loose ? t.loose : t.tarmac) * q.mu * weatherGrip(q)); }
     for (let i = -6; i <= 6; i += 3) k += road(s + i).k / 5;
     holds[s] = mu;
-    v[s] = min(110, sqrt(mu * 0.84 * G / max(abs(k) - mu * 0.8 * t.down / t.mass, 1e-4)));
+    // Over a hilltop a car gets light, and holds less.
+    const light = M.open ? min(0, high(s + 12) + high(s - 12) - 2 * high(s)) / 144 : 0;
+    bend[s] = abs(k); down[s] = M.open ? (high(s) - high(s + 10)) / 10 : 0;
+    // Grip is shared: what pushes the car against the air is missing in the bend. Snow and gravel on hills show it, flat tarmac hardly.
+    const need = M.open ? hypot(k, t.drag / t.mass) : abs(k);
+    v[s] = min(110, sqrt(mu * 0.84 * G / max(need - mu * 0.8 * t.down / t.mass - mu * 0.84 * light, 1e-4)));
   }
   for (let n = 0; n < 2 * LOOP; n++) {
-    const s = LOOP - 1 - n % LOOP, next = v[(s + 1) % LOOP], a = min(holds[s], t.brakes) * G * 0.66 + t.drag * next * next / t.mass;
+    const s = LOOP - 1 - n % LOOP, next = v[(s + 1) % LOOP], air = t.drag * next * next / t.mass;
+    // Brakes too get only what the bend leaves over, and downhill the car pushes on.
+    const left = M.open ? sqrt(max(0.06, 1 - (next * next * bend[s] / (holds[s] * G + holds[s] * 0.8 * t.down * next * next / t.mass)) ** 2)) : 1;
+    const a = max(min(holds[s], t.brakes) * G * 0.66 * left + air - G * down[s], 0.4);
     v[s] = min(v[s], sqrt(next * next + 2 * a));
   }
   plans.set(key, v);
@@ -75,6 +84,7 @@ export function pilot(c, all, you, level = LEVELS.hard) {
   const dx = q.x + cos(q.a) * lane - r.x - cos(r.a) * c.d, dz = q.z + sin(q.a) * lane - r.z - sin(r.a) * c.d, yaw = r.a + c.psi;
   const right = dx * cos(yaw) + dz * sin(yaw), ahead = dx * sin(yaw) - dz * cos(yaw), k = 2 * right / max(dx * dx + dz * dz, 9);
   if (c.done) speed = min(speed, 22);
+  if (c.cruise) { speed = min(speed, c.cruise); for (const o of all) if (o !== c && o.s > c.s && o.s - c.s < 7 + v * 1.3 && abs(o.d - c.d) < 2.3) speed = min(speed, max(o.u - 1, o.u < 3 && abs(c.d) < 2 ? 5 : 0)); }
   if (abs(c.d) > ROAD) speed = min(speed, 30);              // on the grass, gently back
   let angle = Math.atan(2 * t.axle * k) + k * v * v / G * 0.035 + clamp(Math.atan2(c.w, max(v, 6)), -0.5, 0.5) * 0.7;
   if (ahead < 0) angle = clamp(right, -1, 1) * t.lock;
@@ -82,5 +92,7 @@ export function pilot(c, all, you, level = LEVELS.hard) {
   // Turned round or against a wall: backwards for a moment.
   c.stuck = c.u < 1.5 && !c.done ? c.stuck + 1 / 60 : max(0, c.stuck - 1 / 20);
   if (c.stuck > 1.2 && c.stuck < 3) return { gas: 0, brake: 1, hand: 0, steer: 0, angle: b.gear < 0 ? -clamp(right, -1, 1) * t.lock : angle };
-  return { gas: over < 0 ? clamp(-over / 1.5, 0.15, 1) * level.power : 0, brake: over > 0.6 ? clamp(over / 5, 0.1, 1) : 0, hand: 0, steer: 0, angle };
+  // On hills and gravel: sliding sideways, it eases off both pedals until the tires hold again.
+  const calm = M.open ? clamp(1 - (abs(c.w) - 2) / 3, 0.15, 1) : 1;
+  return { gas: over < 0 ? clamp(-over / 1.5, 0.15, 1) * level.power * calm : 0, brake: over > 0.6 ? clamp(over / 5, 0.1, 1) * max(calm, 0.35) : 0, hand: 0, steer: 0, angle };
 }

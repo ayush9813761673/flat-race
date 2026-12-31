@@ -9,6 +9,8 @@ import { toMenu } from '../net/room.js';
 import { showLobby } from './friends.js';
 import { showPick } from './menu.js';
 import { openPhoto, photo } from '../modes/photo.js';
+import { roaming } from '../modes/roam.js';
+import { start } from '../race/rules.js';
 
 /** Shows one page of the card, with a line of text above it. */
 export function view(name, text) {
@@ -37,7 +39,8 @@ export async function act(from, work) {
 export function quit() {
   if (photo.on) return openPhoto(false);
   if (race.state === 'replay') return stopPlay();
-  if (online.room) return say({ t: 'leave' });
+  if (online.room) return say({ t: roaming() && online.room.host === online.room.seat ? 'end' : 'leave' });
+  if (race.visit) { race.visit = null; return start(); }     // back to where the race was found
   const back = race.event;
   toMenu();
   if (back) openCareer(); else view('home', HOME);

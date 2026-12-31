@@ -9,6 +9,8 @@ export const col = (hex) => new THREE.Color(hex);
 export const matte = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 1, metalness: 0, ...more });
 export const mat = {
   snow: matte('#ffffff'),
+  road: matte('#ffffff', { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }),            // the roads of an open map, over its land
+  crossing: matte('#ffffff', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }),
   ice: matte('#b9d9ec'),
   tree: matte('#ffffff', { vertexColors: true, flatShading: true }),
   leaf: matte('#ffffff', { vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.75, map: leafPic }),

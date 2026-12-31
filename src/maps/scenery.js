@@ -2,16 +2,18 @@
 import * as THREE from 'three';
 import { floor, dice, mix, abs, sin, cos, sign, PI } from '../util/math.js';
 import { phone } from '../env.js';
-import { ground, road, wrap, LOOP, ROAD, roomAt, lakeAt, seaside, M, path } from './course.js';
+import { ground, road, wrap, LOOP, ROAD, roomAt, lakeAt, pieceOf, plainly, seaside, TILE, M, path } from './course.js';
 import { place } from './place.js';
 import { mat, col, matte } from '../render/materials.js';
 import { shape, cube } from './shapes.js';
 import { world } from './build.js';
-import { clearPlants, growPlants, isPlant } from './plants.js';
+import { clearPlants, growPlants, isPlant, small } from './plants.js';
+import { furnishFestival } from './festivalScenery.js';
 
 export const props = [];     // { mesh, list: [{ d, s, up, turn, size: [x, y, z] }] }
 /** Puts every tree, rock and pole on the ground. Call it again when ground() changes. */
-export function seatProps() {
+export function seatProps() { plainly(seat); }
+function seat() {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), z = new THREE.Vector3(), v = new THREE.Vector3(), r = new THREE.Quaternion(), material = (o) => o.material;
   for (const { mesh, list } of props) {
     list.forEach((o, i) => {
@@ -39,17 +41,20 @@ export function seatProps() {
     mesh.computeBoundingSphere();
   }
 }
+// Open maps: how many metres away these are still drawn.
+const SEEN = { stick: 260, person: 420, fan: 420, stone: 420, hay: 480, flag: 480, lantern: 480, parked: 520, tires: 480, rampside: 560, stall: 700, tent: 700, board: 700, tower: 800, cabin: 1000, house: 1100 };
 /** Adds a list of things, in pieces of 250 m so that only the ones in the picture are drawn. */
-function addProps(name, material, all, quiet) {
+export function addProps(name, material, all, quiet) {
   const parts = new Map(), group = new THREE.Group();
   if (!all.length) return group;
   if (isPlant(name) || name === 'grass') { growPlants(name, mat.leaf, all, (mesh, list) => { props.push({ mesh, list }); group.add(mesh); }); world.add(group); return group; }
-  for (const o of all) { const k = floor(wrap(o.s) / 250); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }
-  for (const list of parts.values()) {
+  for (const o of all) { const k = pieceOf(o.on ?? o, 250); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }
+  for (const [k, list] of parts) {
     const mesh = new THREE.InstancedMesh(shape(name), material, list.length);
     if (list[0].color) list.forEach((o, i) => mesh.setColorAt(i, o.color));
     mesh.castShadow = !quiet; mesh.receiveShadow = true;
     props.push({ mesh, list });
+    if (M.open && SEEN[name]) small.push({ mesh, reach: SEEN[name], x: (floor(k / 100) + 0.5) * TILE - 1200, z: 1200 - (k % 100 + 0.5) * TILE });
     group.add(mesh);
   }
   world.add(group);
@@ -58,6 +63,7 @@ function addProps(name, material, all, quiet) {
 
 /** Everything that stands beside the road of this map. */
 export function furnish() {
+  if (M.open) { props.lumps = null; clearPlants(); return plainly(furnishFestival); }
   const rnd = dice(42), many = phone ? 0.5 : 1, either = () => (rnd() < 0.5 ? -1 : 1), gray = (v) => new THREE.Color().setScalar(v), pick = (list) => list[floor(rnd() * list.length)];
   /** n things between two distances from the road, as long as there is ground. `make` gets the place and returns the thing. */
   const scatter = (n, from, to, power, make, test = () => true) => {
@@ -305,8 +311,16 @@ export function gate(word, s = 0) {
   const beam = new THREE.Mesh(cube(wide * 2 + 0.3, 1.6, 0.3), [red, red, red, red, print, print]);
   beam.position.y = 6;
   g.add(beam);
+  if (M.open) {                                            // the line itself, over whatever road this is
+    const p = document.createElement('canvas'), y = p.getContext('2d'); p.width = 32; p.height = 4;
+    for (let i = 0; i < 128; i++) { y.fillStyle = (i % 32 + (i >> 5)) % 2 ? '#e8e8e4' : '#1a1c1f'; y.fillRect(i % 32, i >> 5, 1, 1); }
+    const pic = new THREE.CanvasTexture(p); pic.colorSpace = THREE.SRGBColorSpace; pic.magFilter = THREE.NearestFilter; pic.anisotropy = 8;
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(2 * ROAD - 0.6, 1.4).rotateX(-PI / 2).translate(0, 0.075, 0), matte('#ffffff', { map: pic, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -20 }));
+    line.receiveShadow = true; g.add(line);
+  }
   place(0, s + 1, 0, g.position);
   g.rotation.y = -road(s + 1).a;
   g.traverse((o) => { o.castShadow = true; });
   world.add(g);
+  return g;
 }

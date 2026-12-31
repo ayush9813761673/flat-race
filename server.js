@@ -13,7 +13,7 @@ import http from 'node:http';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
-import { MAPS, FINISH, CARS, LAPS, HANDLING, TIMES, WEATHERS, ROOM_MODES, ENDLESS } from './shared/catalog.js';
+import { MAPS, OPEN, FINISH, CARS, LAPS, HANDLING, TIMES, WEATHERS, ROOM_MODES, ENDLESS } from './shared/catalog.js';
 
 const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
 /** The files of the game. Only plain names in these folders are handed out, so nobody can walk to another one. */
@@ -181,7 +181,10 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
     p.room = room;
     if (!room.players.size) room.host = p.seat;
     room.players.set(p.seat, p);
+    const joins = room.state === 'race' && free(room);      // free drive: a friend can drop in at any time
+    if (joins) room.racing.add(p.seat);
     news(room);
+    if (joins) tell(p.ws, { t: 'go' });
   }
   function leave(p) {
     const room = p.room;
@@ -207,17 +210,21 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const inside = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
   /** May this player speak for this car? */
   const drives = (p, seat) => p.room.racing.has(p.seat) && (seat === p.seat || (p.room.host === p.seat && inside(seat, 0, SEATS - 1) && Number.isInteger(seat) && !p.room.racing.has(seat)));
+  /** Free drive: no race, places are plain x and z on the map. */
+  const free = (room) => room.mode === 'roam';
   const endless = (room) => ENDLESS.includes(room.mode);
   const goal = (room) => endless(room) ? 1e5 : FINISH[room.map] ?? MAPS[room.map] * room.laps;
   const possible = (room, s) => s <= Math.max(0, Date.now() - room.goAt + 500) / 1000 * TOP_SPEED;
 
   const talk = {
-    create(p) { leave(p); enter(p, open()); },
+    create(p, m) { leave(p); if (CARS.includes(m.car)) p.car = m.car; enter(p, open()); },
     join(p, m) {
       if (!joinIp(p.ip)) return tell(p.ws, { t: 'error', text: 'Too many tries. Wait a few minutes.' });
       const room = rooms.get(String(m.code ?? '').trim().toUpperCase());
       if (!room) return tell(p.ws, { t: 'error', text: 'There is no room with this code.' });
-      if (room !== p.room) enter(p, room);
+      if (room === p.room) return;
+      if (CARS.includes(m.car)) p.car = m.car;
+      enter(p, room);
     },
     leave(p) { leave(p); tell(p.ws, { t: 'left' }); },
     /** The host picks the map, the laps, the handling, the weather and the time of day. */
@@ -245,15 +252,19 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       room.done.clear(); room.last.clear();
       room.goAt = Date.now() + COUNTDOWN;
       clearTimeout(room.timer);
-      room.timer = setTimeout(() => lobby(room), 120_000 + (endless(room) ? 780_000 : goal(room) / 15 * 1000));
+      room.timer = setTimeout(() => lobby(room), free(room) ? 3 * 3600_000 : 120_000 + (endless(room) ? 780_000 : goal(room) / 15 * 1000));
       news(room);
       all(room, { t: 'go' });
     },
+    /** The host ends a free drive for everybody. */
+    end(p) { const room = p.room; if (room?.state === 'race' && free(room) && room.host === p.seat) lobby(room); },
     /** Where cars are: [seat, d, s, psi, u, w, steer] each, and how high above the ground if it says so. */
     cars(p, m) {
       if (p.room?.state !== 'race' || !Array.isArray(m.c) || m.c.length > SEATS) return;
-      const good = m.c.filter((c) => Array.isArray(c) && (c.length === 7 || c.length === 8 && inside(c[7], 0, 20)) && drives(p, c[0]) && inside(c[1], -16, 16) && inside(c[2], -200, goal(p.room) + 3000)
-        && inside(c[3], -100, 100) && inside(c[4], -60, 120) && inside(c[5], -60, 60) && inside(c[6], -1, 1) && possible(p.room, c[2]));
+      // On an open map a car can leave the road, in free drive it can be anywhere.
+      const wide = free(p.room) ? 1200 : OPEN.includes(p.room.map) ? 60 : 16, along = free(p.room) ? [-1200, 1200] : [-200, goal(p.room) + 3000];
+      const good = m.c.filter((c) => Array.isArray(c) && (c.length === 7 || c.length === 8 && inside(c[7], 0, 20)) && drives(p, c[0]) && inside(c[1], -wide, wide) && inside(c[2], ...along)
+        && inside(c[3], -100, 100) && inside(c[4], -60, 120) && inside(c[5], -60, 60) && inside(c[6], -1, 1) && (free(p.room) || possible(p.room, c[2])));
       for (const c of good) p.room.last.set(c[0], c[2]);
       if (good.length) all(p.room, { t: 'cars', c: good }, p);
     },
@@ -265,7 +276,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
     done(p, m) {
       const room = p.room;
       const judge = room?.mode === 'knockout' && room.host === p.seat && Number.isInteger(m.seat) && inside(m.seat, 0, SEATS - 1);       // the host says who is out
-      if (room?.state !== 'race' || !(judge || drives(p, m.seat) && room.mode !== 'knockout') || room.done.has(m.seat)) return;
+      if (room?.state !== 'race' || free(room) || !(judge || drives(p, m.seat) && room.mode !== 'knockout') || room.done.has(m.seat)) return;
       const clock = (Date.now() - room.goAt) / 1000, score = inside(m.score, 0, 1e7) ? Math.round(m.score) : 0;
       if (!inside(m.time, endless(room) ? 0 : goal(room) / TOP_SPEED, clock + 1.5) || m.time < clock - 5 || !endless(room) && !((room.last.get(m.seat) ?? 0) > goal(room) - 100)) return;
       if (room.mode === 'rush' && !possible(room, score)) return;

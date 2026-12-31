@@ -6,6 +6,8 @@ import { paintSky } from '../render/sky.js';
 import { marks } from '../render/marks.js';
 import { dressGround } from '../render/groundShader.js';
 import { buildGround } from '../render/groundStrip.js';
+import { buildOpenGround } from '../render/openGround.js';
+import { plantMeadow } from '../render/meadow.js';
 import { buildLake } from '../render/lake.js';
 import { neonPower, seaTime } from '../render/propMaterials.js';
 import { props, furnish, gate } from './scenery.js';
@@ -13,20 +15,29 @@ import { raiseMountains } from '../render/horizon.js';
 import { setWeather } from './weather.js';
 import { beamPass } from '../render/passes.js';
 
-export let world = new THREE.Group(), snow = null, lake = null;
+export let world = new THREE.Group(), snow = null, lake = null, gates = [];
 /** Clears the old map and builds a new one. */
 export function buildMap(m) {
+  if (M.open && m.open && M.look === m.look && snow) {      // the same land: only the race is another
+    setCourse(m); setWeather(m);
+    for (const g of gates) world.remove(g);
+    gates = [gate('START  ·  FINISH')];
+    marks.wipe = true; marks.todo.length = 0; beamPass.fit();
+    return;
+  }
   scene.remove(world);
+  snow?.free?.();
   world.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); } else if (o.isMesh) { o.geometry.dispose(); for (const x of [o.material].flat()) if (x.map) { x.map.dispose(); x.dispose(); } } });
   props.length = 0;
   setCourse(m);
   setWeather(m);
   scene.add(world = new THREE.Group());
-  world.add(snow = buildGround());
+  world.add(snow = M.open ? buildOpenGround() : buildGround());
   lake = m.lake ? buildLake() : null;
   if (lake) world.add(lake);
   furnish();
-  if (M.finish) { gate('START'); gate('FINISH', M.finish); } else gate('START  ·  FINISH');
+  plantMeadow(world);
+  gates = M.finish ? [gate('START'), gate('FINISH', M.finish)] : [gate('START  ·  FINISH')];
   raiseMountains();
   dressGround();
   paintSky();

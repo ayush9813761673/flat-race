@@ -3,14 +3,15 @@ import * as THREE from 'three';
 import { max, clamp, sqrt } from './util/math.js';
 import { $ } from './env.js';
 import { mapOf, MAPS } from './maps/data.js';
-import { icy, ground, road, M } from './maps/course.js';
+import { icy, ground, lines, road, M } from './maps/course.js';
 import { CARS } from './cars/specs.js';
 import { picked, online, race, auto, cam, setAuto, sky_ } from './state.js';
 import { dressed } from './maps/weather.js';
 import { place } from './maps/place.js';
 import { sharp, setSharp, renderer, scene, camera, light } from './render/renderer.js';
 import { skies } from './render/sky.js';
-import { buildMap } from './maps/build.js';
+import { buildMap, snow } from './maps/build.js';
+import { landAt } from './maps/land.js';
 import { toGrid, cars, me } from './cars/cars.js';
 import { playSound } from './audio/sound.js';
 import { nextView } from './render/camera.js';
@@ -22,13 +23,14 @@ import { advance } from './race/advance.js';
 import { moveTo } from './physics/world.js';
 import { view, HOME } from './ui/card.js';
 import { findServer } from './net/room.js';
-import { pick } from './ui/menu.js';
+import { pick, showPick } from './ui/menu.js';
 import { drawPlan, show } from './ui/hud.js';
 import { measuring, countPicture } from './ui/stats.js';
 import { photo, photoCamera } from './modes/photo.js';
 import * as modes from './modes/index.js';
 import { career } from './modes/career.js';
 import { tuned } from './modes/garage.js';
+import { places } from './modes/roam.js';
 import { play, replay } from './modes/replay.js';
 import { setUpEffects, WORDS, setWord, quality } from './ui/effects.js';
 
@@ -41,8 +43,9 @@ findServer();
 
 advance(0);
 view('home', HOME);
-$('go').textContent = 'Race';
+
 $('go').disabled = false;
+showPick();
 let paused = false, last = performance.now(), slow = 0, seen = 0, late = 0;
 /** When pictures come slower than about 45 a second: first fewer points, then the two dearest steps go off, one at a time. */
 function keepUp(dt) {
@@ -80,6 +83,8 @@ window.game = {
   jump(by) { for (const c of cars) moveTo(c, c.s + by); },
   pause(on = true) { paused = on; },
   drive(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); },
-  draw,
+  draw, landAt, places, lines, detail: (p) => snow.detail(p),
+  /** Free drive: puts your car somewhere on the map. */
+  put(x, z, yaw) { Object.assign(me, { d: x, s: -z, psi: yaw, u: 0, w: 0, sim: null, truth: null, trail: null, on: null }); cam.jump = true; },
   run(seconds) { for (let t = 0; t < seconds - 1e-6; t += 1 / 60) advance(1 / 60); show(); draw(); },
 };

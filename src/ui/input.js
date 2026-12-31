@@ -12,6 +12,8 @@ import { SURFACES } from '../physics/surface.js';
 import { openPhoto, photo } from '../modes/photo.js';
 import { play, replay } from '../modes/replay.js';
 import { inCareer } from '../modes/career.js';
+import { backToRoad, roaming, visit } from '../modes/roam.js';
+import { atlas } from './hud.js';
 import { WORDS, setWord, toggleAll } from './effects.js';
 
 export const keys = new Set(), touch = { gas: 0, brake: 0, hand: 0, steer: 0 };
@@ -43,6 +45,7 @@ export function readButtons() {
   if (asks.up) shift = 1;
   if (asks.down) shift = -1;
   if (asks.view) nextView();
+  if (asks.go && roaming()) visit();
   if (asks.menu && race.state !== 'ready') quit();
   if (asks.go && !online.room && (!inCareer() || race.event) && race.state !== 'replay' && race.state !== 'go' && race.state !== 'count' && !$('card').hidden && !$(race.state === 'done' ? 'again' : 'go').disabled) start();
 }
@@ -54,6 +57,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   wakeSound();
   keys.add(e.code);
+  if (roaming() && !photo.on) { if (e.code === 'KeyR') return backToRoad(); if (e.code === 'Enter' && visit()) return e.preventDefault(); if (e.code === 'Tab') { e.preventDefault(); return atlas(); } }
   if (!online.room && !photo.on && (!inCareer() || race.event) && race.state !== 'replay' && (e.code === 'KeyR' || (race.state === 'ready' && e.code === 'ArrowUp' && !document.querySelector('[data-view="home"]').hidden && !$('card').hidden))) start();
   if (e.code === 'KeyP') openPhoto();
   if (e.code === 'KeyC' && !photo.on) nextView();
@@ -87,6 +91,9 @@ document.body.classList.toggle('phone', phone);
   $('t-look').onclick = () => { $('words').hidden = !$('words').hidden; };
   $('t-sound').onclick = () => { wakeSound(); sound.on = !sound.on; $('t-sound').setAttribute('aria-pressed', sound.on); };
   $('t-menu').onclick = quit;
+  $('t-road').onclick = backToRoad;
+  $('visit').onclick = () => { visit(); $('visit').blur(); };
+  $('plan').onclick = () => { if (roaming()) atlas(); };
 }
 // The bar under a replay.
 $('f-slow').onclick = () => { replay.speed = replay.speed === 1 ? 0.3 : 1; $('f-slow').setAttribute('aria-pressed', replay.speed !== 1); };

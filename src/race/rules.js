@@ -1,7 +1,7 @@
 // The race: countdown, laps, places, finish and the cup.
 import { floor } from '../util/math.js';
 import { $ } from '../env.js';
-import { mapOf, MAPS } from '../maps/data.js';
+import { CUP, mapOf } from '../maps/data.js';
 import { LOOP, M } from '../maps/course.js';
 import { rivals } from '../cars/specs.js';
 import { race, online, picked, store, auto, physics, sky_ } from '../state.js';
@@ -20,6 +20,8 @@ import { WORDS } from '../ui/effects.js';
 import { mode, MODES } from '../modes/index.js';
 import { lineOf, settle } from '../modes/career.js';
 import { newFilm } from '../modes/replay.js';
+import { settleVisit } from '../modes/roam.js';
+import { OPEN } from '../../shared/catalog.js';
 
 const goal = () => mode().endless ? Infinity : M.finish ?? LOOP * race.laps;
 const rank = (c) => mode().rank?.(c) ?? (c.done ? 1e9 - c.done : c.s);
@@ -44,7 +46,7 @@ export const nth = (n) => n + ['st', 'nd', 'rd', 'th'][n - 1];
 /** Who drives what. Alone: the computer gets cars of the same league. With friends: the server says. */
 export function lineUp() {
   pickCars();
-  if (mapOf(online.room?.map ?? race.event?.map ?? (race.cup ? M.id : picked.map)).finish) race.laps = 1;        // from one place to another there is only one way
+  if (mapOf(online.room?.map ?? race.event?.map ?? race.visit?.map ?? (race.cup ? M.id : picked.map)).finish) race.laps = 1;        // from one place to another there is only one way
 }
 function pickCars() {
   const r = online.room;
@@ -57,7 +59,7 @@ function pickCars() {
     race.laps = e.laps;
     cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = i ? null : tune; c.skill = i ? skill + 0.015 * i : null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : car); });
   } else {
-    race.laps = picked.laps;
+    race.laps = race.visit ? 1 : picked.laps;
     const others = rivals(picked.car);
     cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : picked.car); });
   }
@@ -83,20 +85,23 @@ export async function setMap(id, now) {
 }
 export function start() {
   endMode();
-  if (online.room) race.event = null;
+  if (online.room) race.event = race.visit = null;
   if (race.event) setMap(race.event.map, true);
+  else if (race.visit) setMap(race.visit.map, true);
+  else if (mode().free) setMap(M.open ? M.id : OPEN[0], true);
   else if (!online.room) {
-    if (picked.mode === 'cup') { race.cup ??= { round: 0, points: [0, 0, 0, 0] }; setMap(MAPS[race.cup.round].id, true); }
+    if (picked.mode === 'cup') { race.cup ??= { round: 0, points: [0, 0, 0, 0] }; setMap(CUP[race.cup.round].id, true); }
     else { race.cup = null; setMap(picked.map, true); }
   } else setMap(online.room.map, true);
   lineUp();
   toGrid();
   for (const c of cars) Object.assign(c, { points: 0, reached: null, won: false, gone: false });
   running = mode();
+  const free = running.free && !online.room;
   running.begin?.();
   newFilm();
   document.body.classList.remove('replay');
-  Object.assign(race, { state: 'count', clock: 0, count: 3, zero: performance.now() + 3000, news: null });
+  Object.assign(race, { state: 'count', clock: 0, count: free ? 0.05 : 3, zero: performance.now() + (free ? 50 : 3000), news: null });
   $('card').hidden = true;
   document.body.classList.add('racing');
   document.activeElement?.blur();
@@ -139,6 +144,7 @@ function finish() {
   document.body.classList.remove('racing');
   const text = `You finished ${nth(placeOf(me))} of ${racers().length} in ${clockText(me.done)}.`;
   if (online.room) return view('lobby', text);
+  if (race.visit) return view('result', `${text} ${settleVisit(placeOf(me))}`);
   if (race.event) return view('result', `${mode().verdict?.() ?? text} ${settle()}`);
   if (mode().verdict) return view('result', mode().verdict());
   if (racers().length === 1) { const best = store.get(bestKey(M.id)); return view('result', `${clockText(me.done)} for ${race.laps === 1 ? 'one lap' : race.laps + ' laps'}. Your best lap here: ${clockText(best?.time ?? me.best)}.`); }

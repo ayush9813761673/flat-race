@@ -2,6 +2,8 @@
 import { abs, clamp, cos, hypot, max, min, sign, sin } from '../util/math.js';
 import { M, road } from '../maps/course.js';
 import { heightAt } from './surface.js';
+import { LIMIT } from '../maps/festival.js';
+import { solidsNear } from '../maps/land.js';
 import { ease, push } from './body.js';
 
 /** Stops the point r of a car from moving against n. Returns how hard the hit was, in m/s. */
@@ -29,6 +31,25 @@ export function hitWalls(b) {
     b.hit = max(b.hit, stop(b, x, 0, z, -side * ca, 0, -side * sa, M.snow ? 0 : 0.18, M.snow ? 0.35 : 0.2) / 6);
   });
   if (deep) { const k = side * min(deep, 0.4) * 0.5; b.x -= ca * k; b.z -= sa * k; b.d -= k; }
+}
+const EDGES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+/** On an open map: trees, houses and the edge of the world. */
+export function hitLand(b) {
+  const { half, long } = b.tune, { X, Z } = b;
+  for (const [nx, nz] of EDGES) {
+    const over = b.x * nx + b.z * nz - LIMIT;
+    if (over > 0) { b.hit = max(b.hit, stop(b, 0, 0, 0, -nx, 0, -nz, 0.1, 0.1) / 6); b.x -= nx * over; b.z -= nz * over; }
+  }
+  for (const o of solidsNear(b.x, b.z)) {
+    const dx = o.x - b.x, dz = o.z - b.z;
+    if (dx * dx + dz * dz > (o.r + 3) ** 2 || b.y > o.top) continue;
+    // The point of the car nearest to the middle of the thing.
+    const p = clamp(dx * X[0] + dz * X[2], -half, half), q = clamp(dx * Z[0] + dz * Z[2], -long, long), rx = X[0] * p + Z[0] * q, rz = X[2] * p + Z[2] * q, ex = rx - dx, ez = rz - dz, l = hypot(ex, ez), deep = o.r - l;
+    if (deep <= 0) continue;
+    const nx = l > 0.01 ? ex / l : -dx, nz = l > 0.01 ? ez / l : -dz;
+    b.hit = max(b.hit, stop(b, rx, 0, rz, nx, 0, nz, 0.12, 0.25) / 6);
+    b.x += nx * min(deep, 0.3) * 0.5; b.z += nz * min(deep, 0.3) * 0.5;
+  }
 }
 /** The body touches the ground: after a bad landing, or on its roof. */
 export function hitGround(b) {

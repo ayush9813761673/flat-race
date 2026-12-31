@@ -115,3 +115,15 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 .phone [data-view="home"] #keys { display: none; }
 .phone #go { padding-left: 24px; padding-right: 24px; }
 @media (max-width: 619px) { #tools { gap: 6px; } #tools button { padding: 0 8px; font-size: 13px; } }
+/* Free drive */
+#visit { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); padding: 10px 18px; border: 0; border-radius: 10px; background: #0d2233b8; color: #fff; font: 600 16px/1.35 inherit; font-family: inherit; white-space: pre-line; text-align: center; cursor: default; }
+#visit[hidden], .menu #visit, .photo #visit, .replay #visit { display: none; }
+#visit.ready { background: #d8382b; cursor: pointer; }
+#t-road { display: none; } .roam #t-road { display: block; }
+.roam #plan { cursor: pointer; }
+.atlas #plan { z-index: 5; width: min(440px, 88vmin); height: min(440px, 88vmin); }
+.phone #visit { bottom: auto; top: calc(64px + env(safe-area-inset-top)); font-size: 14px; padding: 7px 14px; }
+.atlas #note, .atlas #speed, .atlas #race, .atlas #visit, .phone.atlas #tools, .phone.atlas #touch { display: none !important; }
+.roam #plan, #visit, #tools { z-index: 4; }
+.phone.roam #race { top: calc(60px + env(safe-area-inset-top)); font-size: 0.62em; }
+.phone.roam #note { top: calc(124px + env(safe-area-inset-top)); }

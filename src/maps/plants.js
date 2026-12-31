@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { PI, cos, sin, dice, floor, hypot, mix } from '../util/math.js';
 import { phone } from '../env.js';
-import { road, wrap } from './course.js';
+import { M, pieceOf, road, TILE } from './course.js';
 
 /** Collects corners: place, the way they face (for the light), place on the leaf sheet and colour. */
 class Cards {
@@ -101,15 +101,19 @@ const make = (list, name) => made[(list === NEAR ? 'near ' : 'far ') + name] ??=
 /** How far away the near shapes and the grass go. The picture's quality sets it. */
 export const reach = { near: phone ? 28 : 75, grass: phone ? 0 : 58 };
 let groups = [];
+export const grassShape = () => make(NEAR, 'grass');
 export const isPlant = (name) => name in FAR;
-export function clearPlants() { groups = []; }
+const blocks = new Map();
+export function clearPlants() { groups = []; blocks.clear(); small.length = 0; }
+/** Small things of an open map: { mesh, x, z, reach }. Further away than that nobody sees them, so they are not drawn. */
+export const small = [];
 const LONG = 100, GRASS_LONG = 40;
 /** Puts plants into pieces of road; every piece has a near and a far mesh, and one of them shows. */
 export function growPlants(name, material, all, add) {
   const parts = new Map(), long = name === 'grass' ? GRASS_LONG : LONG;
-  for (const o of all) { const k = floor(wrap(o.s) / long); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }
+  for (const o of all) { const k = pieceOf(o, long); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }
   for (const [k, list] of parts) {
-    const mid = road((k + 0.5) * long), pair = {};
+    const mid = M.open ? { x: (floor(k / 100) + 0.5) * TILE - 1200, z: 1200 - (k % 100 + 0.5) * TILE } : road((k + 0.5) * long), pair = {};
     for (const [way, shapes] of [['near', NEAR], ['far', FAR]]) {
       if (!shapes[name]) continue;
       const mesh = pair[way] = new THREE.InstancedMesh(make(shapes, name), material, list.length);
@@ -117,14 +121,37 @@ export function growPlants(name, material, all, add) {
       mesh.castShadow = name !== 'grass'; mesh.receiveShadow = true; mesh.visible = way === 'far'; mesh.shares = true;
       add(mesh, list);
     }
-    groups.push({ ...pair, x: mid.x, z: mid.z, name, half: long / 2 });
+    const block = M.open && name !== 'bush' ? blockOf(k, name) : null;
+    if (block) block.list.push(...list);
+    groups.push({ block, ...pair, x: mid.x, z: mid.z, name, half: M.open ? TILE * 0.7 : long / 2 });
+  }
+  if (M.open) buildBlocks(name, material, add);
+}
+/** Open maps: far away, nine squares of trees are drawn as one block. */
+const BLOCK = 480;
+function blockOf(k, name) {
+  const i = floor(floor(k / 100) / 3), j = floor(k % 100 / 3), key = `${name} ${i} ${j}`;
+  let b = blocks.get(key);
+  if (!b) blocks.set(key, b = { list: [], x: (i + 0.5) * BLOCK - 1200, z: 1200 - (j + 0.5) * BLOCK, far: false, mesh: null });
+  return b;
+}
+function buildBlocks(name, material, add) {
+  for (const [key, b] of blocks) {
+    if (b.mesh || !key.startsWith(name)) continue;
+    b.mesh = new THREE.InstancedMesh(make(FAR, name), material, b.list.length);
+    b.list.forEach((o, i) => b.mesh.setColorAt(i, o.color));
+    b.mesh.receiveShadow = true; b.mesh.visible = false; b.mesh.shares = true;
+    add(b.mesh, b.list);
   }
 }
 /** Shows the near or the far shape of every piece, seen from a place. */
 export function detailPlants(p) {
+  for (const o of small) o.mesh.visible = hypot(o.x - p.x, o.z - p.z) < o.reach;
+  for (const b of blocks.values()) b.mesh.visible = b.far = hypot(Math.max(Math.abs(b.x - p.x) - BLOCK / 2, 0), Math.max(Math.abs(b.z - p.z) - BLOCK / 2, 0)) > 190;
   for (const g of groups) {
+    if (g.block?.far) { g.near.visible = g.far.visible = false; continue; }
     const away = hypot(g.x - p.x, g.z - p.z) - g.half;
     if (g.name === 'grass') g.near.visible = away < reach.grass;
-    else { const near = away < reach.near + (g.near.visible ? 8 : 0); g.near.visible = near; g.far.visible = !near; }
+    else { const near = away < reach.near + (g.near.visible ? 8 : 0); g.near.visible = near; g.far.visible = !near && !(M.open && g.name === 'bush' && away > 260); }
   }
 }
