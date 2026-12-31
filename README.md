@@ -20,8 +20,9 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 - **Ways to play:** race, cup over all maps, time trial against the ghost of your best lap, knockout, drift, checkpoint
   rush, and a career with credits, cars and parts. Friends can play race, knockout, drift and checkpoint rush together.
 - **Weather and time of day:** clear, rain, fog or snow; day, sunset or night. Rain and snow take grip away.
-- **Easier driving:** road help takes the car with the road while you steer across it, brake help slows you for bends,
-  and the computer cars start on Easy. All three are in Settings (Road help, Brake help, Bots).
+- **Easier driving:** road help (Strong, Light or Off) takes the car round the bends and keeps it on the road while you
+  steer across it, brake help slows you for bends, and the computer cars start on Easy. All three are in Settings
+  (Road help, Brake help, Bots).
 - **Handling:** real tires, springs, gears and weight. The first, simpler handling is still there: Settings, or
   `?physics=classic`.
 - **After a race:** a replay with cameras beside the road. Photo mode (P) works any time you race alone.

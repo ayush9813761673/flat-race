@@ -268,3 +268,46 @@ test('easy computer cars take longer round than hard ones', () => {
   const easy = lap(LEVELS.easy), normal = lap(LEVELS.normal), hard = lap(LEVELS.hard);
   assert.ok(easy > normal && normal > hard && easy > hard * 1.06, `${easy}, ${normal} and ${hard} s`);
 });
+
+// A person who is not good at this: keys only, half a second late, three looks a second, forgets one press in five, never brakes.
+function clumsy(m, spec, steers = true) {
+  const b = createBody(TUNING[spec.id], { ...ASSISTS, road: 'strong' }), c = { spec, sim: b }, late = [];
+  let seed = 7, steer = 0, t = 0, n = 0, off = 0, turned = 0;
+  const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  placeBody(b, 1.7, -20);
+  for (; b.s < (m.finish ?? m.length) && t < 300; n++, t += STEP) {
+    if (steers && n % 72 === 0) {
+      const v = Math.max(b.speed, 4), r = road(b.s), q = road(b.s + 5 + v * 0.8), dx = q.x - r.x - Math.cos(r.a) * b.d, dz = q.z - r.z - Math.sin(r.a) * b.d, yaw = r.a + b.psi + Math.atan2(b.w, v);
+      const miss = dx * Math.cos(yaw) + dz * Math.sin(yaw) - b.yawRate * v * 0.32;
+      late.push([t + 0.55, Math.abs(miss) < 1.6 || chance() < 0.2 ? 0 : Math.sign(miss)]);
+    }
+    while (late.length && late[0][0] <= t) steer = late.shift()[1];
+    stepBody(b, brakeHelp(Object.assign(c, { u: b.u, s: b.s }), { gas: 1, brake: 0, hand: 0, steer }));
+    off += Math.abs(b.d) > m.road + 0.4; turned += Math.cos(b.psi) < 0;
+  }
+  return { t, off: off / n, turned };
+}
+test('with the help a new player has, a clumsy driver stays on the road and beats an easy car', () => {
+  for (const [id, car, sky] of [['coast', 'electric'], ['himal', 'super'], ['winter', 'rally'], ['gp', 'coupe', 'rain']]) {
+    const m = dressed(mapOf(id), sky), spec = CARS.find((c) => c.id === car);
+    setCourse(m); setWeather(m);
+    const me = clumsy(m, spec), b = createBody(TUNING[car]), c = { spec, sim: b, grid: { d: 1.7, skill: 0.96 }, stuck: 0, done: 0 };
+    assert.ok(me.off < 0.02 && !me.turned, `${car} on ${id}: ${(me.off * 100).toFixed(1)} % off the road`);
+    placeBody(b, 1.7, -20);
+    let t = 0, input;
+    for (let n = 0; b.s < (m.finish ?? m.length) && t < 300; n++, t += STEP) {
+      if (n % 4 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c, LEVELS.easy); }
+      stepBody(b, input);
+    }
+    assert.ok(me.t < t * 0.98, `${car} on ${id}: ${me.t.toFixed(0)} s, the easy car ${t.toFixed(0)} s`);
+  }
+  setCourse(mapOf('winter')); setWeather(dressed(mapOf('winter')));
+});
+
+test('strong road help does not let a held key push the car off the road', () => {
+  ring(3000, 8);
+  const b = createBody(TUNING.rally, { ...ASSISTS, road: 'strong' });
+  placeBody(b, 0, 5, 0, 35);
+  for (let i = 0; i < 240 * 6; i++) { stepBody(b, { gas: b.speed < 35 ? 0.6 : 0, brake: 0, hand: 0, steer: 1 }); assert.ok(Math.abs(b.d) < 8.5, `${b.d} m from the middle`); }
+  assert.ok(b.d > 4, 'but it does go to that side');
+});

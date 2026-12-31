@@ -4,7 +4,7 @@ import { M, LOOP, road, ROAD, wrap } from '../maps/course.js';
 import { gripOf } from '../physics/classic.js';
 import { surfaceAt, weather, weatherGrip } from '../physics/surface.js';
 import { TUNING } from '../physics/tuning/index.js';
-import { G, HELP } from '../physics/body.js';
+import { G, helpOf, sideways } from '../physics/body.js';
 
 /** The part of the road this driver wants, and how it goes round others. */
 function laneOf(c, far, all) {
@@ -18,16 +18,19 @@ function laneOf(c, far, all) {
  * power: the most gas they give. catchUp: how much they speed up when behind you. wait: how far they slow down when ahead.
  */
 export const LEVELS = {
-  easy: { pace: [0.88, 0.85], power: 0.85, catchUp: 1, wait: 0.86 },
+  easy: { pace: [0.84, 0.81], power: 0.8, catchUp: 1, wait: 0.72 },
   normal: { pace: [0.95, 0.92], power: 0.93, catchUp: 1.02, wait: 0.86 },
   hard: { pace: [1, 1], power: 1, catchUp: 1.07, wait: 0.86 },
 };
 const paceOf = (c, level) => level.pace[c.spec.level > 1 ? 1 : 0];
 const nearPlayer = (c, you, level) => you && c !== you && !you.out ? clamp(1 - (c.s - you.s - 15) * 0.0012, level.wait, level.catchUp) : 1;       // stay near the player
 /** Brake help: slows a person's car in time for the next bend. */
-export function brakeHelp(c, input) {
+export function brakeHelp(c, input, help = helpOf(c.sim.assist)) {
   if (input.hand > 0.5 || c.u < 8) return input;
-  const plan = speedPlan(c.spec.id), over = c.u - min(plan[Math.floor(wrap(c.s + c.u * 0.1))], plan[Math.floor(wrap(c.s + c.u * HELP.look))]) * (c.spec.level > 1 ? HELP.fastBrake : HELP.brake);
+  const plan = speedPlan(c.spec.id), over = c.u - min(plan[Math.floor(wrap(c.s + c.u * 0.1))], plan[Math.floor(wrap(c.s + c.u * help.look))]) * (c.spec.level > 1 ? help.fastBrake : help.brake);
+  // Strong help also slows a car that is about to run wide.
+  const wide = help.ahead && c.u > 14 ? abs(c.sim.d + sideways(c.sim) * help.ahead) - (M.road - 0.9) : 0;
+  if (wide > 0) return { ...input, gas: 0, brake: max(input.brake, min(wide * 0.35, 0.6), over > 0.5 ? clamp(over / 5, 0.15, 1) : 0) };
   return over > 0.5 ? { ...input, gas: 0, brake: max(input.brake, clamp(over / 5, 0.15, 1)) } : input;
 }
 
