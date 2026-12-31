@@ -6,20 +6,20 @@ import { mat } from './materials.js';
 import { seaTime } from './propMaterials.js';
 import { icePic, ICE_W, grainPic, snowPic, roadPic } from './textures.js';
 import { PLAIN, EVEN, photograph } from './ground.js';
-import { laneW, laneLen, marks, LANES } from './marks.js';
+import { laneW, laneLen, marks, LANES, SQUARE, SHOWN } from './marks.js';
 
 /** Hands the look of this map's ground to its shader. */
 export function dressGround() {
   const w = 128, h = 2048, px = icePic.image.data;
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const d = ((x + 0.5) / w - 0.5) * ICE_W, s = (y + 0.5) / h * LOOP; px[2 * i + 1] = gravel(s) * 255; px[2 * i] = lakeAt(d, s) < 1.02 ? 0 : icy(d, s) * 255; }
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const d = ((x + 0.5) / w - 0.5) * ICE_W, s = (y + 0.5) / h * (M.open ? 5000 : LOOP); px[2 * i + 1] = gravel(s) * 255; px[2 * i] = lakeAt(d, s) < 1.02 ? 0 : icy(d, s) * 255; }
   icePic.needsUpdate = true;
   const u = snowUniforms;
   u.uSnow.value.set(M.field[0]); u.uField.value.set(M.field[1]); u.uPacked.value.set(M.tar); u.uBeach.value.set(M.beach ?? M.field[1]);
-  u.uSnowy.value = +!!M.snow; u.uRoad.value = ROAD; u.uLoop.value = LOOP; u.uLaneW.value = laneW(); u.uLaneLen.value = laneLen(); u.uFinish.value = M.finish ?? 0; u.uPaved.value = +!!M.paved;
-  u.uLoose.value = +!!M.loose; u.uEarth.value.set(M.earth ?? '#777777');
+  u.uSnowy.value = +!!M.snow; u.uRoad.value = ROAD; u.uLoop.value = M.open ? 5000 : LOOP; u.uOpen.value = +!!M.open; u.uLaneW.value = laneW(); u.uLaneLen.value = laneLen(); u.uFinish.value = M.finish ?? 0; u.uPaved.value = +!!M.paved;
+  u.uLoose.value = +!!(M.loose || M.open); u.uEarth.value.set(M.earth ?? '#777777');
   // The snow's worn road and the gravel share a place: no map has both.
   u.uRoadPic.wants = null; u.uRoadPic.value = roadPic;
-  if (M.loose) photograph('gravel', u.uRoadPic, {});
+  if (M.loose || M.open) photograph('gravel', u.uRoadPic, {});
   u.uRipple.value = M.ripple;
   u.uRough.value.set(...M.rough); u.uKerb.value = +!!M.kerbs; u.uSea.value = +!!M.sea; u.uWalk.value = M.id === 'city' ? M.wall + 1 : 99;
   u.uRain.value = +(M.fall === 'rain'); u.uCover.value = M.cover ?? 0;
@@ -37,9 +37,9 @@ export const snowUniforms = {
   uSnowy: { value: 1 }, uRoad: { value: 4 }, uLoop: { value: 3000 }, uLaneW: { value: 12.8 }, uRipple: { value: 1 }, uRough: { value: new THREE.Vector2() },
   uKerb: { value: 0 }, uSea: { value: 0 }, uWalk: { value: 99 }, uLamps: { value: 0 }, uSoftLight: { value: 1 },
   uLaneLen: { value: 460 }, uFinish: { value: 0 }, uLoose: { value: 0 }, uPaved: { value: 0 }, uEarth: { value: new THREE.Color() }, uRain: { value: 0 }, uCover: { value: 0 }, uTime: seaTime, uTarPic: { value: PLAIN }, uTarBump: { value: EVEN }, uFieldPic: { value: PLAIN }, uFieldBump: { value: EVEN }, uFieldSize: { value: 3 },
-  uWet: { value: 0 }, uMirrorMap: { value: null }, uMirrorAt: { value: new THREE.Matrix4() },
+  uOpen: { value: 0 }, uMarkAt: { value: marks.centre }, uWet: { value: 0 }, uMirrorMap: { value: null }, uMirrorAt: { value: new THREE.Matrix4() },
 };
-mat.snow.onBeforeCompile = (sh) => {
+mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, snowUniforms);
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', '#include <common>\nattribute vec2 ds; attribute vec4 dir; attribute float thin; varying vec4 vDir; varying vec2 vDs; varying vec2 vXz; varying float vThin, vHigh; uniform mat4 uMirrorAt; varying vec4 vMirror;')
@@ -51,20 +51,24 @@ mat.snow.onBeforeCompile = (sh) => {
       uniform sampler2D uMap, uGrain, uSnowPic, uRoadPic, uIcePic;
       uniform vec3 uCars[4], uSnow, uField, uPacked, uBeach; uniform vec2 uRough; uniform sampler2D uMirrorMap;
       uniform float uLaneLen, uFinish, uLoose, uPaved; uniform vec3 uEarth; uniform float uSnowy, uRoad, uLoop, uLaneW, uRipple, uKerb, uSea, uWalk, uLamps, uSoftLight, uWet, uRain, uCover, uTime, uFieldSize; uniform sampler2D uTarPic, uTarBump, uFieldPic, uFieldBump;
+      uniform float uOpen; uniform vec2 uMarkAt;
       varying vec2 vDs, vXz; varying vec4 vDir, vMirror; varying float vThin, vHigh;
       float line_(float x, float half_, float px) { return 1.0 - smoothstep(half_ - px * 0.5, half_ + px * 0.5 + 0.004, abs(x)); }
       // Pressed depth and pushed up snow at a place on the road.
       vec2 markAt(vec2 p) {
+        if (uOpen > 0.5) { vec2 a = abs(p - uMarkAt); return texture2D(uMap, fract(p / ${SQUARE.toFixed(1)})).rg * step(max(a.x, a.y), ${SHOWN.toFixed(1)}); }
         if (abs(p.x) > uLaneW * 0.5 - 0.05) return vec2(0.0);
         float q = p.y / uLaneLen, lane = floor(q);
         return texture2D(uMap, vec2((lane + p.x / uLaneW + 0.5) / ${LANES.toFixed(1)}, q - lane)).rg;
       }
       float heightOf(vec2 m) { return m.y * 0.035 - m.x * 0.055; }`)
     .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
-      float side = abs(vDs.x), soil = 1.0 - smoothstep(uRoad - 0.3, uRoad + 0.35, side);
+      // On an open map marks and cars are at x and -z; dir.w says how open the sides of the road are, thin that it is gravel.
+      vec2 here = uOpen > 0.5 ? vec2(vXz.x, -vXz.y) : vDs; float mouth = vDir.w * uOpen, noLine = smoothstep(0.0, 0.5, mouth), wide_ = smoothstep(0.6, 0.9, mouth);
+      float side = mix(abs(vDs.x), min(abs(vDs.x), 3.0), wide_), soil = 1.0 - smoothstep(uRoad - 0.3, uRoad + 0.35, side);
       float grainA = texture2D(uGrain, vXz / 2.7).b, grainB = texture2D(uGrain, vXz / 23.0).b;
       vec3 snowPic = texture2D(uSnowPic, vXz / 2.5).rgb, roadPic = texture2D(uRoadPic, vec2(vDs.x / 6.4 + 0.5, vDs.y / 9.6)).rgb;
-      vec2 icePic_ = texture2D(uIcePic, vec2(vDs.x / ${ICE_W.toFixed(1)} + 0.5, vDs.y / uLoop)).rg; float dirt = icePic_.g * uLoose * step(uSnowy, 0.5);
+      vec2 icePic_ = texture2D(uIcePic, vec2(vDs.x / ${ICE_W.toFixed(1)} + 0.5, vDs.y / uLoop)).rg; float dirt = (uOpen > 0.5 ? vThin : icePic_.g) * uLoose * step(uSnowy, 0.5);
       float ice = icePic_.r * uShine * step(side, uRoad + 0.6);
       float wobble = (grainA - 0.5) * 0.5 + (grainB - 0.5) * 0.7;
       float onRoad = mix(1.0 - step(uRoad, side), soil * (1.0 - uSnowy) + uSnowy * (1.0 - smoothstep(3.7, 4.35, side + wobble)), uNoise * mix(0.0, 1.0, uSnowy));
@@ -80,13 +84,13 @@ mat.snow.onBeforeCompile = (sh) => {
       snowCol = mix(snowCol, vec3(0.42, 0.63, 0.82) * (0.85 + 0.3 * grainA), ice * 0.92);
       float lineWear = 0.72 + 0.28 * smoothstep(0.35, 0.6, grainA);
       // Marks: read three places across, as wide as one point on the screen, so they do not flicker far away.
-      float foot = length(vec2(dFdx(vDs.x), dFdy(vDs.x))), long_ = length(vec2(dFdx(vDs.y), dFdy(vDs.y)));
-      float fine_ = 1.0 - smoothstep(0.02, 0.12, foot);
-      vec2 mark = (markAt(vDs) * 2.0 + markAt(vDs + vec2(foot * 0.6, 0.0)) + markAt(vDs - vec2(foot * 0.6, 0.0))) * 0.25 * uMarks * (1.0 - 0.8 * ice);
+      float foot = length(vec2(dFdx(vDs.x), dFdy(vDs.x))) + 1e-4, long_ = length(vec2(dFdx(vDs.y), dFdy(vDs.y))) + 1e-4;
+      float spot = length(vec2(dFdx(here.x), dFdy(here.x))), fine_ = 1.0 - smoothstep(0.02, 0.12, uOpen > 0.5 ? spot : foot);
+      vec2 mark = (markAt(here) * 2.0 + markAt(here + vec2(spot * 0.6, 0.0)) + markAt(here - vec2(spot * 0.6, 0.0))) * 0.25 * uMarks * (1.0 - 0.8 * ice);
       float block = smoothstep(-0.25, 0.25, sin(vDs.y * 48.0 + abs(fract(vDs.x * 4.0) - 0.5) * 14.0)) * (1.0 - smoothstep(0.01, 0.05, long_));
       vec3 old_ = snowCol;
       vec3 shineHere = vec3(0.0); float rubber = 0.0, covered = 0.0;
-      vec2 tarAt = vec2(vDs.x + 0.7, vDs.y) / 4.4, fieldAt = (uWalk < 90.0 ? vDs : vXz) / uFieldSize;
+      vec2 tarAt = (mouth > 0.45 ? vXz : vec2(vDs.x + 0.7, vDs.y)) / 4.4, fieldAt = (uWalk < 90.0 ? vDs : vXz) / uFieldSize;
       if (uSnowy < 0.5) {
         // Tarmac, its painted lines, kerbs, and grass or sand beside it.
         float wideX = foot * 1.5, wideY = long_ * 1.5, line = 0.0;
@@ -100,11 +104,12 @@ mat.snow.onBeforeCompile = (sh) => {
         field = mix(field, uPacked * 1.5 + 0.05, smoothstep(uWalk, uWalk + 0.1, side) * 0.8);                            // the pavement of the city
         
         vec3 tar = uPacked * mix(1.0, (0.82 + 0.36 * grainA) * (0.88 + 0.24 * grainB), uNoise);
-        vec3 t1 = texture2D(uTarPic, tarAt).rgb, t2 = texture2D(uTarPic, vec2(-vDs.y, vDs.x) / 9.7 + 0.31).rgb;
+        vec3 t1 = texture2D(uTarPic, tarAt).rgb, t2 = texture2D(uTarPic, vec2(-here.y, here.x) / 9.7 + 0.31).rgb;
         t1 = mix(t1, t2, 0.25 + 0.5 * smoothstep(0.42, 0.58, grainB));
         tar *= mix(vec3(1.0), 0.15 + 0.85 * 4.0 * t1 * t1, uNoise);
-        tar *= 1.0 - 0.22 * exp(-pow((side - 1.5) / 0.9, 2.0)) * uNoise;                                                  // darker where everybody drives
+        tar *= 1.0 - (1.0 - noLine) * 0.22 * exp(-pow((side - 1.5) / 0.9, 2.0)) * uNoise;                                                  // darker where everybody drives
         line = line_(side - uRoad + 0.35, 0.07, wideX) + line_(vDs.x, 0.06, wideX) * (1.0 - uKerb) * smoothstep(4.0 + wideY, 4.0, mod(vDs.y, 10.0)) * step(uLamps, 2.0);
+        line *= 1.0 - noLine;
         if (uLoose > 0.5) {
           // Gravel: two tracks driven hard, loose stones between and beside them.
           vec3 g1 = texture2D(uRoadPic, vDs / 3.1).rgb, g2 = texture2D(uRoadPic, vec2(-vDs.y, vDs.x) / 7.3 + 0.4).rgb;
@@ -148,7 +153,7 @@ mat.snow.onBeforeCompile = (sh) => {
       // A soft dark place under every car and around its tires.
       float under = 0.0;
       for (int i = 0; i < 4; i++) {
-        vec2 q = vDs - uCars[i].xy; float c = cos(uCars[i].z), s = sin(uCars[i].z);
+        vec2 q = here - uCars[i].xy; float c = cos(uCars[i].z), s = sin(uCars[i].z);
         q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
         under = max(under, 0.72 * exp(-length(max(abs(q) - vec2(0.72, 1.6), 0.0)) * 3.4));
         under = max(under, 0.85 * exp(-length(max(abs(abs(q) - vec2(0.8, 1.28)) - vec2(0.08, 0.12), 0.0)) * 11.0));
@@ -184,10 +189,10 @@ mat.snow.onBeforeCompile = (sh) => {
             }
           }
         }
-        float e = max(0.03, foot);
-        float across = (heightOf(markAt(vDs + vec2(e, 0.0))) - heightOf(markAt(vDs - vec2(e, 0.0)))) / (2.0 * e);
-        float along = (heightOf(markAt(vDs + vec2(0.0, 0.12))) - heightOf(markAt(vDs - vec2(0.0, 0.12)))) / 0.24;
-        nW -= (R * across + F * (along + (block - 0.5) * mark.x * 0.35)) * uMarks * fine_ * 1.1 * (1.0 - 0.8 * ice) * mix(1.0 - onRoad, 1.0, uSnowy);
+        float e = max(0.03, spot); vec3 Rm = uOpen > 0.5 ? vec3(1.0, 0.0, 0.0) : R, Fm = uOpen > 0.5 ? vec3(0.0, 0.0, -1.0) : F;
+        float across = (heightOf(markAt(here + vec2(e, 0.0))) - heightOf(markAt(here - vec2(e, 0.0)))) / (2.0 * e);
+        float along = (heightOf(markAt(here + vec2(0.0, 0.12))) - heightOf(markAt(here - vec2(0.0, 0.12)))) / 0.24;
+        nW -= (Rm * across + Fm * (along + (block - 0.5) * mark.x * 0.35)) * uMarks * fine_ * 1.1 * (1.0 - 0.8 * ice) * mix(1.0 - onRoad, 1.0, uSnowy);
         normal = normalize((viewMatrix * vec4(normalize(nW), 0.0)).xyz);
       }`)
     .replace('#include <lights_fragment_end>', /* glsl */`#include <lights_fragment_end>

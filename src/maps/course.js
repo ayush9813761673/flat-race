@@ -2,7 +2,7 @@
 import { hypot, mix, cos, sin, PI, min, sqrt, floor, max, sign, abs, smooth, fbm, noise } from '../util/math.js';
 import { MAPS } from './data.js';
 import { LOOPS } from './festival.js';
-import { landAt, raiseLand } from './land.js';
+import { awayAt, landAt, looseAt, raiseLand } from './land.js';
 
 export let M = MAPS[0];                     // the map we are on
 export let ROAD = M.road;                   // half the road's width
@@ -133,6 +133,9 @@ export function gravel(s) {
   for (const [a, b] of M.loose) g = max(g, smooth(a - 3, a + 3, w) * smooth(b + 3, b - 3, w));
   return g;
 }
+/** Is a place beside the road, and is it gravel? On an open map any road counts. */
+export function beside(d, s) { if (!M.open) return abs(d) > ROAD + 0.2; const r = road(s); return awayAt(r.x + cos(r.a) * d, r.z + sin(r.a) * d) > ROAD + 0.2; }
+export function gravelAt(d, s) { if (!M.open) return gravel(s); const r = road(s); return +looseAt(r.x + cos(r.a) * d, r.z + sin(r.a) * d); }
 /** Is this side of the road the one that looks at the sea? */
 export const seaside = (d) => M.sea && sign(d) !== sign(path.turn);
 

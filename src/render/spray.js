@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { abs, hypot, min, sin, cos, floor, sign, exp, smooth } from '../util/math.js';
 import { phone } from '../env.js';
-import { gravel, apart, M, deep, ROAD, lakeAt, icy, road } from '../maps/course.js';
+import { beside as isBeside, gravelAt, apart, M, deep, ROAD, lakeAt, icy, road } from '../maps/course.js';
 import { scene, camera, light } from './renderer.js';
 import { sunUniform, SUN_GLSL } from './sky.js';
 import { snowUniforms } from './groundShader.js';
@@ -60,7 +60,7 @@ export function throwSnow(c, dt) {
   c.inBank = inBank;
   if (v < 3) return;
   // Off the snow: dust beside the road, smoke from sliding tires, fine water in the wet city.
-  const beside = !M.paved && abs(c.d) > ROAD + 0.2 || gravel(c.s) > 0.5, much = M.snow ? 1 : beside ? 0.9 : M.fall === 'rain' ? 0.75 : c.slip > 2.4 ? min(c.slip / 7, 0.9) : M.wet ? 0.28 : M.cover ? 0.5 : 0;
+  const beside = !M.paved && isBeside(c.d, c.s) || gravelAt(c.d, c.s) > 0.5, much = M.snow ? 1 : beside ? 0.9 : M.fall === 'rain' ? 0.75 : c.slip > 2.4 ? min(c.slip / 7, 0.9) : M.wet ? 0.28 : M.cover ? 0.5 : 0;
   if (!much) return;
   const slick = snowUniforms.uShine.value * icy(c.d, c.s);
   c.debt = (c.debt ?? 0) + dt * min(v / 40, 1) * (420 + 800 * wild) * (1 - 0.85 * slick) * much * (phone ? 0.5 : 1) + hit;
