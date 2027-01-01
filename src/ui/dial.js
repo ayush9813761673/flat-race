@@ -20,6 +20,9 @@ function draw(id) {
   for (let n = 0; n <= top; n += each) { const t = document.createElementNS('http://www.w3.org/2000/svg', 'text'), [x, y] = spot(n / top, R - 17).split(' '); t.setAttribute('x', x); t.setAttribute('y', +y + 4); t.textContent = n / 1000; marks.append(t); }
 }
 export function showDial() {
+  const full = me.sim ? me.sim.tank.toFixed(2) : '0';
+  if (last.tank !== full) $('tank').style.setProperty('--n', last.tank = full);
+  $('tank').classList.toggle('on', !!me.sim?.nitro); $('tank').hidden = !me.sim;
   if (car !== me.spec.id) draw(me.spec.id);
   const { rpm, gear: now_ } = me.ear, turning = race.state === 'count' ? rpm + (me.rev ?? 0) * 3800 * !TUNING[car].engine.electric : rpm, k = clamp(turning / top, 0, 1);
   put(number, 'v', String(Math.round(inUnits(Math.abs(me.u)))));

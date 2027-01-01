@@ -24,6 +24,10 @@ export function wakeSound() {
   sound.loose = hiss('bandpass', 2600, 0.35);
   sound.crowd = hiss('bandpass', 950, 0.9);
   sound.rough = hiss('bandpass', 900, 6);
+  sound.jet = hiss('bandpass', 1500, 0.5);
+  // The horn: two notes, a third apart.
+  sound.horn = gain(0, sound.master);
+  for (const f of [392, 494]) { const o = x.createOscillator(), b = x.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f; b.type = 'lowpass'; b.frequency.value = 2200; o.connect(b); b.connect(sound.horn); o.start(); }
   // The squeal of a tire: rubber that sticks and lets go, a rough tone and not a clean one.
   sound.squeal = gain(0, sound.master);
   sound.tones = [1, 1.013, 1.52].map((k) => { const o = x.createOscillator(), b = x.createBiquadFilter(); o.type = 'triangle'; b.type = 'bandpass'; b.frequency.value = 900 * k; b.Q.value = 3; o.connect(b); b.connect(gain(0.5, sound.squeal)); o.start(); return [o, k]; });
@@ -88,6 +92,8 @@ export function playSound(dt = 1 / 60, gas = 0) {
   to(sound.wind.gain, min((v / 62) ** 2, 2) * (inside ? 0.12 : 0.24)); to(sound.wind.at, 380 + 7 * v);
   const fans = M.id === 'gp' ? smooth(420, 300, abs(apart(me.s, 120))) : smooth(120, 20, abs(apart(me.s, 25)));
   to(sound.crowd.gain, 0.02 * (M.id === 'gp') + 0.16 * fans * (0.75 + 0.25 * sin(t * 1.7)));
+  to(sound.jet.gain, b?.nitro ? 0.2 : 0, 0.06);
+  to(sound.horn.gain, racers().reduce((v, c) => c.horn ? max(v, c === me ? 0.16 : 0.2 / (1 + (hypot(c.root.position.x - p.x, c.root.position.z - p.z) / 14) ** 1.3)) : v, 0), 0.015);
   // Hits, landings and the lights of the start.
   if (b) {
     if (b.hit > 0.12 && b.hit > sound.hit + 0.08) crash(clamp(b.hit, 0.15, 1), 80, M.snow && abs(me.d) > ROAD ? 500 : 1500);

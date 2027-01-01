@@ -45,8 +45,8 @@ function change(sh) {
     .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.0;');
 }
 /** The paint of one car. */
-export function paintOf(k, color, number) {
-  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 1, clearcoatRoughness: 0.04 }), [kind, band] = LIVERY[k.id], door = DOOR[k.id] ?? [0, 0, 0];
+export function paintOf(k, color, number, look) {
+  const m = new THREE.MeshPhysicalMaterial({ color, roughness: 1, clearcoatRoughness: 0.04 }), [kind, band] = [look?.pattern ?? LIVERY[k.id][0], look?.band ?? LIVERY[k.id][1]], door = DOOR[k.id] ?? [0, 0, 0];
   m.userData.uniforms = { uKind: { value: kind }, uBand: { value: new THREE.Color(band) }, uDoor: { value: new THREE.Vector3(...door) }, uNumber: { value: pics[number] ??= numberPic(number) } };
   m.onBeforeCompile = change;
   m.customProgramCacheKey = () => 'paint';

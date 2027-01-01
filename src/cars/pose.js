@@ -41,6 +41,9 @@ export function pose(c, dt) {
 function showWing(c, dt) {
   const w = c.wing;
   if (c.sim) { w.up = c.sim.up; w.flap = c.sim.flap; } else { w.up ??= 0; w.flap ??= 0; if (dt > 0) moveWing(w, c.u, c.slowing ? 1 : 0, dt); }
+  const burns = c.sim ? c.sim.nitro : !!c.burns && !!c.far;
+  c.flame.visible = burns;
+  if (burns) for (const [i, o] of c.flame.children.entries()) o.scale.set(1, 1, 0.75 + 0.35 * Math.random() + (i % 2) * 0.2);
   w.lift.position.y = w.y + w.rise * max(w.up, w.flap);
   w.tilt.rotation.x = -mix(mix(w.turn[0], w.turn[1], w.up), w.turn[2], w.flap);
 }

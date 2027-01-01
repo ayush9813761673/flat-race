@@ -4,7 +4,7 @@ import { $ } from '../env.js';
 import { CUP, mapOf } from '../maps/data.js';
 import { LOOP, M } from '../maps/course.js';
 import { rivals } from '../cars/specs.js';
-import { race, online, picked, store, auto, physics, sky_ } from '../state.js';
+import { lookOf, race, online, picked, store, auto, physics, sky_ } from '../state.js';
 import { dressed } from '../maps/weather.js';
 import { buildMap } from '../maps/build.js';
 import { racers, cars, giveCar, toGrid, me } from '../cars/cars.js';
@@ -53,15 +53,15 @@ function pickCars() {
   if (r) {
     race.laps = r.laps;
     const lead = r.players.find((p) => p.seat === r.host)?.car ?? 'rally', others = rivals(lead);
-    cars.forEach((c, seat) => { const p = r.players.find((o) => o.seat === seat); c.out = !p && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, p?.car ?? others[(seat - r.host + 4) % 4 - 1] ?? lead); });
+    cars.forEach((c, seat) => { const p = r.players.find((o) => o.seat === seat); c.out = !p && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, p?.car ?? others[(seat - r.host + 4) % 4 - 1] ?? lead, p?.look ?? null); });
   } else if (race.event) {
     const e = race.event, { car, tune, others, skill } = lineOf(e);
     race.laps = e.laps;
-    cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = i ? null : tune; c.skill = i ? skill + 0.015 * i : null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : car); });
+    cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = i ? null : tune; c.skill = i ? skill + 0.015 * i : null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : car, i ? null : lookOf(car)); });
   } else {
     race.laps = race.visit ? 1 : picked.laps;
     const others = rivals(picked.car);
-    cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : picked.car); });
+    cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : picked.car, i ? null : lookOf(picked.car)); });
   }
 }
 let building = 0;

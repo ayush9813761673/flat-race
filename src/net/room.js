@@ -1,6 +1,6 @@
 // Sign-in, rooms, and what the server tells us.
 import { $ } from '../env.js';
-import { online, race, picked, settings } from '../state.js';
+import { lookOf, online, race, picked, settings } from '../state.js';
 import { setMe, cars, toGrid, me } from '../cars/cars.js';
 import { endFor, endMode, lineUp, setMap, start } from '../race/rules.js';
 import { say, mine } from './cars.js';
@@ -50,7 +50,7 @@ function dropIn() {
 }
 /** What the server tells us. */
 function hear(m) {
-  if (m.t === 'hello') { if (online.invite) { say({ t: 'join', code: online.invite, car: picked.car }); online.invite = null; } }
+  if (m.t === 'hello') { if (online.invite) { say({ t: 'join', code: online.invite, car: picked.car, look: lookOf(picked.car) }); online.invite = null; } }
   if (m.t === 'error') $('oops').textContent = m.text;
   if (m.t === 'left') { online.room = null; toMenu(); view('online', 'Open a room, or join a friend.'); }
   if (m.t === 'room') {
@@ -59,16 +59,16 @@ function hear(m) {
     if (drove && m.state === 'race') dropIn();
     if (drove && m.state === 'lobby') { endMode(); race.state = 'ready'; document.body.classList.remove('racing'); lineUp(); toGrid(); view('lobby', 'Back in the lobby.'); }
     const calm = race.state === 'ready' || race.state === 'done';
-    if (first) { toMenu(); say({ t: 'car', car: picked.car }); }
+    if (first) { toMenu(); say({ t: 'car', car: picked.car, look: lookOf(picked.car) }); }
     if (calm || first) { setMap(MODES[m.mode].free && !OPEN.includes(m.map) ? OPEN[0] : m.map); if (race.state === 'ready') lineUp(); }
     if (first && m.host === m.seat && m.physics !== settings.physics) say({ t: 'set', map: m.map, laps: m.laps, physics: settings.physics });
     if (first) { setMe(cars[m.seat]); view('lobby', 'Send this code or the link to your friends.'); }
     else if (!$('card').hidden) { showLobby(); showPick(); }
   }
   if (m.t === 'go' && online.room.racing.includes(online.room.seat)) { setMe(cars[online.room.seat]); online.since = 0; start(); }
-  if (m.t === 'cars' && race.state !== 'ready') for (const [seat, d, s, psi, u, w, steer, lift = 0] of m.c) {
+  if (m.t === 'cars' && race.state !== 'ready') for (const [seat, d, s, psi, u, w, steer, lift = 0, does = 0] of m.c) {
     const c = cars[seat];
-    if (!mine(c)) c.far = { d, s, psi, u, w, steer, lift, age: 0 };
+    if (!mine(c)) c.far = { d, s, psi, u, w, steer, lift, does, age: 0 };
   }
   if (m.t === 'score') cars[m.seat].points = m.score;
   if (m.t === 'done') {

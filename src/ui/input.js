@@ -16,7 +16,7 @@ import { backToRoad, roaming, visit } from '../modes/roam.js';
 import { atlas } from './hud.js';
 import { WORDS, setWord, toggleAll } from './effects.js';
 
-export const keys = new Set(), touch = { gas: 0, brake: 0, hand: 0, steer: 0 };
+export const keys = new Set(), touch = { gas: 0, brake: 0, hand: 0, steer: 0, nitro: 0, horn: 0 };
 let shift = 0;                               // the gear the player just asked for: +1 or -1
 /** What the player wants right now, from the keys, the screen and a gamepad. */
 export function player() {
@@ -25,8 +25,11 @@ export function player() {
   return {
     gas: max(touch.gas, pad.gas, +(keys.has('ArrowUp') || keys.has('KeyW'))), brake: max(touch.brake, pad.brake, +(keys.has('ArrowDown') || keys.has('KeyS'))),
     steer: clamp(touch.steer + pad.steer + turn, -1, 1), hand: max(touch.hand, pad.hand, +keys.has('Space')), analog: !turn, shift: gear,
+    nitro: +(touch.nitro || pad.nitro || keys.has('KeyN') || keys.has('ShiftLeft') || keys.has('ShiftRight')),
   };
 }
+/** Is the horn pressed? */
+export const horn = () => !!(touch.horn || pad.horn || keys.has('KeyG'));
 /** How far the gas is pressed. */
 export const pedal = () => max(touch.gas, pad.gas, +(keys.has('ArrowUp') || keys.has('KeyW')));
 /** Lets the gamepad feel hits, kerbs and slides. */
@@ -81,8 +84,8 @@ document.body.classList.toggle('phone', phone);
   pad.addEventListener('pointermove', (e) => { if (from?.id !== e.pointerId) return; const x = clamp((e.clientX - from.x) / 64, -1, 1); touch.steer = sign(x) * abs(x) ** 1.35; knob.style.setProperty('--x', x * 64 + 'px'); });
   const free = (e) => { if (from?.id !== e.pointerId) return; from = null; touch.steer = 0; knob.style.setProperty('--x', '0px'); pad.classList.remove('held'); };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, free);
-  for (const name of ['gas', 'brake', 'hand']) {
-    const b = $(name), set = (v) => (e) => { e.preventDefault(); if (v) { wakeSound(); b.setPointerCapture(e.pointerId); } touch[name] = v; b.classList.toggle('held', !!v); };
+  for (const name of ['gas', 'brake', 'hand', 'nitro', 'horn']) {
+    const b = $(name === 'horn' ? 't-horn' : name), set = (v) => (e) => { e.preventDefault(); if (v) { wakeSound(); b.setPointerCapture(e.pointerId); } touch[name] = v; b.classList.toggle('held', !!v); };
     b.addEventListener('pointerdown', set(1));
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, set(0));
   }

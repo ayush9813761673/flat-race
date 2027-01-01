@@ -46,6 +46,7 @@ export function follow(dt) {
     camera.lookAt(p.x, p.y + 0.62, p.z);
     setLens(42, true);
   } else {
+    cam.boost = mix(+!!me.sim?.nitro, cam.boost ?? 0, exp(-4 * dt));
     const to = r.a + me.psi + slide * 0.6;
     cam.yaw = abs(to - cam.yaw) > 1.5 || !dt ? to : mix(to, cam.yaw, exp(-7 * dt));
     const see = cam.yaw + (back ? PI : 0), fx = sin(see), fz = -cos(see), rel = see - r.a;
@@ -55,7 +56,7 @@ export function follow(dt) {
       cam.y = dt && !cam.jump && abs(cam.y - p.y) < 3 ? mix(p.y, cam.y, exp(-11 * dt)) : p.y;      // the camera does not jump with every bump
       camera.position.set(p.x - fx * cam.back - fz * sx, max(cam.y + cam.up, floorY + 1.1) + sy, p.z - fz * cam.back + fx * sx);
       camera.lookAt(p.x + fx * 7, p.y + 0.9, p.z + fz * 7);
-      setLens(48 + wide + 3 * cam.fast);
+      setLens(48 + wide + 3 * cam.fast + 7 * cam.boost);
     } else {
       const { eye } = me, roof = !me.spec.open;
       me.root.updateMatrixWorld();
@@ -64,7 +65,7 @@ export function follow(dt) {
       _eye.x += sx * 0.3; _eye.y += sy * 0.3; _look.y += sy * 2;
       camera.position.copy(me.root.localToWorld(_eye));
       camera.lookAt(me.root.localToWorld(_look));
-      setLens((inCar ? 60 : 56) + wide + 3 * cam.fast);
+      setLens((inCar ? 60 : 56) + wide + 3 * cam.fast + 5 * cam.boost);
     }
   }
   far.position.set(camera.position.x, 0, camera.position.z);

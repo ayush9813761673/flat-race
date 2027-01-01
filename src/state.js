@@ -3,7 +3,7 @@ import { asked } from './env.js';
 import { mapOf } from './maps/data.js';
 import { M } from './maps/course.js';
 import { carOf } from './cars/specs.js';
-import { LAPS, MODES, TIMES, WEATHERS } from '../shared/catalog.js';
+import { cleanLook, LAPS, MODES, TIMES, WEATHERS } from '../shared/catalog.js';
 
 export const cam = { yaw: 0, back: 7, up: 2.4, fast: 0, rush: false, jump: true, view: 0 };
 export const VIEWS = ['Behind', 'Far behind', 'Bonnet', 'Driver'];
@@ -22,6 +22,10 @@ if (!LAPS.includes(picked.laps)) picked.laps = 2;
 if (!MODES.includes(picked.mode)) picked.mode = 'race';
 if (!WEATHERS.includes(picked.weather)) picked.weather = 'usual';
 if (!TIMES.includes(picked.time)) picked.time = 'usual';
+/** The colours the player gave to each car. */
+const looks = { ...store.get('looks') };
+export const lookOf = (id) => cleanLook(looks[id]);
+export function setLook(id, look) { looks[id] = cleanLook(look) ?? undefined; store.set('looks', looks); }
 /** How the player likes it. `physics`: 'new' has tires, springs and gears, 'classic' is the first, simple handling. `level`: the computer cars. */
 export const settings = { physics: 'new', level: 'easy', road: 'strong', braking: true, gears: 'auto', abs: true, traction: true, stability: true, steering: true, rumble: true, shake: true, units: 'km/h', ...store.get('settings') };
 if (['new', 'classic'].includes(asked.get('physics'))) settings.physics = asked.get('physics');

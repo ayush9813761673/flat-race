@@ -15,9 +15,10 @@ const GRID = [
 export const cars = GRID.map((g) => ({ grid: g }));
 export let me = cars[0];                    // your car
 export function setMe(c) { me = c; }
-/** Puts a player into another car. */
-export function giveCar(c, id) {
-  if (c.spec?.id === id && !c.renew) return;
+/** Puts a player into another car, or paints the one they have. */
+export function giveCar(c, id, look = null) {
+  const colors = JSON.stringify(look);
+  if (c.spec?.id === id && c.colors === colors && !c.renew) return;
   c.renew = c.clear = null;
   if (c.root) {
     scene.remove(c.root);
@@ -25,7 +26,7 @@ export function giveCar(c, id) {
     c.paint.dispose(); c.tail.dispose();
     shiny.splice(shiny.findIndex((r) => r[0] === c.paint), 1);
   }
-  Object.assign(c, buildCar(carOf(id), c.grid.color, c.grid.number), { trail: null });
+  Object.assign(c, buildCar(carOf(id), look?.paint ?? c.grid.color, c.grid.number, look), { trail: null, colors });
   setShine(light.shine);
 }
 

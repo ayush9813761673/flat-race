@@ -16,3 +16,12 @@ export const TIMES = ['usual', 'day', 'sunset', 'night'];
 export const MODES = ['race', 'roam', 'cup', 'time', 'knockout', 'drift', 'rush', 'career'];
 export const ROOM_MODES = ['race', 'roam', 'knockout', 'drift', 'rush'];
 export const ENDLESS = ['roam', 'knockout', 'rush'];
+/** How a player's car can look: paint and stripes in any colour, one of nine patterns (0 is none), and rims. */
+export const PATTERNS = 9, RIMS = ['silver', 'black', 'copper', 'white', 'red', 'gold', 'blue'];
+const COLOR = /^#[0-9a-f]{6}$/;
+/** Keeps what is right in a look and drops the rest. null: as the car was made. */
+export function cleanLook(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}, color = (v) => typeof v === 'string' && COLOR.test(v) ? v : null;
+  const look = { paint: color(r.paint), pattern: Number.isInteger(r.pattern) && r.pattern >= 0 && r.pattern < PATTERNS ? r.pattern : null, band: color(r.band), rims: RIMS.includes(r.rims) ? r.rims : null };
+  return Object.values(look).some((v) => v !== null) ? look : null;
+}

@@ -2,6 +2,7 @@
 import { clamp, max } from '../util/math.js';
 import { camera } from '../render/renderer.js';
 import { snowUniforms } from '../render/groundShader.js';
+import { watchStunts } from '../modes/stunts.js';
 import { detailPlants, reach } from '../maps/plants.js';
 import { seaTime } from '../render/propMaterials.js';
 import { snow } from '../maps/build.js';
@@ -41,6 +42,7 @@ export function advance(dt) {
   cars.forEach((c, i) => { if (c.out) { snowUniforms.uCars.value[i].set(9999, 0, 0); return; } pose(c, dt); if (M.open) snowUniforms.uCars.value[i].set(c.root.position.x, -c.root.position.z, road(c.s).a + c.psi); else snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
   followMarks(me.root.position.x, me.root.position.z);
   mode().picture?.(dt);
+  watchStunts(dt);
   record(dt);
   for (const c of racers()) {
     const slower = dt > 0 ? (c.u - (c.lastU ?? c.u)) / dt < -3.5 : false;

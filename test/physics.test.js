@@ -1,4 +1,5 @@
 // The physics without a page: how fast, how far, how round, and always the same.
+import { judge } from '../src/modes/judge.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TUNING } from '../src/physics/tuning/index.js';
@@ -71,6 +72,29 @@ test('the wing rises with the speed, stands up as a brake, and really helps', ()
     const a = stopFrom(id, TUNING[id].wing), b = stopFrom(id, 0);
     assert.ok(a < b && a > b * 0.85, `${id} stops in ${a} m with the wing and ${b} m without`);
   }
+});
+
+test('nitro makes every car faster until the tank is empty, and it fills again', () => {
+  ring(3000, 14);
+  for (const id in TUNING) {
+    const run = (nitro, seconds) => { const b = createBody(TUNING[id]); placeBody(b, 0, 5, 0, 30); for (let t = 0; t < seconds; t += STEP) stepBody(b, { gas: 1, brake: 0, hand: 0, steer: 0, angle: straight(b), nitro }); return b; };
+    const with_ = run(1, 3.5), without = run(0, 3.5), long = run(1, 9);
+    assert.ok(with_.speed > without.speed + 1.5, `${id}: ${with_.speed} and ${without.speed} m/s`);
+    assert.ok(without.tank === 1 && with_.tank < 0.2 && long.speed < 119, `${id}: ${with_.tank} left, ${long.speed} m/s`);
+    const b = long; b.tank = 0; b.nitro = false;
+    for (let t = 0; t < 5; t += STEP) stepBody(b, { gas: 0.3, brake: 0, hand: 0, steer: 0, angle: straight(b) });
+    assert.ok(b.tank > 0.15 && b.tank < 0.9 && b.boost === 1, `${id}: ${b.tank} after 5 s`);
+  }
+});
+
+test('stunts: only a real flight that ends on the wheels counts', () => {
+  const flight = { air: 1, turn: 0, roll: 0, pitch: 0 };
+  assert.equal(judge({ ...flight, air: 0.3 }, true), null);
+  assert.equal(judge(flight, false), null);
+  assert.deepEqual(judge(flight, true), { points: 100, name: 'Jump' });
+  assert.equal(judge({ ...flight, turn: -6.3 }, true).points, 600);
+  assert.equal(judge({ ...flight, roll: 6.2 }, true).name, 'Barrel roll');
+  assert.ok(judge({ ...flight, pitch: 6.2 }, true).points > judge({ ...flight, roll: 6.2 }, true).points);
 });
 
 test('every kind of ground holds differently, and steering right goes right', () => {
