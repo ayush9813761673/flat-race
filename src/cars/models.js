@@ -71,7 +71,7 @@ export function buildCar(k, color, number, look = null) {
   if (k.open) far.visible = false;
   let light = null;
   return {
-    root, body, wheels, paint, shell, inside, rim, tail, wing, flame, glass: part.glass, eye, spec: k,
+    root, body, wheels, paint, shell, inside, rim, tail, wing, flame, glass: part.glass, near, skin: [near, shell, extra], doorBox: part.door, lampAt: part.lamp, lamps: null, doorSet: null, moves: null, eye, spec: k,
     /** Shows the light copy when the camera is far away. */
     detail(camera) {
       const away = camera.position.distanceToSquared(root.position) > FAR * FAR;

@@ -19,6 +19,8 @@ const ROWS = [
   ['traction', 'Traction control', ON, 'Keeps the wheels from spinning.'],
   ['stability', 'Stability help', ON, 'Catches the car when it starts to turn round.'],
   ['steering', 'Steering help', ON, 'With road help off: turns the wheels only as far as the tires can use.'],
+  ['music', 'Music', [['off', 'Off'], ['quiet', 'Quiet'], ['loud', 'Loud']], 'Four songs, made by the game. J plays the next one.'],
+  ['scenes', 'Short scenes', ON, 'The camera goes round your car before the start and after the finish.'],
   ['units', 'Speed in', [['km/h', 'km/h'], ['mph', 'mph']]],
   ['shake', 'Camera shakes', ON],
   ['rumble', 'Gamepad shakes', ON],

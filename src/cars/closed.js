@@ -13,12 +13,16 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
   for (const name of NAMES) for (const [group, set, far_] of [[near, s.near, false], [far, s.far, true]]) {
     if (far_ && (name === 'cabin' || name === 'seats' || name === 'mirror')) continue;
     const m = new THREE.Mesh(set[name], far_ && name === 'glass' ? mat.glass : looks[name]);
-    m.userData.shared = true;
+    m.userData.shared = true; m.userData.room = ['seats', 'cabin', 'dark'].includes(name);
     m.castShadow = ['paint', 'second', 'roof', 'dark'].includes(name) || far_ && name === 'glass';
     m.receiveShadow = name !== 'glass';
     group.add(m);
     if (!far_) part[name] = m;
   }
+  // Where the doors are, by the lines pressed into the metal, and where the headlights shine.
+  const spot = (y, z) => s.warp(1, y, z), hinge = spot(0.6, -0.93);
+  part.door = { x: Math.abs(hinge.x) * 0.93, y: hinge.y, z0: hinge.z, z1: spot(0.6, 0.57).z, y0: spot(0.2, 0).y, y1: spot(1.1, 0.2).y, pillar: [spot(0.84, -0.6), spot(1.12, 0.2)] };
+  { const g = s.near.headlight; g.computeBoundingBox(); const b = g.boundingBox; part.lamp = [b.max.x * 0.8, (b.min.y + b.max.y) / 2, b.min.z + 0.12]; }
   const at = (g, m, x, z, up = 0, ...turn) => add(g, m, x, s.top(x, z) + up, z, ...turn);
   const lean = (x, z) => Math.atan2(s.top(x + 0.011, z - 0.15) - s.top(x + 0.011, z + 0.15), 0.3);                              // how much the metal slopes there
   const pipes = (x, y, r = 0.05) => both((e) => { const z = s.tail(e * x, y) + 0.02; add(tube(r, 0.16, 18), mat.hub, e * x, y, z); add(tube(r * 0.82, 0.165, 18), mat.rubber, e * x, y, z + 0.004); ends.push([e * x, y, z + 0.06]); });

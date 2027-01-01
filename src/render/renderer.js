@@ -7,6 +7,7 @@ export const renderer = new THREE.WebGLRenderer({ antialias: false });
 export let sharp = min(devicePixelRatio, phone ? 1.25 : 1.5);      // points drawn for each point of the page
 export function setSharp(v) { sharp = v; resize(); }
 renderer.setPixelRatio(sharp);
+renderer.localClippingEnabled = true;             // for doors that open, see cars/moves.js
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.prepend(renderer.domElement);

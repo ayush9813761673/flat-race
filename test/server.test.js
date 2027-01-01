@@ -250,9 +250,9 @@ test('friends see the colours of a car, and nothing that is not a colour; and wh
   a.say({ t: 'start' });
   await b.next((m) => m.t === 'go');
   server.rooms.get(code).goAt = Date.now() - 10_000;
-  a.say({ t: 'cars', c: [[0, 1, 50, 0, 20, 0, 0, 0, 7]] });
-  a.say({ t: 'cars', c: [[0, 1, 51, 0, 20, 0, 0, 0, 3]] });
-  assert.deepEqual((await b.next((m) => m.t === 'cars')).c, [[0, 1, 51, 0, 20, 0, 0, 0, 3]]);
+  a.say({ t: 'cars', c: [[0, 1, 50, 0, 20, 0, 0, 0, 32]] });
+  a.say({ t: 'cars', c: [[0, 1, 51, 0, 20, 0, 0, 0, 27]] });
+  assert.deepEqual((await b.next((m) => m.t === 'cars')).c, [[0, 1, 51, 0, 20, 0, 0, 0, 27]]);
 });
 
 /** Two friends in a race of this kind, `ago` seconds after the start. */

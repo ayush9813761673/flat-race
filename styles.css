@@ -134,3 +134,6 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 #card .inks button { height: 30px; padding: 0; background: var(--ink); border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 1px #b9c8d6; } #card .inks button[aria-pressed="true"] { box-shadow: 0 0 0 3px #12283c; }
 #card #paint { justify-self: start; padding: 2px 0; font-size: 14px; }
 #nitro { right: calc(22px + env(safe-area-inset-right)); bottom: calc(160px + env(safe-area-inset-bottom)); width: 84px; height: 44px; font-size: 14px !important; } #touch #nitro { border-color: #6cc8ff; }
+/* Seven buttons have to fit between the map and the place, and on an upright phone they take two rows. */
+@media (max-width: 800px) and (min-width: 620px) { #tools { gap: 5px; } #tools button { min-width: 38px; padding: 0 7px; font-size: 12px; } }
+@media (max-width: 619px) { #tools { flex-wrap: wrap; max-width: calc(100vw - 24px); } }

@@ -1,6 +1,7 @@
 // The physics without a page: how fast, how far, how round, and always the same.
 import { cutNear, cuts, HALF, ramps } from '../src/maps/tricks.js';
 import { judge } from '../src/modes/judge.js';
+import { SONGS } from '../src/audio/songs.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TUNING } from '../src/physics/tuning/index.js';
@@ -406,4 +407,13 @@ test('strong road help does not let a held key push the car off the road', () =>
   placeBody(b, 0, 5, 0, 35);
   for (let i = 0; i < 240 * 6; i++) { stepBody(b, { gas: b.speed < 35 ? 0.6 : 0, brake: 0, hand: 0, steer: 1 }); assert.ok(Math.abs(b.d) < 8.5, `${b.d} m from the middle`); }
   assert.ok(b.d > 4, 'but it does go to that side');
+});
+
+test('every song is complete: full bars of drums, chords we know, and a speed one can drive to', () => {
+  assert.equal(new Set(SONGS.map((s) => s.name)).size, SONGS.length);
+  for (const s of SONGS) {
+    for (const line of ['kick', 'snare', 'hat', 'bass']) assert.match(s[line], /^[xo.]{16}$/, `${s.name} ${line}`);
+    for (const [, kind] of s.chords) assert.ok(['min', 'maj'].includes(kind), s.name);
+    assert.ok(s.bpm >= 80 && s.bpm <= 180 && s.root >= 36 && s.root <= 55, s.name);
+  }
 });

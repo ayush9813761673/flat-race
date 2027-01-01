@@ -15,11 +15,13 @@ import { landAt } from './maps/land.js';
 import { reach } from './maps/plants.js';
 import { toGrid, cars, me } from './cars/cars.js';
 import { playSound } from './audio/sound.js';
+import { playMusic } from './audio/music.js';
 import { nextView } from './render/camera.js';
 import { draw, pic, shadePass, beamPass, join, grade } from './render/passes.js';
 import { touch, horn, readButtons, pedal, shakePad } from './ui/input.js';
 import './ui/settings.js';
 import './ui/looks.js';
+import './modes/clip.js';
 import { lineUp, start, setMap } from './race/rules.js';
 import { advance } from './race/advance.js';
 import { moveTo } from './physics/world.js';
@@ -73,6 +75,7 @@ renderer.setAnimationLoop((now) => {
   if (online.room && race.state === 'go') race.clock = max(race.clock, (now - race.zero) / 1000);   // everyone shares real time
   show();
   playSound(dt, pedal());
+  playMusic();
   shakePad();
   draw();
 });

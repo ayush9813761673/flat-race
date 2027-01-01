@@ -4,6 +4,8 @@ import { lookOf, online, picked, race, setLook } from '../state.js';
 import { lineUp } from '../race/rules.js';
 import { say } from '../net/cars.js';
 import { view, HOME } from './card.js';
+import { me } from '../cars/cars.js';
+import * as moves from '../cars/moves.js';
 import { PATTERNS, RIMS } from '../../shared/catalog.js';
 
 const PAINTS = { Red: '#d8382b', Orange: '#e8701a', Yellow: '#f0b323', Lime: '#8cc63f', Green: '#1f6b45', Turquoise: '#1fa7a0', 'Light blue': '#5cb3e6', Blue: '#2456b8', 'Dark blue': '#14284f', Purple: '#6a3bb0', Pink: '#e0508f', Brown: '#6b4630', Silver: '#aab2b9', Grey: '#4b545c', Black: '#121417', White: '#eef1f4' };
@@ -30,3 +32,4 @@ for (const b of document.querySelectorAll('[data-pattern]')) b.onclick = () => {
 $('paint').onclick = () => { view('look', 'Make it yours.'); showLook(); };
 $('l-new').onclick = () => change(null);
 $('l-done').onclick = () => { if (online.room) view('lobby', 'Send this code or the link to your friends.'); else view('home', HOME); };
+for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => moves[b.dataset.move](me);

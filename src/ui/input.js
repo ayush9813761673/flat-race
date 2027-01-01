@@ -4,7 +4,9 @@ import { $, phone } from '../env.js';
 import { online, race } from '../state.js';
 import { wakeSound, sound } from '../audio/sound.js';
 import { nextView } from '../render/camera.js';
-import { start } from '../race/rules.js';
+import { start, tellMe } from '../race/rules.js';
+import { dance, doors, flash } from '../cars/moves.js';
+import { nextSong } from '../audio/music.js';
 import { quit } from './card.js';
 import { pad, readPad, rumble } from './gamepad.js';
 import { me } from '../cars/cars.js';
@@ -68,6 +70,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ') shift = -1;
   if (e.code === 'Escape' && race.state !== 'ready') quit();
   if (e.code === 'KeyM') sound.on = !sound.on;
+  if (e.code === 'KeyF') flash(me);
+  if (e.code === 'KeyT') dance(me);
+  if (e.code === 'KeyV') doors(me);
+  if (e.code === 'KeyJ') tellMe(`Song: ${nextSong()}`);
   if (e.code === 'KeyH') $('words').hidden = !$('words').hidden;
   if (/^Digit[1-9]$/.test(e.code)) { const w = WORDS[e.code[5] - 1]; if (w) { w.picked = true; setWord(w, !w.on); } }
   if (e.code === 'Digit0') toggleAll();
@@ -93,6 +99,8 @@ document.body.classList.toggle('phone', phone);
   $('t-view').onclick = nextView;
   $('t-look').onclick = () => { $('words').hidden = !$('words').hidden; };
   $('t-sound').onclick = () => { wakeSound(); sound.on = !sound.on; $('t-sound').setAttribute('aria-pressed', sound.on); };
+  // One button for all moves: lights while you drive, doors and a dance when you stand.
+  $('t-moves').onclick = () => { if (abs(me.u) > 3 || me.spec.open) flash(me); else if (!doors(me)) dance(me); };
   $('t-menu').onclick = quit;
   $('t-road').onclick = backToRoad;
   $('visit').onclick = () => { visit(); $('visit').blur(); };

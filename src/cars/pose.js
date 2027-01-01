@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { sin, cos, min, max, mix, abs, clamp } from '../util/math.js';
 import { beside, road, firm, M, lakeAt, ROAD } from '../maps/course.js';
 import { moveWing } from '../physics/wing.js';
+import { showMoves } from './moves.js';
 import { addMark } from '../render/marks.js';
 import { snowUniforms } from '../render/groundShader.js';
 
@@ -10,7 +11,10 @@ import { snowUniforms } from '../render/groundShader.js';
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
 export function pose(c, dt) {
   showWing(c, dt);
-  if (c.sim && c.shown) return poseBody(c, dt);
+  if (c.sim && c.shown) poseBody(c, dt); else poseFlat(c, dt);
+  showMoves(c, dt);
+}
+function poseFlat(c, dt) {
   const r = road(c.s), yaw = r.a + c.psi, sp = sin(c.psi), cp = cos(c.psi), { axle, track, tire } = c.spec;
   const at = c.wheels.map((w) => [c.d + w.d * cp + w.f * sp, c.s + w.f * cp - w.d * sp]);
   const h = at.map(([d, s]) => firm(d, s) - (M.snow && lakeAt(d, s) > 1 ? 0.03 * snowUniforms.uMarks.value : 0));

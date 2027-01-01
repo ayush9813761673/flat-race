@@ -259,12 +259,12 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
     },
     /** The host ends a free drive for everybody. */
     end(p) { const room = p.room; if (room?.state === 'race' && free(room) && room.host === p.seat) lobby(room); },
-    /** Where cars are: [seat, d, s, psi, u, w, steer] each, and how high above the ground if it says so, and then what it is doing: 1 nitro, 2 horn. */
+    /** Where cars are: [seat, d, s, psi, u, w, steer] each, and how high above the ground if it says so, and then what it is doing: 1 nitro, 2 horn, 4 lights, 8 dance, 16 doors open. */
     cars(p, m) {
       if (p.room?.state !== 'race' || !Array.isArray(m.c) || m.c.length > SEATS) return;
       // Shortcuts lead away from the road, on an open map a car can leave it, in free drive it can be anywhere.
       const wide = free(p.room) ? 1200 : OPEN.includes(p.room.map) ? 60 : 80, along = free(p.room) ? [-1200, 1200] : [-200, goal(p.room) + 3000];
-      const good = m.c.filter((c) => Array.isArray(c) && (c.length === 7 || (c.length === 8 || c.length === 9 && [0, 1, 2, 3].includes(c[8])) && inside(c[7], 0, 20)) && drives(p, c[0]) && inside(c[1], -wide, wide) && inside(c[2], ...along)
+      const good = m.c.filter((c) => Array.isArray(c) && (c.length === 7 || (c.length === 8 || c.length === 9 && Number.isInteger(c[8]) && inside(c[8], 0, 31)) && inside(c[7], 0, 20)) && drives(p, c[0]) && inside(c[1], -wide, wide) && inside(c[2], ...along)
         && inside(c[3], -100, 100) && inside(c[4], -60, 120) && inside(c[5], -60, 60) && inside(c[6], -1, 1) && (free(p.room) || possible(p.room, c[2])));
       for (const c of good) p.room.last.set(c[0], c[2]);
       if (good.length) all(p.room, { t: 'cars', c: good }, p);

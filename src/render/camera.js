@@ -10,6 +10,7 @@ import { camera, cam_ } from './renderer.js';
 import { far } from './horizon.js';
 import { me, cars } from '../cars/cars.js';
 import { filmCamera, replay } from '../modes/replay.js';
+import { finaleCamera, finaleOn, introCamera, introOn } from '../modes/scenes.js';
 import { tellMe } from '../race/rules.js';
 
 const _eye = new THREE.Vector3();
@@ -45,6 +46,10 @@ export function follow(dt) {
     camera.position.set(p.x + sin(a) * far_, p.y + 1.55, p.z - cos(a) * far_);
     camera.lookAt(p.x, p.y + 0.62, p.z);
     setLens(42, true);
+  } else if (introOn() || finaleOn()) {
+    for (const c of cars) { c.shell.visible = true; c.inside.visible = false; if (c.glass) c.glass.visible = true; }
+    cam.jump = true; cam.yaw = r.a + me.psi;
+    if (introOn()) setLens(introCamera(6.7, me.spec.level > 1 ? 2.15 : 2.4)); else setLens(finaleCamera(), true);
   } else {
     cam.boost = mix(+!!me.sim?.nitro, cam.boost ?? 0, exp(-4 * dt));
     const to = r.a + me.psi + slide * 0.6;

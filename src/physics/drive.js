@@ -1,18 +1,22 @@
 // Moves a car by one step, with the handling of this race.
+import { spinInput } from '../modes/scenes.js';
 import { physics, race, settings } from '../state.js';
 import { me, racers } from '../cars/cars.js';
 import { brakeHelp, LEVELS, pilot, pilotClassic } from '../race/ai.js';
 import { drive } from './classic.js';
 import { bump } from './bump.js';
 import { hitAll, moveCar, read, simOf } from './world.js';
-import { ASSISTS, rescue } from './body.js';
+import { stepBody, ASSISTS, rescue } from './body.js';
 import { cruise, roamMove } from './roam.js';
 import { path } from '../maps/course.js';
 
+const LOOSE = { ...ASSISTS, road: false, traction: false, stability: false, steering: false };
 /** `own`: what the player does, or null when the computer drives. */
 export function moveOne(c, own, dt) {
   // How strong the computer cars are is the choice of whoever computes them. Your own car, after the finish, just drives on.
   const level = c === me ? undefined : LEVELS[settings.level];
+  const show = !own && c === me && race.state === 'done' ? spinInput(dt) : null;
+  if (show) { c.sim.assist = LOOSE; stepBody(c.sim, show, dt); return read(c); }
   if (physics() === 'classic') return drive(c, own ?? pilotClassic(c, racers(), me, level), dt);
   if (path.plain) {
     simOf(c);

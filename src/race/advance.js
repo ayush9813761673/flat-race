@@ -7,7 +7,8 @@ import { detailPlants, reach } from '../maps/plants.js';
 import { seaTime } from '../render/propMaterials.js';
 import { snow } from '../maps/build.js';
 import { moveMeadow } from '../render/meadow.js';
-import { physics, race } from '../state.js';
+import { online, physics, race } from '../state.js';
+import { playScenes, slowed } from '../modes/scenes.js';
 import { mode } from '../modes/index.js';
 import { playOn, record } from '../modes/replay.js';
 import { cars, me, racers } from '../cars/cars.js';
@@ -38,6 +39,8 @@ function move(dt) {
 }
 /** Moves the whole game on by dt seconds. */
 export function advance(dt) {
+  playScenes(dt);
+  if (!online.room) dt *= slowed();
   move(dt);
   cars.forEach((c, i) => { if (c.out) { snowUniforms.uCars.value[i].set(9999, 0, 0); return; } pose(c, dt); if (M.open) snowUniforms.uCars.value[i].set(c.root.position.x, -c.root.position.z, road(c.s).a + c.psi); else snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
   followMarks(me.root.position.x, me.root.position.z);

@@ -1,4 +1,5 @@
 // The race: countdown, laps, places, finish and the cup.
+import { finale } from '../modes/scenes.js';
 import { floor } from '../util/math.js';
 import { $ } from '../env.js';
 import { CUP, mapOf } from '../maps/data.js';
@@ -124,6 +125,8 @@ export const tellMe = (text) => { race.news = { text, until: spray.time + 3 }; }
 export function step(dt) {
   if (race.state === 'count' && (race.count -= dt) <= 0) race.state = 'go';
   if (race.state === 'count' && physics() !== 'classic') for (const c of racers()) if (mine(c)) stand(c);
+  // Friends see what you do on the grid: lights, doors, a dance.
+  if (race.state === 'count' && online.room) { for (const c of racers()) if (!mine(c)) ghost(c, dt); report(dt); }
   if (race.state === 'go' || race.state === 'done') {
     race.clock += dt;
     for (const c of racers()) if (mine(c)) moveOne(c, c === me && !auto && !c.done ? player() : null, dt); else ghost(c, dt);
@@ -140,7 +143,7 @@ export function step(dt) {
 }
 const POINTS = [10, 6, 4, 2];
 function finish() {
-  race.state = 'done';
+  race.state = 'done'; finale(placeOf(me));
   document.body.classList.remove('racing');
   const text = `You finished ${nth(placeOf(me))} of ${racers().length} in ${clockText(me.done)}.`;
   if (online.room) return view('lobby', text);
