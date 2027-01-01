@@ -4,7 +4,7 @@ import { M, LOOP, path, road, ROAD, wrap } from '../maps/course.js';
 import { gripOf } from '../physics/classic.js';
 import { heightAt, surfaceAt, weather, weatherGrip } from '../physics/surface.js';
 import { TUNING } from '../physics/tuning/index.js';
-import { G, helpOf, sideways } from '../physics/body.js';
+import { G, helpOf, sideways, spare } from '../physics/body.js';
 
 /** The part of the road this driver wants, and how it goes round others. */
 function laneOf(c, far, all) {
@@ -31,6 +31,11 @@ export function brakeHelp(c, input, help = helpOf(c.sim.assist)) {
   const plan = speedPlan(c.spec.id), over = c.u - min(plan[Math.floor(wrap(c.s + c.u * 0.1))], plan[Math.floor(wrap(c.s + c.u * help.look))]) * (c.spec.level > 1 ? help.fastBrake : help.brake);
   // Strong help also slows a car that is about to run wide.
   const wide = help.ahead && c.u > 14 ? abs(c.sim.d + sideways(c.sim) * help.ahead) - (M.road - 0.9) : 0;
+  if (wide > 0 && M.open) {
+    // On gravel gently: tires that brake with all they have cannot steer back.
+    const q = surfaceAt(c.sim.d, c.s, c.sim.x, c.sim.z), t = TUNING[c.spec.id], mu = t.grip * t.loose * q.mu * weatherGrip(q);
+    if (q.loose) return { ...input, gas: 0, brake: max(input.brake, min(wide * 0.35, 0.5 * spare(c.sim, mu) * mu / t.brakes)) };
+  }
   if (wide > 0) return { ...input, gas: 0, brake: max(input.brake, min(wide * 0.35, 0.6), over > 0.5 ? clamp(over / 5, 0.15, 1) : 0) };
   return over > 0.5 ? { ...input, gas: 0, brake: max(input.brake, clamp(over / 5, 0.15, 1)) } : input;
 }

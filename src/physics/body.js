@@ -139,6 +139,11 @@ function steering(b, input, dt) {
 }
 
 const F = [0, 0, 0], T = [0, 0, 0], NONE = { gas: 0, brake: 0, hand: 0, steer: 0 };
+/** The share of the grip that the bend here, and just ahead, leaves for gas and brakes. */
+export function spare(b, mu) {
+  const v = max(b.speed, 1), k = max(abs(road(b.s).k), abs(road(b.s + v * 0.5).k));
+  return sqrt(max(0.04, 1 - min(1, v * v * k / (mu * G)) ** 2));
+}
 /** Moves one car by one fixed step. Input: gas, brake and hand from 0 to 1, steer from -1 to 1. */
 export function stepBody(b, input = NONE, dt = STEP) {
   const t = b.tune, { X, Y, Z, wheels, assist } = b, m = t.mass, g = b.normal;
@@ -194,6 +199,9 @@ export function stepBody(b, input = NONE, dt = STEP) {
   if (assist.road && helpOf(assist).ease && input.hand < 0.5 && b.speed > 12) {
     const used = (abs(wheels[0].slipAngle) + abs(wheels[1].slipAngle)) / 2 / (PEAK_ANGLE * (wheels[0].surface.peak ?? 1));
     push_ *= clamp(1 - (used - 0.7) / 0.3, 0, 1);
+    // On the festival's gravel a strong engine could use all the grip there is. Part of it is kept for the bend.
+    const mu = grip(wheels[0]);
+    if (M.open && wheels[0].surface.loose) push_ = min(push_, 0.7 * spare(b, mu) * mu * m * G * t.tire / fullTorque(b, 1));
   }
   drive(b, push_, dt);
 
