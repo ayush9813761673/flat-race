@@ -11,6 +11,8 @@ import { mode, MODES } from '../modes/index.js';
 import { roaming } from '../modes/roam.js';
 import { M } from '../maps/course.js';
 import { OPEN } from '../../shared/catalog.js';
+import { hearLink, leaveVoice, matchVoices } from './voice.js';
+import { clearChat, hearChat, tellRoom } from '../ui/chat.js';
 
 export async function ask(path, body) {
   const res = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -27,6 +29,7 @@ export function connect() {
     if (online.ws !== ws) return;
     const was = online.room, racing = race.state === 'count' || race.state === 'go';
     online.ws = online.room = null;
+    outOfRoom();
     if (was && racing) { $('oops').textContent = ''; return; }            // finish the race alone
     if (was) toMenu();
     if (!$('card').hidden) { view('home', HOME); $('oops').textContent = 'The connection to the server was lost.'; }
@@ -48,14 +51,20 @@ function dropIn() {
   lineUp();
   cars.forEach((c, i) => { if (c !== me && was[i] && !c.out) Object.assign(c, { far: null, trail: null, truth: null, sim: null, shown: null, d: 0, s: 1190 }); c.root.visible = !c.out; });
 }
+/** The chat and the voices end with the room. */
+function outOfRoom() { document.body.classList.remove('room'); leaveVoice(); clearChat(); }
 /** What the server tells us. */
 function hear(m) {
   if (m.t === 'hello') { if (online.invite) { say({ t: 'join', code: online.invite, car: picked.car, look: lookOf(picked.car) }); online.invite = null; } }
   if (m.t === 'error') $('oops').textContent = m.text;
-  if (m.t === 'left') { online.room = null; toMenu(); view('online', 'Open a room, or join a friend.'); }
+  if (m.t === 'left') { online.room = null; outOfRoom(); toMenu(); view('online', 'Open a room, or join a friend.'); }
   if (m.t === 'room') {
     const first = !online.room, drove = roaming() && race.state !== 'ready';
+    for (const p of first ? [] : m.players) if (!online.room.players.some((o) => o.id === p.id)) tellRoom(`${p.name} came in.`);
+    for (const p of first ? [] : online.room.players) if (!m.players.some((o) => o.id === p.id)) tellRoom(`${p.name} left.`);
     online.room = m;
+    document.body.classList.add('room');
+    matchVoices();
     if (drove && m.state === 'race') dropIn();
     if (drove && m.state === 'lobby') { endMode(); race.state = 'ready'; document.body.classList.remove('racing'); lineUp(); toGrid(); view('lobby', 'Back in the lobby.'); }
     const calm = race.state === 'ready' || race.state === 'done';
@@ -70,6 +79,10 @@ function hear(m) {
     const c = cars[seat];
     if (!mine(c)) c.far = { d, s, psi, u, w, steer, lift, does, age: 0 };
   }
+  if (m.t === 'chat') hearChat(m);
+  if (m.t === 'slow') tellRoom('Slow down a little.');
+  if (m.t === 'voice') { const p = online.room?.players.find((o) => o.seat === m.seat); if (p) p.voice = m.voice; matchVoices(); }
+  if (m.t === 'link') hearLink(m);
   if (m.t === 'score') cars[m.seat].points = m.score;
   if (m.t === 'done') {
     const c = cars[m.seat];

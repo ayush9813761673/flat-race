@@ -13,6 +13,7 @@ import { say } from '../net/cars.js';
 import { view, HOME, act } from './card.js';
 import { toFriends, ask, connect, whenOpen } from '../net/room.js';
 import { goWide } from './menu.js';
+import { hush, isHushed, voiceOf } from '../net/voice.js';
 
 export function showLobby() {
   const r = online.room;
@@ -25,8 +26,11 @@ export function showLobby() {
     li.append(p ? p.name + (seat === r.seat ? ' (you)' : '') : over ? 'Computer' : 'Free seat');
     if (p && !over) { const k = document.createElement('small'); k.textContent = carOf(p.car).name; li.append(k); }
     if (!p) li.className = 'empty';
+    li.dataset.voice = p ? voiceOf(seat) : '';
+    if (voiceOf(seat) === 'lost') { const k = document.createElement('small'); k.textContent = 'no voice'; k.title = 'Your networks do not let each other in.'; li.append(k); }
     note.textContent = over ? mode().note?.(c) ?? (c.done ? clockText(c.done) : 'on the road') : seat === r.host ? 'host' : p ? '' : mode().alone ? '' : 'the computer drives';
     li.append(note);
+    if (p && seat !== r.seat) { const b = document.createElement('button'); b.type = 'button'; b.className = 'hush'; b.textContent = isHushed(seat) ? 'Unmute' : 'Mute'; b.setAttribute('aria-label', `${b.textContent} ${p.name}`); b.onclick = () => hush(seat); li.append(b); }
     if (over && c.out) return;
     list.push([over ? placeOf(c) : seat, li]);
   });
@@ -45,6 +49,7 @@ export function showTags() {
     e.hidden = !p || c === me || race.state === 'ready' || _tag.z > 1 || abs(_tag.x) > 1.1 || c.root.position.distanceTo(me.root.position) > 300 || c.out;
     if (e.hidden) return;
     if (e.textContent !== p.name) e.textContent = p.name;
+    e.classList.toggle('speaks', voiceOf(seat) === 'speaks');
     e.style.transform = `translate(${((_tag.x + 1) / 2) * innerWidth}px, ${((1 - _tag.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
   });
 }

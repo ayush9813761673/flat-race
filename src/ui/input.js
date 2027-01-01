@@ -16,6 +16,7 @@ import { play, replay } from '../modes/replay.js';
 import { inCareer } from '../modes/career.js';
 import { backToRoad, roaming, visit } from '../modes/roam.js';
 import { atlas } from './hud.js';
+import { openChat, pressMic } from './chat.js';
 import { WORDS, setWord, toggleAll } from './effects.js';
 
 export const keys = new Set(), touch = { gas: 0, brake: 0, hand: 0, steer: 0, nitro: 0, horn: 0 };
@@ -71,6 +72,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && race.state !== 'ready') quit();
   if (e.code === 'KeyM') sound.on = !sound.on;
   if (e.code === 'KeyF') flash(me);
+  if (e.code === 'KeyY' && online.room) { e.preventDefault(); keys.clear(); openChat(); }
+  if (e.code === 'KeyK') pressMic();
   if (e.code === 'KeyT') dance(me);
   if (e.code === 'KeyV') doors(me);
   if (e.code === 'KeyJ') tellMe(`Song: ${nextSong()}`);

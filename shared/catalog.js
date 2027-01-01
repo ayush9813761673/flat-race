@@ -25,3 +25,6 @@ export function cleanLook(raw) {
   const look = { paint: color(r.paint), pattern: Number.isInteger(r.pattern) && r.pattern >= 0 && r.pattern < PATTERNS ? r.pattern : null, band: color(r.band), rims: RIMS.includes(r.rims) ? r.rims : null, wing: WINGS.includes(r.wing) ? r.wing : null };
   return Object.values(look).some((v) => v !== null) ? look : null;
 }
+/** A line of chat: one line, no control characters, at most CHAT letters. */
+export const CHAT = 120;
+export const cleanChat = (v) => typeof v === 'string' ? [...v.replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, CHAT).join('') : '';

@@ -108,6 +108,8 @@
 <link rel="modulepreload" href="/src/ui/result.js">
 <link rel="modulepreload" href="/src/ui/menu.js">
 <link rel="modulepreload" href="/src/ui/friends.js">
+<link rel="modulepreload" href="/src/ui/chat.js">
+<link rel="modulepreload" href="/src/net/voice.js">
 <link rel="modulepreload" href="/src/net/room.js">
 <link rel="modulepreload" href="/src/ui/card.js">
 <link rel="modulepreload" href="/src/render/light.js">
@@ -143,7 +145,9 @@
 <div id="count" role="status"></div>
 <div id="note" class="num" role="status"></div>
 <button id="visit" type="button" hidden></button>
-<div id="tools"><button id="t-menu">Menu</button><button id="t-road" aria-label="Back to the road">Road</button><button id="t-view">Camera</button><button id="t-sound" aria-pressed="true">Sound</button><button id="t-look">Effects</button><button id="t-horn">Horn</button><button id="t-moves">Moves</button><button id="t-photo">Photo</button></div>
+<div id="tools"><button id="t-menu">Menu</button><button id="t-road" aria-label="Back to the road">Road</button><button id="t-view">Camera</button><button id="t-sound" aria-pressed="true">Sound</button><button id="t-look">Effects</button><button id="t-horn">Horn</button><button id="t-moves">Moves</button><button id="t-photo">Photo</button><button id="t-chat">Chat</button><button id="t-mic" aria-pressed="true">Voice</button></div>
+<div id="said"><ul id="lines" aria-live="polite"></ul><p id="talks"></p>
+<form id="chat" class="write" hidden><div class="quick"></div><input aria-label="Message" placeholder="Message, then Enter" autocomplete="off" enterkeyhint="send"></form></div>
 <div id="film"><button id="f-slow" aria-pressed="false">Slow</button><button id="f-view">Camera</button><button id="f-photo">Photo</button><button id="f-clip" aria-pressed="false">Save clip</button><button id="f-again">From the start</button><button id="f-close">Close</button></div>
 <div id="shoot"><label>Zoom<input type="range" id="p-zoom" min="10" max="68" value="38"></label><button id="p-save">Save picture</button><button id="p-close">Close</button><span>Drag to look around, scroll or pinch to come closer</span></div>
 <div id="touch"><div id="pad"><div id="knob"></div></div><button id="hand">Drift</button><button id="brake">Brake</button><button id="gas">Gas</button><button id="nitro">Nitro</button></div>
@@ -173,6 +177,7 @@
       <dt>N Shift</dt><dd>nitro</dd><dt>G F</dt><dd>horn, lights</dd>
       <dt>V T</dt><dd>doors, dance</dd><dt>J</dt><dd>next song</dd>
       <dt>P</dt><dd>photo</dd><dt>F3</dt><dd>driving data</dd>
+      <dt>Y</dt><dd>chat, with friends</dd><dt>K</dt><dd>voice, then mute</dd>
     </dl>
   </div>
   <div data-view="look" hidden>
@@ -223,6 +228,9 @@
     <div id="code"></div>
     <ul id="seats"></ul>
     <div class="row"><button id="begin">Start the race</button><button class="plain" id="copy">Copy link</button><button class="plain" id="quit">Leave</button></div>
+    <div class="row" id="voices"><button type="button" class="plain" id="v-join">Join voice chat</button><button type="button" class="plain" id="v-mute" hidden>Mute me</button></div>
+    <ul id="log" aria-live="polite"></ul>
+    <form class="write"><div class="quick"></div><input aria-label="Message" placeholder="Write to the room" autocomplete="off" enterkeyhint="send"></form>
   </div>
 </div>
 
