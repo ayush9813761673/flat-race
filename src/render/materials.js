@@ -17,7 +17,7 @@ export const mat = {
   sea: matte('#0d4a63', { roughness: 0.12 }),
   neon: matte('#ffffff', { roughness: 0.5 }),                       // lamps, signs and lit windows
   tower: matte('#ffffff', { roughness: 0.5 }),
-  crowd: matte('#ffffff', { vertexColors: true, flatShading: true }),
+  crowd: matte('#ffffff', { vertexColors: true }),
   bumper: matte('#9aa4ad'),
   glass: matte('#22313f', { side: THREE.DoubleSide }),
   rubber: matte('#1d2126'),

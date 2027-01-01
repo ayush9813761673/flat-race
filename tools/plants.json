@@ -115,7 +115,7 @@
    256,
    320
   ],
-  "tris": 600,
+  "tris": 430, "foot": 130,
   "heart": 0.6,
   "masks": {
    "tree_small_02_leaves_diff": "tree_small_02_leaves_alpha_1k.jpg"

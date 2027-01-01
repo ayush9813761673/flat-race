@@ -189,8 +189,10 @@ window.bake = async (o) => {
     { const c = document.createElement('canvas'), w = [0, 1].map((i) => 256); c.width = c.height = 256; const pen = c.getContext('2d', { willReadFrequently: true }); pen.drawImage(wood[0][0].map.image, 0, 0, 256, 256); save('bark', 256, 256, pen.getImageData(0, 0, 256, 256).data); barkPic = wood[0][0].map.name; }
     for (const [m, t] of wood) for (let e = 0; e < 3; e++) { const i = m.I[t * 3 + e], key = `${m.name} ${i}`; let j = map.get(key); if (j === undefined) { map.set(key, j = P.length / 3); P.push(...m.P.subarray(i * 3, i * 3 + 3)); N.push(...m.g.attributes.normal.array.subarray(i * 3, i * 3 + 3)); U.push(...m.g.attributes.uv.array.subarray(i * 2, i * 2 + 2)); } J.push(j); }
     const Pf = new Float32Array(P), at = new Float32Array(P.length / 3 * 5); for (let i = 0; i < P.length / 3; i++) { at.set(N.slice(i * 3, i * 3 + 3), i * 5); at.set(U.slice(i * 2, i * 2 + 2), i * 5 + 3); }
-    let [out, err] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(J), Pf, 3, at, 5, [0.3, 0.3, 0.3, 0.2, 0.2], null, o.tris * 3, 0.3, ['Prune']);
-    if (out.length > o.tris * 4.5) { const r = MeshoptSimplifier.simplifySloppy(new Uint32Array(J), Pf, 3, null, o.tris * 3, 1); out = r[0]; }
+    // The lowest part of the stem is thinned out on its own (`foot` triangles), or a slim one would end up as a flat strip.
+    const thin = (I, tris) => { if (!I.length) return []; const [r] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(I), Pf, 3, at, 5, [0.3, 0.3, 0.3, 0.2, 0.2], null, tris * 3, 0.3, ['Prune']); return r.length > tris * 4.5 ? MeshoptSimplifier.simplifySloppy(new Uint32Array(I), Pf, 3, null, tris * 3, 1)[0] : r; };
+    const low = [], rest = []; for (let t = 0; t < J.length; t += 3) (o.foot && P[J[t] * 3 + 1] < o.high * 0.42 ? low : rest).push(J[t], J[t + 1], J[t + 2]);
+    const out = [...thin(low, o.foot), ...thin(rest, o.tris)];
     const use = new Map(); for (const j of out) { let f = use.get(j); if (f === undefined) { use.set(j, f = pos.length / 3); pos.push(...P.slice(j * 3, j * 3 + 3)); nor.push(...N.slice(j * 3, j * 3 + 3)); uv.push(U[j * 2], U[j * 2 + 1]); bark.push(1); } idx.push(f); }
   }
   return { shots, mesh: { pos, nor, uv, bark, idx }, far: [half, tall], scale: s0, cards: cards.length, tris: idx.length / 3, woodFrom: wood.length, barkPic, middle: middle.y };

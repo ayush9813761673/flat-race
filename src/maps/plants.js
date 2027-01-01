@@ -4,7 +4,7 @@ import { dice, floor, hypot, mix } from '../util/math.js';
 import { phone } from '../env.js';
 import { M, pieceOf, road, TILE } from './course.js';
 import { reach } from './reach.js';
-import { plantMesh } from '../render/foliage.js';
+import { plantMesh, shadowOnly } from '../render/foliage.js';
 import { country, countryAt } from '../render/country.js';
 
 // What a map calls a plant, and the real ones that stand for it. Each stretch of road gets one of them, so that they stand in groups, as in a real wood.
@@ -35,7 +35,7 @@ export function growPlants(name, all, add) {
       if (way === 'far' && name === 'grass') continue;
       const mesh = pair[way] = plantMesh(kind, way, list.length);
       if (list[0].color) list.forEach((o, i) => mesh.setColorAt(i, o.color));
-      mesh.castShadow = name !== 'grass'; mesh.receiveShadow = true; mesh.visible = way === 'far';
+      mesh.castShadow = name !== 'grass' && (way === 'far' || name === 'stone'); mesh.receiveShadow = true; mesh.visible = way === 'far';
       add(mesh, list);
     }
     const block = M.open && name !== 'bush' && name !== 'stone' ? blockOf(k, name, kind) : null;
@@ -69,7 +69,7 @@ export function detailPlants(p) {
     if (g.block?.far) { g.near.visible = g.far.visible = false; continue; }
     const away = hypot(g.x - p.x, g.z - p.z) - g.half;
     if (g.name === 'grass') g.near.visible = away < reach.grass;
-    else { const near = away < reach.near + (g.near.visible ? 8 : 0); g.near.visible = near; g.far.visible = !near && !(M.open && (g.name === 'bush' || g.name === 'stone') && away > (g.name === 'stone' ? 420 : 260)); }
+    else { const near = away < reach.near + (g.near.visible ? 8 : 0); g.near.visible = near; if (g.name !== 'stone') { g.far.visible = true; shadowOnly(g.far, near); if (near) continue; } g.far.visible = !near && !(M.open && (g.name === 'bush' || g.name === 'stone') && away > (g.name === 'stone' ? 420 : 260)); }
   }
 }
 

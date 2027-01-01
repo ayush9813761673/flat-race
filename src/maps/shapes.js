@@ -30,20 +30,42 @@ function butte() {
   } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(ink, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+/** A round limb from one place to another. */
+function limb(a, b, r0, r1, n = 5) {
+  const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), way = to.clone().sub(from), g = new THREE.CylinderGeometry(r1, r0, way.length(), n, 1, false);
+  return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize())).translate(...from.add(to).multiplyScalar(0.5).toArray());
+}
+/** A person without arms: legs, shoes, a chest that is wider than the waist, neck, head and hair. */
+function body() {
+  const chest = new THREE.LatheGeometry([[0.0, 0.8], [0.155, 0.82], [0.14, 1.02], [0.185, 1.3], [0.15, 1.42], [0.05, 1.47]].map(([r, y]) => new THREE.Vector2(r, y)), 7).scale(1.12, 1, 0.68);
+  return [[chest, '#ffffff'], [limb([0, 1.42, 0], [0, 1.54, 0], 0.05, 0.05), '#ff0000'], [new THREE.SphereGeometry(0.115, 7, 6).scale(0.9, 1.15, 1).translate(0, 1.62, 0), '#ff0000'], [new THREE.SphereGeometry(0.128, 7, 4, 0, 2 * PI, 0, PI * 0.52).scale(0.95, 1.1, 1.03).rotateX(0.35).translate(0, 1.64, 0.015), '#0000ff'],
+    ...[-1, 1].flatMap((e) => [[limb([e * 0.085, 0.84, 0], [e * 0.1, 0.06, e * 0.03], 0.085, 0.055), '#00ff00'], [cube(0.09, 0.08, 0.24).translate(e * 0.1, 0.03, e * 0.03 - 0.05), '#2a2a2c']])];
+}
+/** Windows with frames and shutters on a wall of a house that is 1 wide: [side, along, height, half width, half height]. */
+const windows = (list, shutter) => list.flatMap(([side, x, y, w = 0.07, h = 0.1]) => {
+  const on = (bw, bh, out, dx, dy, hex) => { const g = cube(bw, bh, 0.02).translate(x + dx, y + dy, 0.5 + out); return [g.rotateY(PI / 2 * side), hex]; };
+  return [on(w * 2 + 0.03, h * 2 + 0.03, 0, 0, 0, '#f4f1ea'), on(w * 2, h * 2, 0.006, 0, 0, '#26323b'), on(0.008, h * 2, 0.01, 0, 0, '#f4f1ea'), on(w * 2, 0.01, 0.01, 0, h * 0.25, '#f4f1ea'), on(w * 2 + 0.06, 0.018, 0.018, 0, -h - 0.02, '#cfc8ba'), ...(shutter ? [on(w * 0.9, h * 2 + 0.01, 0.014, -w * 1.55, 0, shutter), on(w * 0.9, h * 2 + 0.01, 0.014, w * 1.55, 0, shutter)] : [])];
+});
+/** A hipped roof of tiles with its eaves. */
+function tiles() {
+  const list = [], N = 9;
+  for (let i = 0; i < N; i++) { const a = 1 - i / N, b = 1 - (i + 0.86) / N, y = 0.8 + 0.42 * i / N, r = (t) => 0.1 + 0.48 * t; const g = new THREE.CylinderGeometry(r(b) * Math.SQRT2, r(a) * Math.SQRT2, 0.42 / N * 1.25, 4, 1).rotateY(PI / 4).toNonIndexed(); g.computeVertexNormals(); list.push([g.translate(0, y + 0.03, 0), ['#b5573a', '#a84e34', '#bb6042'][i % 3]]); }
+  return list;
+}
 const SHAPES = {
   cactus: () => greens(...[[[[0, -0.2, 0], [0, 1, 0], [0.02, 2, 0], [0, 2.85, 0], [0, 3.05, 0]], [0.23, 0.27, 0.26, 0.2, 0.05], 11], [[[0.1, 1.15, 0], [0.5, 1.2, 0.05], [0.78, 1.45, 0.08], [0.82, 2, 0.08], [0.8, 2.5, 0.08], [0.8, 2.62, 0.08]], [0.12, 0.13, 0.15, 0.15, 0.12, 0.03], 8], [[[-0.1, 1.6, 0], [-0.42, 1.66, -0.04], [-0.66, 1.88, -0.06], [-0.68, 2.3, -0.06], [-0.67, 2.5, -0.06]], [0.11, 0.12, 0.13, 0.12, 0.03], 8]].map((part) => ribbed(...part))),
   mesa: () => butte(),
-  house: () => { const roof = new THREE.CylinderGeometry(0.01, 0.78, 0.45, 4).rotateY(PI / 4); return build([cube(1, 1, 1).translate(0, 0.3, 0), '#ffffff'], [roof.translate(0, 1, 0), '#c2603c'], [cube(0.16, 0.34, 1.01).translate(0.2, 0.17, 0), '#6b4a36'], [cube(0.18, 0.16, 1.01).translate(-0.2, 0.5, 0), '#5f7f93'], [cube(1.01, 0.16, 0.18).translate(0, 0.5, 0.2), '#5f7f93']); },
+  house: () => build([cube(1, 1.1, 1).translate(0, 0.25, 0), '#ffffff'], [cube(1.02, 0.12, 1.02).translate(0, -0.02, 0), '#a89f92'], [cube(1.12, 0.03, 1.12).translate(0, 0.8, 0), '#e9e2d4'], ...tiles(), [cube(0.09, 0.3, 0.09).translate(0.2, 1.12, 0.12), '#a2654c'], [cube(0.11, 0.03, 0.11).translate(0.2, 1.28, 0.12), '#6d5a50'],
+    ...windows([0, 1, 2, 3].flatMap((e) => [-0.3, 0, 0.3].flatMap((x) => [[e, x, 0.58], ...(x || e % 2 ? [[e, x, 0.22]] : [])])), '#4f6b5c'),
+    ...[0, 2].flatMap((e) => [[cube(0.16, 0.34, 0.03).translate(0, 0.2, 0.5).rotateY(PI / 2 * e), '#f4f1ea'], [cube(0.13, 0.32, 0.03).translate(0, 0.19, 0.505).rotateY(PI / 2 * e), '#5d3a28'], [cube(0.24, 0.02, 0.1).translate(0, 0.39, 0.54).rotateY(PI / 2 * e), '#a2654c'], [cube(0.22, 0.04, 0.1).translate(0, 0.03, 0.54).rotateY(PI / 2 * e), '#b9b2a6']])),
   rail: () => build([cube(0.05, 0.3, 4.12).translate(0, 0.62, 0), '#b9c0c6'], [cube(0.08, 0.05, 4.12).translate(0, 0.62, 0), '#8f979e'], [cube(0.1, 0.9, 0.12).translate(0.05, 0.3, 0), '#7d858c']),
   fence: () => build([cube(0.07, 0.16, 4.12).translate(0, 0.42, 0), '#9a7550'], [cube(0.07, 0.16, 4.12).translate(0, 0.78, 0), '#a98258'], [cyl(0.09, 0.1, 1.3).translate(0, 0.4, 0), '#7a5a3c']),
   parapet: () => build([cube(0.35, 0.95, 4.12).translate(0, 0.25, 0), '#efe6d4'], [cube(0.46, 0.12, 4.12).translate(0, 0.76, 0), '#dcd0b8']),
   barrier: () => build([cube(0.5, 0.35, 4.1).translate(0, 0.1, 0), '#8b9098'], [cube(0.24, 0.6, 4.1).translate(0, 0.55, 0), '#a4a9b0']),
   street: () => build([cyl(0.06, 0.1, 7).translate(0, 3.4, 0), '#3a3f48'], [cube(2, 0.09, 0.1).translate(-1, 6.85, 0), '#3a3f48']),
-  // People: white is the shirt (it takes the colour of each person), pure red is skin.
-  person: () => build([cube(0.3, 0.8, 0.2).translate(0, 0.4, 0), '#232a36'], [cube(0.44, 0.62, 0.26).translate(0, 1.1, 0), '#ffffff'], [cube(0.12, 0.58, 0.14).rotateZ(0.16).translate(-0.3, 1.1, 0), '#ffffff'], [cube(0.12, 0.58, 0.14).rotateZ(-0.16).translate(0.3, 1.1, 0), '#ffffff'],
-    [blob(0.15).scale(0.9, 1.1, 1).translate(0, 1.58, 0), '#ff0000'], [blob(0.155, 0).scale(1, 0.6, 1.05).translate(0, 1.7, 0.02), '#2a1d14']),
-  fan: () => build([cube(0.3, 0.8, 0.2).translate(0, 0.4, 0), '#2d3950'], [cube(0.44, 0.62, 0.26).translate(0, 1.1, 0), '#ffffff'], [cube(0.12, 0.6, 0.13).rotateZ(0.45).translate(-0.36, 1.66, 0), '#ffffff'], [cube(0.12, 0.6, 0.13).rotateZ(-0.45).translate(0.36, 1.66, 0), '#ffffff'],
-    [blob(0.09, 0).translate(-0.5, 1.98, 0), '#ff0000'], [blob(0.09, 0).translate(0.5, 1.98, 0), '#ff0000'], [blob(0.15).scale(0.9, 1.1, 1).translate(0, 1.58, 0), '#ff0000'], [cyl(0.15, 0.16, 0.12, 7).translate(0, 1.72, 0), '#d8382b']),
+  // People: white is the shirt (it takes the colour of each person), pure red is skin, green the trousers, blue the hair. Each person's own tones come from the shader.
+  person: () => build(...body(), ...[-1, 1].flatMap((e) => [[limb([e * 0.2, 1.38, 0], [e * 0.27, 1.1, 0.02], 0.062, 0.05), '#ffffff'], [limb([e * 0.27, 1.1, 0.02], [e * 0.23, 0.84, -0.06], 0.045, 0.035), '#ff0000']])),
+  fan: () => build(...body(), ...[-1, 1].flatMap((e) => [[limb([e * 0.2, 1.38, 0], [e * 0.34, 1.62, 0], 0.062, 0.05), '#ffffff'], [limb([e * 0.34, 1.62, 0], [e * 0.3, 1.95, -0.05], 0.045, 0.04), '#ff0000']])),
   // A grandstand, 24 m long. +x points away from the road.
   stand: () => build(...Array.from({ length: 10 }, (_, i) => [cube(0.9, 1.5 + i * 0.5, 24).translate(i * 0.9, (1.5 + i * 0.5) / 2 - 0.6, 0), i % 2 ? '#8f98a3' : '#a7b0ba']),
     ...Array.from({ length: 10 }, (_, i) => [cube(0.34, 0.1, 23.4).translate(i * 0.9 + 0.2, 1.24 + i * 0.5, 0), '#2467b8']),

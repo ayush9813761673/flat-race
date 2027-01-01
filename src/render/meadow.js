@@ -6,7 +6,7 @@ import { M, ROAD } from '../maps/course.js';
 import { awayAt, landAt } from '../maps/land.js';
 import { plantMesh } from './foliage.js';
 
-const SIDE = 16, CELL = 8, EACH = 150, N = SIDE * SIDE * EACH;
+const SIDE = 14, CELL = 8, EACH = 150, N = SIDE * SIDE * EACH;
 const p = new THREE.Vector3(), q = new THREE.Quaternion(), z = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), ink = new THREE.Color(), one = new THREE.Color('#86b354'), two = new THREE.Color('#b0bf66');
 let mesh = null, held = null;
 /** A new patch for a new map. */

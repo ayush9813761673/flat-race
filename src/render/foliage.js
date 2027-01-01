@@ -99,7 +99,7 @@ function material(kind, far, maps, head) {
   const depth = new THREE.MeshDepthMaterial({ map: maps.color, alphaTest: 0.45, side: THREE.DoubleSide });
   depth.onBeforeCompile = (sh) => { sh.uniforms.uSize = size; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 uSize;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${TURN}`); };
   depth.customProgramCacheKey = () => 'plant far';
-  return { material: m, depth };
+  return { material: m, depth, ghost: ghostOf(maps.color) };
 }
 /** Reads the near shape out of its file: eleven numbers, then the corners, then the triangles. */
 function shapeOf(file) {
@@ -150,10 +150,20 @@ const fetchPlant = (kind) => Promise.all([
   const { g, head } = shapeOf(shape);
   return { near: { geometry: g, ...material(kind, false, { color: near, bump, bark }, head) }, far: far && { geometry: sheetOf(head), ...material(kind, true, { color: far, bump: farBump }, head) } };
 });
+/** Draws nothing for the eye. A far mesh wears it where the near one shows, and then only throws the shadow: the picture's shadow looks the same, and costs next to nothing. */
+function ghostOf(map) {
+  // The shadow takes the picture and its mask from here.
+  const ghost = new THREE.MeshBasicMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, colorWrite: false, depthWrite: false, fog: false });
+  ghost.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = vec4(2.0, 2.0, 2.0, 1.0);'); };
+  ghost.customProgramCacheKey = () => 'ghost';
+  return ghost;
+}
+/** Makes a far mesh throw only its shadow, or be seen again. */
+export function shadowOnly(mesh, only) { mesh.ghost = only; if (mesh.own) mesh.material = only ? mesh.shade : mesh.own; }
 /** A mesh for many plants of one kind, near or far. It is empty until the plant has arrived. */
 export function plantMesh(kind, way, count) {
   const mesh = new THREE.InstancedMesh(NOTHING, WAITING, count);
   mesh.shares = true;
-  fetchKind(kind).then((k) => { const { geometry, material: m, depth } = k[way]; mesh.geometry = geometry; mesh.material = m; if (depth) mesh.customDepthMaterial = depth; mesh.computeBoundingSphere(); }).catch(() => {});
+  fetchKind(kind).then((k) => { const { geometry, material: m, depth, ghost } = k[way]; mesh.geometry = geometry; mesh.own = m; mesh.shade = ghost ?? m; mesh.material = mesh.ghost ? mesh.shade : m; if (depth) mesh.customDepthMaterial = depth; mesh.computeBoundingSphere(); }).catch(() => {});
   return mesh;
 }
