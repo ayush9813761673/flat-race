@@ -1,15 +1,13 @@
 // What moves or glows beside the road: snow on trees, neon, windows, water and the crowd.
 import { mat } from './materials.js';
-import * as THREE from 'three';
 import { rockPic } from './textures.js';
-import { sunUniform } from './sky.js';
 
 /** The clock of everything that moves beside the road. */
 export const seaTime = { value: 0 };
 /** Snow that lies on everything that looks up. */
 export const powder = { value: 0 }, rockBump = { value: 0 };
-for (const m of [mat.tree, mat.rock, mat.leaf]) m.onBeforeCompile = (sh) => {
-  const rock = m === mat.rock, leaf = m === mat.leaf;
+for (const m of [mat.tree, mat.rock]) m.onBeforeCompile = (sh) => {
+  const rock = m === mat.rock;
   Object.assign(sh.uniforms, { uPowder: powder, uRockBump: rockBump, uRockPic: { value: rockPic } });
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (instanceMatrix * vec4(position, 1.0)).xyz;');
@@ -33,26 +31,10 @@ for (const m of [mat.tree, mat.rock, mat.leaf]) m.onBeforeCompile = (sh) => {
       if (uPowder > 0.0) {
         float up = inverseTransformDirection(normal, viewMatrix).y;
         float clump = blobs(vSpot * 1.3) * 0.6 + blobs(vSpot * 4.1) * 0.4;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.91, 0.97), uPowder * ${leaf ? '0.8 * smoothstep(1.12, 1.42, up + clump + (diffuseColor.g - 0.08) * 0.5)' : '0.92 * smoothstep(0.92, 1.12, up + clump)'});
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.91, 0.97), uPowder * 0.92 * smoothstep(0.92, 1.12, up + clump));
       }`);
-  if (!leaf) return;
-  // Leaves: both sides are lit the same, they sway, stay thick far away and let the sun through.
-  Object.assign(sh.uniforms, { uTime: seaTime, uSun: sunUniform });
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
-    .replace('#include <begin_vertex>', `#include <begin_vertex>
-      { float free_ = max(position.y - 0.15, 0.0), who = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.4;
-        transformed.x += sin(uTime * 1.7 + who + position.z * 1.3) * free_ * 0.012; transformed.z += cos(uTime * 1.3 + who + position.x * 1.1) * free_ * 0.010; }`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSun;')
-    .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
-    .replace('#include <map_fragment>', `#include <map_fragment>
-      { vec2 dx = dFdx(vMapUv * 1024.0), dy = dFdy(vMapUv * 1024.0); diffuseColor.a *= 1.0 + max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy)))) * 0.3; }`)
-    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      #if NUM_DIR_LIGHTS > 0
-      { vec3 look = (vec4(-geometryViewDir, 0.0) * viewMatrix).xyz; float into = pow(max(dot(look, uSun), 0.0), 2.0);
-        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.1, 1.15, 0.6) * directionalLights[0].color * into * 0.16; }
-      #endif`);
 };
-mat.rock.customProgramCacheKey = () => 'rock'; mat.leaf.customProgramCacheKey = () => 'leaf';
+mat.rock.customProgramCacheKey = () => 'rock';
 /** Things that shine by themselves: lamps and neon, in the colour of each one. */
 export const neonPower = { value: 0 };
 mat.neon.onBeforeCompile = (sh) => { sh.uniforms.uNeon = neonPower; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNeon;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = vColor.rgb * uNeon;'); };

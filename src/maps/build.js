@@ -11,6 +11,7 @@ import { plantMeadow } from '../render/meadow.js';
 import { buildLake } from '../render/lake.js';
 import { neonPower, seaTime } from '../render/propMaterials.js';
 import { props, furnish, gate } from './scenery.js';
+import { growWoods } from './plants.js';
 import { buildTricks } from './trickScenery.js';
 import { raiseMountains } from '../render/horizon.js';
 import { setWeather } from './weather.js';
@@ -42,7 +43,7 @@ export function buildMap(m) {
   gates = M.finish ? [gate('START'), gate('FINISH', M.finish)] : [gate('START  ·  FINISH')];
   dressGround();
   paintSky();
-  raiseMountains();                                          // after the sky, because it wants to know where the sun is
+  raiseMountains(() => growWoods(world));                                          // after the sky, because it wants to know where the sun is
   marks.wipe = true; marks.todo.length = 0;
   neonPower.value = M.neon; seaTime.value = 0;
   beamPass.fit();

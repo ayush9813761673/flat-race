@@ -11,7 +11,7 @@ const corners = (list) => list.flatMap(([x, z, tight], i) => {
 // The festival: open country with four roads. Each road is a map of its own on the same land.
 const FESTIVAL = {
   open: true, road: 5.5, wall: 9, grip: 1.2, neon: 1.2, beams: 0.4, up: [9], hills: 0,
-  field: ['#6f9440', '#8a9a4a'], tar: '#4c4f54', earth: '#84694a', ripple: 0.4, rough: [0.95, 0.75], spray: '#b8a888', stone: '#86837c',
+  field: ['#64803a', '#8b8f4c'], tar: '#4c4f54', earth: '#84694a', ripple: 0.4, rough: [0.95, 0.75], spray: '#b8a888', stone: '#86837c',
   sky: { photo: 'kloofendal_43d_clear_puresky', side: -28, up: 26, lamp: '#ffe6bd', power: 4.9, view: 0.45, light: 0.32, near: [1, 0.95, 0.84], haze: 0.00017, paint: [[0.56, 0.66, 0.78], [1, 0.84, 0.62], [0.1, 0.26, 0.6]], fog: 0.03 },
 };
 export const MAPS = [
@@ -33,7 +33,7 @@ export const MAPS = [
     id: 'coast', name: 'Palm coast', length: LENGTHS.coast, about: 'A fast road along the sea, with tight ends',
     points: [[0, 0], [0, -260], [120, -430], [330, -450], [430, -600], [640, -660], [820, -520], [790, -300], [600, -190], [610, -10], [790, 120], [740, 320], [500, 380], [340, 260], [180, 330], [40, 210]],
     road: 5.5, wall: 8.6, grip: 1.25, neon: 0.3, beams: 0, up: [5.2, [2, 1.6, 0], [5, 1, 1]], hills: 3, sea: true,
-    field: ['#6b8f45', '#8f9a56'], beach: '#ead9ae', tar: '#54585c', ripple: 0.35, rough: [0.95, 0.75], spray: '#d8cba4', stone: '#9b9484',
+    field: ['#66823f', '#8e9052'], beach: '#ead9ae', tar: '#54585c', ripple: 0.35, rough: [0.95, 0.75], spray: '#d8cba4', stone: '#9b9484',
     sky: { photo: 'kloofendal_48d_partly_cloudy_puresky', side: -42, up: 36, lamp: '#fff3de', power: 4.4, view: 0.55, light: 0.36, near: [1, 0.97, 0.9], haze: 0.00022, paint: [[0.62, 0.74, 0.86], [0.95, 0.9, 0.8], [0.1, 0.3, 0.7]], fog: 0.05 },
   },
   {
@@ -90,7 +90,10 @@ const LAND = {
   park: { high: 0.4, roll: 34, wood: '#3a4a34', woods: 0.5, treeline: 300, stone: '#7c7d80' },
   festival: { high: 0.95, roll: 50, wood: '#40592e', woods: 0.64, treeline: 330, stone: '#8a8a88', white: 430, turn: 3 },
 };
+// How much bare earth there is between the plants, and its colour.
+const SOIL = { desert: { bare: 0.8, soil: '#b06c40' }, coast: { bare: 0.55, soil: '#a08c66' }, alps: { bare: 0.55, soil: '#6b523c' }, gp: { bare: 0.25, soil: '#7d6c4e' }, himal: { bare: 0.9, soil: '#86725a' }, festival: { bare: 0.6, soil: '#86704f' } };
 for (const m of MAPS) {
+  Object.assign(m, SOIL[m.open ? 'festival' : m.id]);
   m.land = LAND[m.open ? 'festival' : m.id] ?? null;
   m.under = UNDER[m.open ? 'festival' : m.id] ?? null;
   m.finish = FINISH[m.id] ?? null;

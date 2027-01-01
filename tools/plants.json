@@ -1,0 +1,289 @@
+{
+ "spruce": {
+  "model": "fir_sapling_medium",
+  "node": "fir_sapling_medium_a_LOD0",
+  "leaves": "twigs",
+  "stem": 0.14,
+  "high": 7.2,
+  "groups": 120,
+  "flat": 2.5,
+  "hold": 0.5,
+  "sheet": 1024,
+  "far": [
+   256,
+   384
+  ],
+  "tris": 220,
+  "heart": 0.35,
+  "masks": {
+   "fir_sapling_medium_twigs_diff": "fir_sapling_medium_twigs_alpha_1k.jpg"
+  }
+ },
+ "spruce2": {
+  "model": "fir_sapling_medium",
+  "node": "fir_sapling_medium_b_LOD0",
+  "leaves": "twigs",
+  "stem": 0.13,
+  "high": 6.6,
+  "groups": 110,
+  "flat": 2.5,
+  "hold": 0.5,
+  "sheet": 1024,
+  "far": [
+   256,
+   384
+  ],
+  "tris": 200,
+  "heart": 0.35,
+  "masks": {
+   "fir_sapling_medium_twigs_diff": "fir_sapling_medium_twigs_alpha_1k.jpg"
+  }
+ },
+ "fir": {
+  "model": "fir_tree_01",
+  "node": "fir_tree_01_a_LOD0",
+  "leaves": "twig",
+  "trunk": "trunk",
+  "high": 10,
+  "groups": 130,
+  "flat": 1.5,
+  "hold": 0.8,
+  "sheet": 1024,
+  "far": [
+   192,
+   512
+  ],
+  "tris": 300,
+  "heart": 0.6,
+  "masks": {
+   "fir_tree_01_twig_diff": "fir_tree_01_twig_alpha_1k.jpg"
+  }
+ },
+ "pine": {
+  "model": "pine_sapling_medium",
+  "node": "pine_sapling_medium_a_LOD0",
+  "leaves": "twig",
+  "stem": 0.13,
+  "high": 7.6,
+  "groups": 120,
+  "flat": 1.5,
+  "hold": 0.6,
+  "sheet": 1024,
+  "far": [
+   256,
+   512
+  ],
+  "tris": 220,
+  "heart": 0.45,
+  "masks": {
+   "pine_sapling_medium_twig_diff": "pine_sapling_medium_twig_alpha_1k.jpg"
+  },
+  "cut": 0.08
+ },
+ "leafy": {
+  "model": "jacaranda_tree",
+  "node": "jacaranda_tree_LOD0",
+  "leaves": "leaves",
+  "trunk": "trunk|branches",
+  "keepWood": true,
+  "high": 6.4,
+  "groups": 130,
+  "hold": 0.7,
+  "sheet": 1024,
+  "far": [
+   320,
+   256
+  ],
+  "tris": 900,
+  "heart": 0.55,
+  "thick": 0.45,
+  "masks": {
+   "jacaranda_tree_leaves_diff": "jacaranda_tree_leaves_alpha_1k.jpg"
+  }
+ },
+ "leafy2": {
+  "model": "tree_small_02",
+  "node": "tree_small_02_LOD0",
+  "leaves": "leaves",
+  "trunk": "trunk|branches",
+  "keepWood": true,
+  "high": 6.6,
+  "groups": 110,
+  "hold": 0.7,
+  "sheet": 1024,
+  "far": [
+   256,
+   320
+  ],
+  "tris": 600,
+  "heart": 0.6,
+  "masks": {
+   "tree_small_02_leaves_diff": "tree_small_02_leaves_alpha_1k.jpg"
+  }
+ },
+ "olive": {
+  "model": "island_tree_01",
+  "node": "island_tree_01_LOD0",
+  "leaves": "leaves",
+  "trunk": "^island_tree_01$",
+  "high": 5,
+  "groups": 120,
+  "hold": 0.8,
+  "sheet": 1024,
+  "far": [
+   256,
+   256
+  ],
+  "tris": 600,
+  "heart": 0.6,
+  "masks": {
+   "island_tree_01_leaves_diff": "island_tree_01_leaves_alpha_1k.jpg"
+  }
+ },
+ "quiver": {
+  "model": "quiver_tree_01",
+  "node": "quiver_tree_01",
+  "leaves": "leaf",
+  "trunk": "trunk",
+  "high": 3.6,
+  "groups": 24,
+  "hold": 0.5,
+  "sheet": 512,
+  "far": [
+   128,
+   256
+  ],
+  "tris": 400,
+  "heart": 0.85
+ },
+ "bush": {
+  "model": "searsia_lucida",
+  "node": "searsia_lucida_a_LOD0",
+  "leaves": "leaves|twigs",
+  "high": 1.25,
+  "groups": 36,
+  "hold": 1,
+  "sheet": 512,
+  "far": [
+   192,
+   192
+  ],
+  "tris": 0,
+  "heart": 0.2,
+  "masks": {
+   "searsia_lucida_diff": "searsia_lucida_alpha_1k.jpg"
+  }
+ },
+ "shrub": {
+  "model": "searsia_burchellii",
+  "node": "searsia_burchellii_medium_LOD0",
+  "leaves": "leaves|twigs",
+  "high": 1.15,
+  "groups": 40,
+  "hold": 1,
+  "sheet": 512,
+  "far": [
+   192,
+   128
+  ],
+  "tris": 0,
+  "heart": 0.2,
+  "masks": {
+   "searsia_burchellii_diff": "searsia_burchellii_alpha_1k.jpg"
+  }
+ },
+ "grass": {
+  "model": "grass_medium_02",
+  "patch": {
+   "from": ".",
+   "many": 90,
+   "half": 0.5,
+   "size": 1.15
+  },
+  "node": "x",
+  "leaves": ".",
+  "high": 0.46,
+  "groups": 1,
+  "sheet": 512,
+  "far": [
+   256,
+   96
+  ],
+  "tris": 0,
+  "heart": -0.5,
+  "thick": 0.03,
+  "round": 0.85,
+  "masks": {
+   "grass_medium_02_diff": "grass_medium_02_alpha_1k.jpg"
+  },
+  "upright": 4
+ },
+ "meadow": {
+  "model": "grass_medium_01",
+  "patch": {
+   "from": ".",
+   "many": 110,
+   "half": 0.5,
+   "size": 1.5
+  },
+  "node": "x",
+  "leaves": ".",
+  "high": 0.4,
+  "groups": 1,
+  "sheet": 512,
+  "far": [
+   256,
+   96
+  ],
+  "tris": 0,
+  "heart": -0.5,
+  "thick": 0.03,
+  "round": 0.85,
+  "masks": {
+   "grass_medium_01_diff": "grass_medium_01_alpha_1k.jpg"
+  },
+  "upright": 4
+ },
+ "fern": {
+  "model": "fern_02",
+  "patch": {
+   "from": ".",
+   "many": 7,
+   "half": 0.45,
+   "size": 1
+  },
+  "node": "x",
+  "leaves": ".",
+  "high": 0.6,
+  "groups": 14,
+  "sheet": 512,
+  "far": [
+   256,
+   96
+  ],
+  "tris": 0,
+  "heart": -0.2,
+  "thick": 0.2,
+  "masks": {
+   "fern_02_diff": "fern_02_alpha_1k.jpg"
+  }
+ },
+ "palm": {
+  "model": "palm",
+  "node": "palm",
+  "leaves": "leaves",
+  "trunk": "trunk",
+  "high": 6.7,
+  "groups": 110,
+  "hold": 1,
+  "sheet": 1024,
+  "far": [
+   256,
+   320
+  ],
+  "tris": 260,
+  "heart": 0.8,
+  "thick": 0.25,
+  "seed": 5
+ }
+}

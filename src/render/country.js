@@ -89,6 +89,22 @@ mat.country.onBeforeCompile = (sh) => {
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= shade_; reflectedLight.directSpecular *= shade_ * 0.4; reflectedLight.indirectSpecular *= 0.4;');
 };
 
+/** Rock that stands beside the road, in the same stone as the mountains. */
+mat.cliff = matte('#ffffff', { vertexColors: true });
+mat.cliff.onBeforeCompile = (sh) => {
+  Object.assign(sh.uniforms, { uStonePic: own.uStonePic, uStoneBump: own.uStoneBump, uStone: own.uStone, uNoise: snowUniforms.uNoise, uBump: snowUniforms.uBump, uGrain: snowUniforms.uGrain });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSpot = (instanceMatrix * vec4(position, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uStonePic, uStoneBump, uGrain; uniform vec3 uStone; uniform float uNoise, uBump; varying vec3 vSpot;')
+    .replace('#include <normal_fragment_maps>', /* glsl */`{
+        vec3 nW = inverseTransformDirection(normal, viewMatrix), w = pow(abs(nW), vec3(4.0)); w /= w.x + w.y + w.z;
+        vec3 a = vSpot / 15.0, s = texture2D(uStonePic, a.zy).rgb * w.x + texture2D(uStonePic, a.xy).rgb * w.z + texture2D(uStonePic, a.xz).rgb * w.y, b = texture2D(uStonePic, a.zy / 4.7 + 0.3).rgb * w.x + texture2D(uStonePic, a.xy / 4.7 + 0.3).rgb * w.z + vec3(0.5) * w.y;
+        float dust = smoothstep(0.55, 0.8, nW.y) * 0.75, grain = texture2D(uGrain, vSpot.xz / 7.0).b;
+        diffuseColor.rgb *= mix(uStone * mix(vec3(1.0), 4.0 * s * s * mix(vec3(1.0), 4.0 * b * b, 0.5), uNoise), uStone * vec3(1.25, 1.35, 1.4) * (0.75 + 0.5 * grain), dust);
+        vec3 x = texture2D(uStoneBump, a.zy).xyz * 2.0 - 1.0, z = texture2D(uStoneBump, a.xy).xyz * 2.0 - 1.0;
+        nW += (vec3(0.0, x.y, x.x) * w.x + vec3(z.x, z.y, 0.0) * w.z) * 1.4 * uBump * (1.0 - dust);
+        normal = normalize((viewMatrix * vec4(normalize(nW), 0.0)).xyz);
+      }`);
+};
 /** Metres from a place to the nearest road, for every corner of the net, and how high that road is. */
 function measure(cx, cz) {
   const n = N + 1, away = new Float32Array(n * n).fill(1e9), low = new Float32Array(n * n);

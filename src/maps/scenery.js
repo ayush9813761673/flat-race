@@ -1,6 +1,6 @@
 // Puts trees, houses, lamps and people beside the road.
 import * as THREE from 'three';
-import { floor, dice, mix, abs, sin, cos, sign, PI } from '../util/math.js';
+import { floor, dice, mix, noise, abs, sin, cos, sign, PI } from '../util/math.js';
 import { phone } from '../env.js';
 import { ground, road, wrap, LOOP, ROAD, roomAt, lakeAt, pieceOf, plainly, seaside, TILE, M, path } from './course.js';
 import { place } from './place.js';
@@ -50,9 +50,9 @@ export function addProps(name, material, all, quiet) {
   const parts = new Map(), group = new THREE.Group();
   // Nothing stands on a shortcut: houses and rocks stay further away than fences.
   if (cuts.length) all = all.filter((o) => { const q = o.on ?? o, r = road(q.s), near = cutNear(q.s, r.x + cos(r.a) * q.d, r.z + sin(r.a) * q.d, 30); return !near || abs(near.e) > HALF + (LOW.has(name) ? 0.6 : 2 + 1.6 * Math.max(q.size[0], q.size[2]) * (isPlant(name) ? 1 : BIG.has(name) ? 4 : 1)); });
-  if (ramps.length && (isPlant(name) || name === 'grass' || name === 'stone')) all = all.filter((o) => { const r = road(o.s), x = r.x + cos(r.a) * o.d, z = r.z + sin(r.a) * o.d; return !ramps.some((q) => { const dx = x - q.x, dz = z - q.z, t = dx * q.fx + dz * q.fz; return t > -5 && t < 17 && abs(dz * q.fx - dx * q.fz) < 3.6; }); });
+  if (ramps.length && (isPlant(name) || name === 'stone')) all = all.filter((o) => { const r = road(o.s), x = r.x + cos(r.a) * o.d, z = r.z + sin(r.a) * o.d; return !ramps.some((q) => { const dx = x - q.x, dz = z - q.z, t = dx * q.fx + dz * q.fz; return t > -5 && t < 17 && abs(dz * q.fx - dx * q.fz) < 3.6; }); });
   if (!all.length) return group;
-  if (isPlant(name) || name === 'grass') { growPlants(name, mat.leaf, all, (mesh, list) => { props.push({ mesh, list }); group.add(mesh); }); world.add(group); return group; }
+  if (isPlant(name)) { growPlants(name, all, (mesh, list) => { props.push({ mesh, list }); group.add(mesh); }); world.add(group); return group; }
   for (const o of all) { const k = pieceOf(o.on ?? o, 250); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }
   for (const [k, list] of parts) {
     const mesh = new THREE.InstancedMesh(shape(name), material, list.length);
@@ -97,12 +97,13 @@ export function furnish() {
     addProps('stone', mat.rock, stones(260, 8.5, 68, 1.5));
     addProps('stick', mat.pole, even(25, 5.1, () => ({ up: 0.6 })));
     // Lumps of snow the plough left on the banks.
-    props.lumps = addProps('lump', mat.lump, scatter(9000, 4.25, 6.85, 1.3, () => { const r = mix(0.04, 0.2, rnd() ** 3); return { up: r * 0.25, tilt: rnd() * 3, size: [r * mix(0.8, 1.5, rnd()), r * mix(0.7, 1, rnd()), r] }; }, (d, s) => lakeAt(d, s) > 1.15), true);
+    props.lumps = addProps('lump', mat.lump, scatter(9000, 4.25, 6.85, 1.3, () => { const r = mix(0.03, 0.12, rnd() ** 3); return { up: -r * 0.1, tilt: rnd() * 0.5, size: [r * mix(0.8, 1.8, rnd()), r * mix(0.45, 0.8, rnd()), r] }; }, (d, s) => lakeAt(d, s) > 1.15), true);
   }
   if (M.id === 'desert') {
-    addProps('mesa', mat.tree, scatter(130, 45, 140, 0.8, () => { const r = mix(8, 24, rnd()); return { up: -1.5, size: [r, r * mix(0.8, 1.7, rnd()), r * mix(0.8, 1.2, rnd())], color: gray(mix(0.8, 1.1, rnd())) }; }, (d, s) => abs(d) < roomAt(d, s) - 25 && s > 90));
-    addProps('mesa', mat.tree, scatter(46, 19, 27, 1, () => { const r = mix(2.5, 5, rnd()); return { up: -0.6, size: [r, r * mix(1.2, 2.6, rnd()), r], color: gray(mix(0.85, 1.15, rnd())) }; }, (d, s) => s > 130 && s < LOOP - 40));
+    addProps('mesa', mat.cliff, scatter(130, 45, 140, 0.8, () => { const r = mix(8, 24, rnd()); return { up: -1.5, size: [r, r * mix(0.8, 1.7, rnd()), r * mix(0.8, 1.2, rnd())], color: gray(mix(0.8, 1.1, rnd())) }; }, (d, s) => abs(d) < roomAt(d, s) - 25 && s > 90));
+    addProps('mesa', mat.cliff, scatter(46, 19, 27, 1, () => { const r = mix(2.5, 5, rnd()); return { up: -0.6, size: [r, r * mix(1.2, 2.6, rnd()), r], color: gray(mix(0.85, 1.15, rnd())) }; }, (d, s) => s > 130 && s < LOOP - 40));
     addProps('cactus', mat.tree, scatter(420, 12.5, 90, 1.6, (o) => tree(o, 0.7, 1.7, gray(mix(0.8, 1.2, rnd())))));
+    addProps('quiver', null, scatter(260, 13, 80, 1.3, (o) => tree(o, 0.8, 1.7, gray(mix(0.85, 1.15, rnd())))));
     addProps('bush', mat.tree, scatter(1500, 11.8, 110, 1.6, () => { const r = mix(0.4, 1.2, rnd()); return { size: [r, r, r], color: pick([col('#8d7a45'), col('#a28a52'), col('#6f7340')]) }; }));
     addProps('stone', mat.rock, stones(520, 12, 90, 2.4));
     addProps('fence', mat.tree, even(4, M.wall + 1.2));
@@ -142,11 +143,11 @@ export function furnish() {
     addProps('rail', mat.tree, even(4, M.wall + 1.2, (e) => ({ turn: e > 0 ? 0 : PI })));
   }
   // Grass and small plants along the road.
-  const GRASS = { coast: ['#7f9c4a', '#a9ab5c', 26000, 2.2, 0.9], alps: ['#8e8d4a', '#b08a48', 30000, 1.2, 1.1], gp: ['#6f9a45', '#86a552', 15000, 7.6, 0.6], himal: ['#8a9148', '#b09a55', 30000, 1.0, 0.9], desert: ['#a8935a', '#8d8450', 5200, 5.6, 1] }[M.id];
+  const GRASS = { coast: ['#7f9c4a', '#a9ab5c', 48000, 1.4, 1.2], alps: ['#8e8d4a', '#b08a48', 48000, 0.9, 1.3], gp: ['#6f9a45', '#86a552', 26000, 7.6, 0.7], himal: ['#8a9148', '#b09a55', 62000, 0.8, 1.2], desert: ['#a8935a', '#8d8450', 5200, 5.6, 1] }[M.id];
   if (GRASS && !phone) {
     const [a, b, n, from, high] = GRASS, A = col(a), B = col(b), tufts = [];
-    for (let i = 0; i < n; i++) { const s = rnd() * LOOP, d = either() * (ROAD + from + 13 * rnd() ** 1.7), h = high * mix(0.5, 1.15, rnd()); if (!seaside(d) || abs(d) < 15) tufts.push({ d, s, up: 0, turn: rnd() * 6.28, size: [mix(0.8, 1.3, rnd()), h, mix(0.8, 1.3, rnd())], color: A.clone().lerp(B, rnd()).multiplyScalar(mix(0.8, 1.15, rnd())) }); }
-    addProps('grass', mat.leaf, tufts, true);
+    for (let i = 0; i < n; i++) { const s = rnd() * LOOP, d = either() * (ROAD + from + 13 * rnd() ** 1.7), h = high * mix(0.45, 1.2, rnd()) * mix(0.6, 1.25, noise(s / 9 + 7, d / 3 + 50)); if (!seaside(d) || abs(d) < 15) tufts.push({ d, s, up: 0, turn: rnd() * 6.28, size: [mix(0.5, 1, rnd()), h, mix(0.5, 1, rnd())], color: A.clone().lerp(B, rnd()).multiplyScalar(mix(0.8, 1.15, rnd())) }); }
+    addProps('grass', null, tufts, true);
   }
   // ── What every place has near its start: lamps, flags and people behind the barrier ──
   const SHIRTS = ['#d8382b', '#2467b8', '#f0b323', '#2f8f5b', '#ffffff', '#e86aa6', '#20262e', '#f07a2a', '#58b4e0', '#8a5bd0', '#c9d64a'].map(col);
