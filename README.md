@@ -86,7 +86,7 @@ The skies are photographs from [Poly Haven](https://polyhaven.com) (CC0), loaded
 Kloofendal 43d Clear, Kloofendal 48d Partly Cloudy, Qwantani Night, Autumn Field and Qwantani Dusk 2 (all Pure Sky).
 Without them, painted skies stand in.
 
-Trees, cars and the photographs of the ground are listed in [CREDITS.md](CREDITS.md).
+The mountains were worn down by computed rain (`tools/mountains.mjs`); trees, grass and rocks are light copies of scanned ones. All of it is listed in [CREDITS.md](CREDITS.md).
 
 ## Code
 
