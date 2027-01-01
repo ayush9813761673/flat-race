@@ -9,7 +9,8 @@ import { findRoad } from '../maps/roads.js';
 import { beside } from '../maps/festivalScenery.js';
 import { cam, inUnits, online, race, settings, store } from '../state.js';
 import { cars, me, racers } from '../cars/cars.js';
-import { seatOf } from '../net/cars.js';
+import { say, seatOf } from '../net/cars.js';
+import { repair } from '../cars/damage.js';
 import { start, tellMe } from '../race/rules.js';
 import { scene } from '../render/renderer.js';
 import { seaTime } from '../render/propMaterials.js';
@@ -150,7 +151,7 @@ export function visit() {
   state.back = { line, s: p.s };
   return true;
 }
-/** Back on the nearest road. */
-export function backToRoad() { if (!state.on || race.state !== 'go') return; toRoad(simOf(me)); Object.assign(me, { on: null, wait: 0, truth: null, trail: null }); const b = me.sim; Object.assign(me, { d: b.d, s: b.s, psi: b.psi, u: 0, w: 0 }); state.last = state.jump = null; cam.jump = true; }
+/** Back on the nearest road, with the dents taken out. */
+export function backToRoad() { if (!state.on || race.state !== 'go') return; toRoad(simOf(me)); repair(me); if (online.room) say({ t: 'mend', seat: seatOf(me) }); Object.assign(me, { on: null, wait: 0, truth: null, trail: null }); const b = me.sim; Object.assign(me, { d: b.d, s: b.s, psi: b.psi, u: 0, w: 0 }); state.last = state.jump = null; cam.jump = true; }
 /** After a race from the festival: stars for the place, and what to say. */
 export function settleVisit(place) { const now = result(race.visit.id, place, '', true); race.news = null; return `${dots(now)}`; }

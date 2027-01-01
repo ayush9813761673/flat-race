@@ -1,5 +1,6 @@
 // Paint: metal flakes under clear lacquer, stripes and start numbers that follow the shape of the car.
 import * as THREE from 'three';
+import { HURT } from '../render/materials.js';
 
 /** The start number on a white disc. */
 function numberPic(n) {
@@ -20,10 +21,11 @@ const DOOR = { rally: [0.1, 0.68, 0.5], coupe: [0.28, 0.6, 0.44], muscle: [0.42,
 
 function change(sh) {
   Object.assign(sh.uniforms, this.userData.uniforms);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt, vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vFace = normal;');
+  sh.vertexShader = HURT.vertex(sh.vertexShader).replace('#include <common>', '#include <common>\nvarying vec3 vAt, vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vFace = normal;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-    varying vec3 vAt, vFace; uniform int uKind; uniform vec3 uBand, uDoor; uniform sampler2D uNumber;
+    varying vec3 vAt, vFace; ${HURT.noise} uniform int uKind; uniform vec3 uBand, uDoor; uniform sampler2D uNumber;
     float fleck(vec3 p) { return fract(sin(dot(floor(p), vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+    float vScuff = 0.0;
     float line(float v, float a, float b) { float w = fwidth(v) + 0.002; return smoothstep(a - w, a + w, v) * (1.0 - smoothstep(b - w, b + w, v)); }`)
     .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
     {
@@ -40,8 +42,21 @@ function change(sh) {
       vec2 q = vec2((vAt.z - uDoor.x) * -sign(vAt.x), vAt.y - uDoor.y) / uDoor.z + 0.5;
       vec4 disc = texture2D(uNumber, q);
       if (uDoor.z > 0.0 && all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) diffuseColor.rgb = mix(diffuseColor.rgb, disc.rgb, disc.a * step(0.5, abs(vFace.x)));
+      // Where it was hit: fine scratches, then primer, and bare metal on the folds.
+      if (vHurt > 0.01) {
+        float rough = hurtNoise(vAt * vec3(60.0, 150.0, 7.0)) * 0.65 + hurtNoise(vAt * vec3(150.0, 320.0, 22.0)) * 0.35, patch_ = hurtNoise(vAt * 26.0) * 0.55 + hurtNoise(vAt * 71.0) * 0.45;
+        vScuff = smoothstep(0.05, 0.35, vHurt) * smoothstep(0.74 - 0.2 * vHurt, 0.79 - 0.18 * vHurt, rough); float bare = smoothstep(0.35, 0.75, vHurt) * smoothstep(0.7 - 0.1 * vHurt, 0.73 - 0.1 * vHurt, patch_);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.3 * vHurt * hurtNoise(vAt * 9.0)), vec3(0.11, 0.11, 0.115), vScuff * 0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.175, 0.18) * (0.7 + 0.6 * rough), bare);
+        vScuff = max(vScuff, bare);
+      }
     }`)
-    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor += (fleck(vAt * 420.0) - 0.5) * 0.22 * smoothstep(14.0, 4.0, length(vViewPosition));')
+    .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+      // Folded metal: small creases on top of the dents the shape really has.
+      if (vHurt > 0.02) { vec3 q = vAt * 24.0; float n0 = hurtNoise(q); vec3 g = vec3(hurtNoise(q + vec3(0.2, 0.0, 0.0)) - n0, hurtNoise(q + vec3(0.0, 0.2, 0.0)) - n0, hurtNoise(q + vec3(0.0, 0.0, 0.2)) - n0) * 5.0; normal = normalize(normal - (viewMatrix * vec4(g, 0.0)).xyz * 0.3 * vHurt); }`)
+    .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\nclearcoatNormal = normalize(mix(clearcoatNormal, normal, min(1.0, vHurt * 3.0)));\n#endif')
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor += (fleck(vAt * 420.0) - 0.5) * 0.22 * smoothstep(14.0, 4.0, length(vViewPosition));\nroughnessFactor = mix(roughnessFactor, 0.62, vScuff);')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - vScuff;\n#endif')
     .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.0;');
 }
 /** The paint of one car. */

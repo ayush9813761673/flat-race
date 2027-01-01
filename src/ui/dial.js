@@ -23,6 +23,8 @@ export function showDial() {
   const full = me.sim ? me.sim.tank.toFixed(2) : '0';
   if (last.tank !== full) $('tank').style.setProperty('--n', last.tank = full);
   $('tank').classList.toggle('on', !!me.sim?.nitro); $('tank').hidden = !me.sim;
+  const tow = race.state === 'go' ? Math.round((me.tow ?? 0) * 20) / 20 : 0;
+  if (last.tow !== tow) { last.tow = tow; $('tow').hidden = tow < 0.1; $('tow').style.setProperty('--n', tow); }
   if (car !== me.spec.id) draw(me.spec.id);
   const { rpm, gear: now_ } = me.ear, turning = race.state === 'count' ? rpm + (me.rev ?? 0) * 3800 * !TUNING[car].engine.electric : rpm, k = clamp(turning / top, 0, 1);
   put(number, 'v', String(Math.round(inUnits(Math.abs(me.u)))));

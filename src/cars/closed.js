@@ -16,7 +16,7 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
   for (const name of NAMES) for (const [group, set, far_] of [[near, s.near, false], [far, s.far, true]]) {
     if (far_ && (name === 'cabin' || name === 'seats' || name === 'mirror')) continue;
     const m = new THREE.Mesh(set[name], far_ && name === 'glass' ? mat.glass : looks[name]);
-    m.userData.shared = true; m.userData.room = ['seats', 'cabin', 'dark'].includes(name);
+    m.userData.shared = true; m.userData.room = ['seats', 'cabin', 'dark'].includes(name); m.userData.stays = name === 'seats' || name === 'cabin';
     m.castShadow = ['paint', 'second', 'roof', 'dark'].includes(name) || far_ && name === 'glass';
     m.receiveShadow = name !== 'glass';
     group.add(m);

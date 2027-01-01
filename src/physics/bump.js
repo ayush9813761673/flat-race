@@ -3,6 +3,7 @@ import { abs, sign, mix } from '../util/math.js';
 import { apart } from '../maps/course.js';
 import { racers } from '../cars/cars.js';
 import { mine } from '../net/cars.js';
+import { note } from './dents.js';
 
 /** Cars push each other apart, along the side where they overlap least. */
 export function bump() {
@@ -10,6 +11,8 @@ export function bump() {
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j], ds = apart(b.s, a.s), dd = b.d - a.d, os = 4.4 - abs(ds), od = 1.95 - abs(dd);
     if (os <= 0 || od <= 0) continue;
+    const v = abs(a.u - b.u), front = ds > 0 ? a : b, back = ds > 0 ? b : a;
+    if (od >= os) { note(front, 0, 0.5, -2.1, 0, 0, 1, v, 0); note(back, 0, 0.5, 2.1, 0, 0, -1, v, 0); } else if (v > 4) { const e = sign(dd) || 1; note(a, e * 0.9, 0.5, -ds / 2, -e, 0, 0, 1, v); note(b, -e * 0.9, 0.5, ds / 2, e, 0, 0, 1, v); }
     if (od < os) { const m = (sign(dd) || 1) * od / 2; a.d -= m; b.d += m; }
     else {
       const m = (sign(ds) || 1) * os / 2, v = (a.u + b.u) / 2;

@@ -78,8 +78,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyV') doors(me);
   if (e.code === 'KeyJ') tellMe(`Song: ${nextSong()}`);
   if (e.code === 'KeyH') $('words').hidden = !$('words').hidden;
-  if (/^Digit[1-9]$/.test(e.code)) { const w = WORDS[e.code[5] - 1]; if (w) { w.picked = true; setWord(w, !w.on); } }
-  if (e.code === 'Digit0') toggleAll();
+  // The effects are always on. Their keys only work while the list of switches is open, so that nobody loses one by accident.
+  if (!$('words').hidden && /^Digit[1-9]$/.test(e.code)) { const w = WORDS[e.code[5] - 1]; if (w) { w.picked = true; setWord(w, !w.on); } }
+  if (!$('words').hidden && e.code === 'Digit0') toggleAll();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());

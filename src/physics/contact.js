@@ -6,6 +6,14 @@ import { LIMIT } from '../maps/festival.js';
 import { solidsNear } from '../maps/land.js';
 import { cutNear, HALF } from '../maps/tricks.js';
 import { ease, push } from './body.js';
+import { note } from './dents.js';
+
+/** Writes a hit down for the picture, on the model of the car. r and n are in the world, r from the centre of gravity. */
+function tell(b, rx, ry, rz, nx, ny, nz, v, rub) {
+  const { X, Y, Z, tune: t } = b;
+  if (v < 1 && rub < 4) return;
+  note(b, rx * X[0] + ry * X[1] + rz * X[2], rx * Y[0] + ry * Y[1] + rz * Y[2] + t.cg + 0.08, rx * Z[0] + ry * Z[1] + rz * Z[2] + t.cgBack, nx * X[0] + ny * X[1] + nz * X[2], nx * Y[0] + ny * Y[1] + nz * Y[2], nx * Z[0] + ny * Z[1] + nz * Z[2], v, rub);
+}
 
 /** Stops the point r of a car from moving against n. Returns how hard the hit was, in m/s. */
 function stop(b, rx, ry, rz, nx, ny, nz, bounce, rub) {
@@ -15,6 +23,7 @@ function stop(b, rx, ry, rz, nx, ny, nz, bounce, rub) {
   let tx = vx - vn * nx, ty = vy - vn * ny, tz = vz - vn * nz;
   const l = hypot(tx, ty, tz);
   push(b, rx, ry, rz, nx * j, ny * j, nz * j);
+  tell(b, rx, ry, rz, nx, ny, nz, -vn * (M.snow ? 0.6 : 1), l);                       // banks of snow are soft
   if (l > 0.05) { tx /= -l; ty /= -l; tz /= -l; const f = min(rub * j, l / ease(b, rx, ry, rz, tx, ty, tz)); push(b, rx, ry, rz, tx * f, ty * f, tz * f); }
   return -vn;
 }
@@ -101,8 +110,8 @@ export function hitCars(a, b) {
   const give = (o, r) => o.body ? ease(o.body, r[0], 0, r[1], nx, 0, nz) : 1 / o.mass + (r[0] * nz - r[1] * nx) ** 2 / (o.mass * 1.9);
   if (vn < 0) {
     const j = -1.15 * vn / (give(a, ra) + give(b, rb)), tx = -nz, tz = nx, vt = (vb[0] - va[0]) * tx + (vb[1] - va[1]) * tz, f = clamp(-vt * 0.4 / (1 / a.mass + 1 / b.mass), -0.18 * j, 0.18 * j);
-    if (a.body) { push(a.body, ra[0], 0, ra[1], -nx * j - tx * f, 0, -nz * j - tz * f); a.body.hit = max(a.body.hit, -vn / 6); }
-    if (b.body) { push(b.body, rb[0], 0, rb[1], nx * j + tx * f, 0, nz * j + tz * f); b.body.hit = max(b.body.hit, -vn / 6); }
+    if (a.body) { tell(a.body, ra[0], 0, ra[1], -nx, 0, -nz, -vn, abs(vt)); push(a.body, ra[0], 0, ra[1], -nx * j - tx * f, 0, -nz * j - tz * f); a.body.hit = max(a.body.hit, -vn / 6); }
+    if (b.body) { tell(b.body, rb[0], 0, rb[1], nx, 0, nz, -vn, abs(vt)); push(b.body, rb[0], 0, rb[1], nx * j + tx * f, 0, nz * j + tz * f); b.body.hit = max(b.body.hit, -vn / 6); }
   }
   const move = min(best, 0.5) * 0.4, both = a.body && b.body ? 0.5 : 1;
   if (a.body) { a.body.x -= nx * move * both; a.body.z -= nz * move * both; }

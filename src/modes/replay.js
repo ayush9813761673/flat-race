@@ -5,6 +5,7 @@ import { ground, M, road } from '../maps/course.js';
 import { place } from '../maps/place.js';
 import { race, cam } from '../state.js';
 import { cars, me } from '../cars/cars.js';
+import { wear } from '../cars/damage.js';
 import { camera } from '../render/renderer.js';
 import { marks } from '../render/marks.js';
 import { view } from '../ui/card.js';
@@ -35,6 +36,7 @@ export function play() {
 }
 export function stopPlay() {
   race.state = 'done';
+  for (const c of cars) if (!c.out) wear(c, Infinity);
   document.body.classList.remove('replay');
   camera.clearViewOffset();
   view('result');
@@ -46,6 +48,7 @@ export function playOn(dt) {
   if (film.time >= end) { film.time = 0; film.shot = null; for (const c of cars) c.trail = null; marks.wipe = true; }
   const f = clamp(film.time / EVERY, 0, film.rows - 1.001), i = floor(f), k = f - i;
   cars.forEach((c, n) => {
+    if (!c.out) wear(c, f);
     const t = film.tracks[n]; if (c.out || !t.length) return;
     const at = (row, j) => t[row * N + j], near = abs(at(i + 1, 1) - at(i, 1)) < 12;
     KEYS.forEach((key, j) => { c[key] = near ? mix(at(i, j), at(i + 1, j), k) : at(i, j); });

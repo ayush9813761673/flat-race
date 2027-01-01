@@ -60,6 +60,12 @@
 <link rel="modulepreload" href="/src/audio/voices.js">
 <link rel="modulepreload" href="/src/audio/sound.js">
 <link rel="modulepreload" href="/src/ui/dial.js">
+<link rel="modulepreload" href="/src/render/sparks.js">
+<link rel="modulepreload" href="/src/render/air.js">
+<link rel="modulepreload" href="/src/race/crash.js">
+<link rel="modulepreload" href="/src/physics/slipstream.js">
+<link rel="modulepreload" href="/src/physics/dents.js">
+<link rel="modulepreload" href="/src/cars/damage.js">
 <link rel="modulepreload" href="/src/physics/surface.js">
 <link rel="modulepreload" href="/src/maps/weather.js">
 <link rel="modulepreload" href="/src/render/weather.js">
@@ -139,7 +145,7 @@
 </head>
 <body>
 <canvas id="plan" aria-hidden="true"></canvas>
-<div id="speed" class="num"><svg id="dial" viewBox="0 0 200 172" aria-hidden="true"><path class="ring"/><path class="red"/><path class="now" pathLength="100"/><g></g></svg><b>0</b><span>km/h</span><i>1</i><em id="tank" aria-label="Nitro"></em></div>
+<div id="speed" class="num"><svg id="dial" viewBox="0 0 200 172" aria-hidden="true"><path class="ring"/><path class="red"/><path class="now" pathLength="100"/><g></g></svg><b>0</b><span>km/h</span><i>1</i><em id="tank" aria-label="Nitro"></em><u id="tow" hidden>Slipstream</u></div>
 <div id="race" class="num"><b></b><span></span><i></i></div>
 <div id="words"></div>
 <div id="count" role="status"></div>

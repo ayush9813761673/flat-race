@@ -89,7 +89,7 @@ export function playSound(dt = 1 / 60, gas = 0) {
   to(sound.road.gain, touch ? min(v / 45, 1.3) * (kerb ? 0.9 : hard ? 0.34 : 0.6) : 0, 0.03); to(sound.road.at, (hard ? 150 : 260) + 5 * v);
   to(sound.loose.gain, touch ? hard ? (ground === SURFACES.wet || ground === SURFACES.puddle ? min(v / 40, 1) * 0.12 : 0) : min(v / 45, 1) * 0.07 + clamp(slide / 9, 0, 1) * 0.16 : 0);
   to(sound.loose.at, M.snow ? 2900 : hard ? 4200 : 1700);
-  to(sound.wind.gain, min((v / 62) ** 2, 2) * (inside ? 0.12 : 0.24)); to(sound.wind.at, 380 + 7 * v);
+  to(sound.wind.gain, min((v / 62) ** 2, 2) * (inside ? 0.12 : 0.24) * (1 - 0.6 * (me.tow ?? 0))); to(sound.wind.at, 380 + 7 * v);
   const fans = M.id === 'gp' ? smooth(420, 300, abs(apart(me.s, 120))) : smooth(120, 20, abs(apart(me.s, 25)));
   to(sound.crowd.gain, 0.02 * (M.id === 'gp') + 0.16 * fans * (0.75 + 0.25 * sin(t * 1.7)));
   to(sound.jet.gain, b?.nitro ? 0.2 : 0, 0.06);
