@@ -6,7 +6,7 @@ import { NAMES, shapeOf } from './shapes.js';
 import { bar, blade, both, box, loft, patch, plate, tube } from './kit.js';
 
 /** Adds the parts of one car. `near` and `far` are groups: far is a lighter copy for cars that are a long way off. */
-export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving: turning, pipes: ends, look }) {
+export function buildClosed(k, near, far, { paint, disc, tail, add, moving: turning, pipes: ends, look }) {
   // With a wing the player picked, the one the car was made with is left out.
   const own = look?.wing, nothing = () => {};
   let moving = own ? () => [nothing, nothing] : turning;

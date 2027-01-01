@@ -18,6 +18,8 @@ import { mine, ghost, report, say, seatOf } from '../net/cars.js';
 import { view } from '../ui/card.js';
 import { drawPlan } from '../ui/hud.js';
 import { WORDS } from '../ui/effects.js';
+import { showSong } from '../ui/feel.js';
+import { click } from '../audio/clicks.js';
 import { mode, MODES } from '../modes/index.js';
 import { lineOf, settle } from '../modes/career.js';
 import { newFilm } from '../modes/replay.js';
@@ -106,6 +108,7 @@ export function start() {
   $('card').hidden = true;
   document.body.classList.add('racing');
   document.activeElement?.blur();
+  showSong();
 }
 /** Counts the laps of a car, and tells yours about it. */
 function countLap(c) {
@@ -120,6 +123,7 @@ function countLap(c) {
   const key = bestKey(M.id), old = store.get(key), record = !(old?.time <= t);
   if (record && !auto) store.set(key, { time: t, car: c.spec.id });
   tellMe(`${mode().endless ? `Lap ${n + 1}` : n + 1 === race.laps ? 'Last lap' : n < race.laps ? `Lap ${n + 1}` : 'Finish'}  ${clockText(t)}${record && old ? '  your record' : better && !first ? '  best lap' : ''}`);
+  if (!me.done && c.s < goal()) click(record && old || better && !first ? 'best' : 'lap');
 }
 export const tellMe = (text) => { race.news = { text, until: spray.time + 3 }; };
 export function step(dt) {
@@ -144,6 +148,7 @@ export function step(dt) {
 const POINTS = [10, 6, 4, 2];
 function finish() {
   race.state = 'done'; finale(placeOf(me));
+  click(placeOf(me) === 1 ? 'win' : 'end'); if (placeOf(me) < 4) click('cheer');
   document.body.classList.remove('racing');
   const text = `You finished ${nth(placeOf(me))} of ${racers().length} in ${clockText(me.done)}.`;
   if (online.room) return view('lobby', text);

@@ -10,10 +10,23 @@ import { showLobby } from './friends.js';
 import { showPick } from './menu.js';
 import { openPhoto, photo } from '../modes/photo.js';
 import { roaming } from '../modes/roam.js';
-import { start } from '../race/rules.js';
+import { nth, placeOf, start } from '../race/rules.js';
+import { enter, wipe } from './feel.js';
+import { mode } from '../modes/index.js';
+import { me, racers } from '../cars/cars.js';
 
+const NAMES = { look: 'Your car', settings: 'Settings', career: 'Career', name: 'Race friends', email: 'Race friends', verify: 'Race friends', online: 'Race friends', lobby: 'Your room' };
+/** What stands over a page. After a race, how it went. */
+function headline(name) {
+  const over = race.state === 'done' && (name === 'result' || name === 'lobby'), place = over && racers().length > 1 && !mode().verdict && !race.cup ? placeOf(me) : 0, h = $('card').querySelector('h1');
+  h.textContent = place === 1 ? 'You won' : place ? `${nth(place)} place` : over ? 'Finish' : NAMES[name] ?? 'Flat race';
+  h.classList.toggle('won', place === 1);
+}
+let page = '';
 /** Shows one page of the card, with a line of text above it. */
 export function view(name, text) {
+  const fresh = $('card').hidden || page !== name;
+  page = name;
   $('card').hidden = false;
   $('oops').textContent = '';
   if (text !== undefined) $('say').textContent = text;
@@ -23,7 +36,8 @@ export function view(name, text) {
   if (name === 'result') showResult();
   $('pick').hidden = name !== 'home' && name !== 'lobby';
   $('card').scrollTop = 0;
-  showPick();
+  showPick(); headline(name);
+  if (fresh) enter($('pick'), document.querySelector(`[data-view="${name}"]`));
   if (['name', 'email', 'verify', 'online'].includes(name)) document.querySelector(`[data-view="${name}"] input`).focus();
 }
 export const HOME = 'Pick a place and a car.';
@@ -42,6 +56,5 @@ export function quit() {
   if (online.room) return say({ t: roaming() && online.room.host === online.room.seat ? 'end' : 'leave' });
   if (race.visit) { race.visit = null; return start(); }     // back to where the race was found
   const back = race.event;
-  toMenu();
-  if (back) openCareer(); else view('home', HOME);
+  wipe(() => { toMenu(); if (back) openCareer(); else view('home', HOME); });
 }

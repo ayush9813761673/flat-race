@@ -6,8 +6,9 @@ import { me, racers } from '../cars/cars.js';
 import { camera } from '../render/renderer.js';
 import { SURFACES, surfaceAt } from '../physics/surface.js';
 import { VOICES } from './voices.js';
+import { click } from './clicks.js';
 
-export const sound = { on: true, ctx: null, count: 9, hit: 0 };
+export const sound = { on: true, ctx: null, hit: 0 };
 const gain = (v, to) => { const g = sound.ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
 export function wakeSound() {
   if (sound.ctx) { if (sound.ctx.state === 'suspended') sound.ctx.resume(); return; }
@@ -56,10 +57,7 @@ function crash(hard, deep = 90, bright = 1400) {
   h.gain.setValueAtTime(0.7 * hard, t); h.gain.exponentialRampToValueAtTime(0.001, t + 0.12 + 0.3 * hard);
   o.start(t); n.start(t, Math.random()); o.stop(t + 0.3); n.stop(t + 0.5);
 }
-function beep(f, long) {
-  const x = sound.ctx, t = x.currentTime, o = x.createOscillator(), g = gain(0, sound.master);
-  o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.gain.setValueAtTime(0.3, t); g.gain.setValueAtTime(0.3, t + long - 0.05); g.gain.linearRampToValueAtTime(0, t + long); o.start(t); o.stop(t + long);
-}
+const TURBO = ['rally', 'tanuki', 'kaido'];                    // they sigh when the gas is let go
 const ears = { x: 0, z: 0, vx: 0, vz: 0, at: 0 };
 export function playSound(dt = 1 / 60, gas = 0) {
   const x = sound.ctx;
@@ -94,12 +92,18 @@ export function playSound(dt = 1 / 60, gas = 0) {
   to(sound.crowd.gain, 0.02 * (M.id === 'gp') + 0.16 * fans * (0.75 + 0.25 * sin(t * 1.7)));
   to(sound.jet.gain, b?.nitro ? 0.2 : 0, 0.06);
   to(sound.horn.gain, racers().reduce((v, c) => c.horn ? max(v, c === me ? 0.16 : 0.2 / (1 + (hypot(c.root.position.x - p.x, c.root.position.z - p.z) / 14) ** 1.3)) : v, 0), 0.015);
-  // Hits, landings and the lights of the start.
+  // Hits and landings.
   if (b) {
     if (b.hit > 0.12 && b.hit > sound.hit + 0.08) crash(clamp(b.hit, 0.15, 1), 80, M.snow && abs(me.d) > ROAD ? 500 : 1500);
     if (b.landed > 0.15 && !sound.landed) crash(clamp(b.landed, 0.2, 0.8), 60, 420);
     sound.hit = b.hit; sound.landed = b.landed > 0.02;
   }
-  const n = race.state === 'count' ? Math.ceil(race.count) : 0;
-  if (n !== sound.count) { if (n && n < 4) beep(440, 0.16); else if (!n && sound.count === 1) beep(880, 0.5); sound.count = n; }
+  // What the driver does: nitro, another gear, and the exhaust when the foot comes off the gas.
+  const { gear, rpm } = me.ear, fires = VOICES[me.spec.id].fires.length > 0, was = sound.was;
+  if (was && race.state === 'go' && was.car === me.spec.id) {
+    if (b?.nitro && !was.nitro) click('nitro', 0.4);
+    if (fires && gear !== was.gear && gear > 0) { click('shift', 0.08); if (gear > was.gear && rpm > 4500 && Math.random() < 0.5) click('pop', 0.3); }
+    if (fires && was.gas > 0.5 && gas < 0.2 && rpm > 4200) { click('pop', 0.5); if (TURBO.includes(me.spec.id)) click('blow', 0.3); }
+  }
+  sound.was = { car: me.spec.id, nitro: !!b?.nitro, gear, gas };
 }

@@ -33,9 +33,9 @@ export function buildCar(k, color, number, look = null) {
   const wing = { lift: new THREE.Group(), tilt: new THREE.Group(), y: 0, rise: 0, turn: [0, 0, 0] };
   wing.lift.add(wing.tilt); extra.add(wing.lift);
   const moving = (y, z, rise, turn) => { Object.assign(wing, { y, rise, turn }); wing.lift.position.set(0, y, z); return [put(wing.tilt), put(wing.lift)]; };
-  const pipes = [], looks = { look, pipes, moving, paint, disc, tail, add: put(extra), hide: put(shell) };
+  const pipes = [], looks = { look, pipes, moving, paint, disc, tail, add: put(extra) };
   let eye = k.eye, hands = new THREE.Vector3(0, k.open ? 0.76 : 0.66, k.open ? -0.32 : -0.9), part = {}, head = [0, 0.86, 0.08];
-  if (k.open) buildFormula(k, looks.add, looks.hide, looks); else ({ part, head, eye, hands } = buildClosed(k, near, far, looks));
+  if (k.open) buildFormula(k, looks.add, looks); else ({ part, head, eye, hands } = buildClosed(k, near, far, looks));
   join(extra); join(shell); join(wing.tilt); join(wing.lift);
   // Wheels: tire, rim, disc and pads. The pads do not turn.
   const wheels = [], dish = look?.rims ? rimOf(look.rims) : k.rims ? mat[k.rims] : k.id === 'electric' || k.id === 'vespera' ? mat.trim : k.id === 'hyper' || k.id === 'zefiro' ? mat.accent : k.id === 'rally' ? mat.white : k.id === 'formula' ? mat.trim : mat.hub;

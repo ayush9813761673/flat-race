@@ -7,6 +7,9 @@ import { nextView } from '../render/camera.js';
 import { start, tellMe } from '../race/rules.js';
 import { dance, doors, flash } from '../cars/moves.js';
 import { nextSong } from '../audio/music.js';
+import { click } from '../audio/clicks.js';
+import { closeTitle, showSong, titled, wipe } from './feel.js';
+import { turnCar } from './menu.js';
 import { quit } from './card.js';
 import { pad, readPad, rumble } from './gamepad.js';
 import { me } from '../cars/cars.js';
@@ -48,12 +51,13 @@ export const looksBack = () => keys.has('KeyB') || pad.look;
 export function readButtons() {
   readPad();
   const { asks } = pad;
+  if (titled()) { if (Object.values(asks).some(Boolean)) closeTitle(); return; }
   if (asks.up) shift = 1;
   if (asks.down) shift = -1;
   if (asks.view) nextView();
   if (asks.go && roaming()) visit();
   if (asks.menu && race.state !== 'ready') quit();
-  if (asks.go && !online.room && (!inCareer() || race.event) && race.state !== 'replay' && race.state !== 'go' && race.state !== 'count' && !$('card').hidden && !$(race.state === 'done' ? 'again' : 'go').disabled) start();
+  if (asks.go && !online.room && (!inCareer() || race.event) && race.state !== 'replay' && race.state !== 'go' && race.state !== 'count' && !$('card').hidden && !$(race.state === 'done' ? 'again' : 'go').disabled) { click('launch'); wipe(start); }
 }
 
 addEventListener('keydown', (e) => {
@@ -64,19 +68,21 @@ addEventListener('keydown', (e) => {
   wakeSound();
   keys.add(e.code);
   if (roaming() && !photo.on) { if (e.code === 'KeyR') return backToRoad(); if (e.code === 'Enter' && visit()) return e.preventDefault(); if (e.code === 'Tab') { e.preventDefault(); return atlas(); } }
-  if (!online.room && !photo.on && (!inCareer() || race.event) && race.state !== 'replay' && (e.code === 'KeyR' || (race.state === 'ready' && e.code === 'ArrowUp' && !document.querySelector('[data-view="home"]').hidden && !$('card').hidden))) start();
+  if (!online.room && !photo.on && (!inCareer() || race.event) && race.state !== 'replay' && (e.code === 'KeyR' || (race.state === 'ready' && e.code === 'ArrowUp' && !document.querySelector('[data-view="home"]').hidden && !$('card').hidden))) { click('launch'); if (race.state === 'ready') wipe(start); else start(); }
+  // In the menu the arrows to the sides turn to the next car.
+  if (/^Arrow(Left|Right)$/.test(e.code) && race.state === 'ready' && !$('pick').hidden && !$('carturn').hidden && !$('card').hidden) turnCar(e.code === 'ArrowLeft' ? -1 : 1);
   if (e.code === 'KeyP') openPhoto();
   if (e.code === 'KeyC' && !photo.on) nextView();
   if (e.code === 'KeyE') shift = 1;
   if (e.code === 'KeyQ') shift = -1;
-  if (e.code === 'Escape' && race.state !== 'ready') quit();
+  if (e.code === 'Escape' && race.state !== 'ready') { click('back'); quit(); }
   if (e.code === 'KeyM') sound.on = !sound.on;
   if (e.code === 'KeyF') flash(me);
   if (e.code === 'KeyY' && online.room) { e.preventDefault(); keys.clear(); openChat(); }
   if (e.code === 'KeyK') pressMic();
   if (e.code === 'KeyT') dance(me);
   if (e.code === 'KeyV') doors(me);
-  if (e.code === 'KeyJ') tellMe(`Song: ${nextSong()}`);
+  if (e.code === 'KeyJ') { const name = nextSong(); if (phone) tellMe(`Song: ${name}`); else showSong(); }
   if (e.code === 'KeyH') $('words').hidden = !$('words').hidden;
   // The effects are always on. Their keys only work while the list of switches is open, so that nobody loses one by accident.
   if (!$('words').hidden && /^Digit[1-9]$/.test(e.code)) { const w = WORDS[e.code[5] - 1]; if (w) { w.picked = true; setWord(w, !w.on); } }

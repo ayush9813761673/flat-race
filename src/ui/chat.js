@@ -6,6 +6,7 @@ import { say } from '../net/cars.js';
 import { CHAT, cleanChat } from '../../shared/catalog.js';
 import { canTalk, isHushed, joinVoice, leaveVoice, muteMe, onVoice, voice, voiceOf } from '../net/voice.js';
 import { showLobby } from './friends.js';
+import { click } from '../audio/clicks.js';
 
 const QUICK = ['Good luck!', 'Nice one!', 'Watch out!', 'Sorry!', 'Well raced!', 'Again?'], STAYS = 9000;
 const writes = [...document.querySelectorAll('.write')], logs = [$('log'), $('lines')];
@@ -24,7 +25,7 @@ function add(seat, text) {
     if (log.id === 'lines') setTimeout(() => li.remove(), STAYS);
   }
 }
-export function hearChat(m) { if (!isHushed(m.seat)) add(m.seat, m.text); }
+export function hearChat(m) { if (isHushed(m.seat)) return; add(m.seat, m.text); click('tell'); }
 export const tellRoom = (text) => add(null, text);
 export function clearChat() { for (const log of logs) log.replaceChildren(); openChat(false); }
 

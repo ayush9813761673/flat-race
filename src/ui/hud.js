@@ -12,6 +12,8 @@ import { clockText, nth, placeOf } from '../race/rules.js';
 import { mode } from '../modes/index.js';
 import { showTags } from './friends.js';
 import { places, roaming } from '../modes/roam.js';
+import { click } from '../audio/clicks.js';
+import { again, showLights } from './feel.js';
 
 /** The plan of the track, with a dot for every car. */
 const plan = { pen: $('plan').getContext('2d'), at: null, road: null, size: 0 };
@@ -70,15 +72,26 @@ function showPlan() {
     pen.fillStyle = c.grid.color; pen.fill(); pen.lineWidth = 1.8 * dpr; pen.strokeStyle = '#fff'; pen.stroke();
   }
 }
-const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+const put = (e, text) => { if (e.textContent === text) return false; e.textContent = text; return true; };
+const PLACE = /^(\d)(st|nd|rd|th)$/;
+/** A place won comes up from below in green, a lost one from above in red. */
+function showPlace(text) {
+  const e = $('race').children[0], was = PLACE.exec(e.textContent), now = PLACE.exec(text);
+  if (!put(e, text) || !was || !now || race.state !== 'go' || race.clock < 2) return;
+  const won = now[1] < was[1];
+  e.classList.remove('up', 'down'); again(e, won ? 'up' : 'down'); click(won ? 'up' : 'down', 0.4);
+}
 export function show() {
   const on = race.state !== 'ready', alone = racers().length === 1;
   if (on) showDial();
   const lap = M.finish && !mode().endless ? `${(max(M.finish - me.s, 0) / 1000).toFixed(1)} km to go` : `Lap ${clamp(floor(me.s / LOOP) + 1, 1, race.laps)} of ${race.laps}`;
   const lines = !on ? ['', '', ''] : mode().hud?.(lap) ?? [alone ? clockText(me.done || race.clock) : nth(placeOf(me)), lap, alone ? (me.best ? `Best lap ${clockText(me.best)}` : '') : clockText(me.done || race.clock)];
-  lines.forEach((text, i) => put($('race').children[i], text));
-  put($('count'), race.state === 'count' ? String(Math.ceil(race.count)) : race.state === 'go' && race.clock < 0.8 ? 'Go' : '');
-  put($('note'), race.state === 'go' && !mode().free && cos(me.psi) < -0.2 && me.u > 3 ? 'Wrong way' : race.state === 'go' && race.news && spray.time < race.news.until ? race.news.text : '');
+  lines.forEach((text, i) => i ? put($('race').children[i], text) : showPlace(text));
+  const going = race.state === 'go' && race.clock < 0.8;
+  if (put($('count'), race.state === 'count' ? String(Math.ceil(race.count)) : going ? 'Go' : '')) { $('count').classList.toggle('number', race.state === 'count'); if (going) again($('count'), 'go'); else $('count').classList.remove('go'); }
+  showLights();
+  const told = put($('note'), race.state === 'go' && !mode().free && cos(me.psi) < -0.2 && me.u > 3 ? 'Wrong way' : race.state === 'go' && race.news && spray.time < race.news.until ? race.news.text : '');
+  if (told && $('note').textContent) $('note').animate([{ clipPath: 'inset(0 50%)', letterSpacing: '.3em' }, { clipPath: 'inset(0 0)', letterSpacing: '0em' }], { duration: 380, easing: 'cubic-bezier(.16, 1, .3, 1)' });
   document.body.classList.toggle('menu', !on);
   document.body.classList.toggle('over', race.state === 'done' && !$('card').hidden);
   if (on) showPlan();

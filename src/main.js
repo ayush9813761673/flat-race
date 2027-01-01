@@ -29,6 +29,7 @@ import { view, HOME } from './ui/card.js';
 import { findServer } from './net/room.js';
 import { pick, showPick } from './ui/menu.js';
 import { drawPlan, show } from './ui/hud.js';
+import { openTitle } from './ui/feel.js';
 import { measuring, countPicture } from './ui/stats.js';
 import { photo, photoCamera } from './modes/photo.js';
 import * as modes from './modes/index.js';
@@ -50,6 +51,7 @@ view('home', HOME);
 
 $('go').disabled = false;
 showPick();
+openTitle();
 let paused = false, last = performance.now(), slow = 0, seen = 0, pauses = 0;
 /** When pictures come slower than about 45 a second: fewer points, and less detail far away. The effects themselves stay on. */
 function keepUp(dt) {
