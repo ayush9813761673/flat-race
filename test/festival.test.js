@@ -73,6 +73,16 @@ test('driving freely: the road helps, a key turns off at a crossing, and the han
   assert.equal(c.on, null);
 });
 
+test('on the forest road nobody who only holds the gas slides off the gravel, least of all in the electric car', () => {
+  festival();
+  for (const id of ['electric', 'hyper', 'muscle']) for (const line of [lines.forest, lines.forest.back]) {
+    const c = carOn(line, 560, 2, id);
+    let off = 0, n = 0;
+    for (let t = 0; t < 100; t += STEP) { roamMove(c, GO, HELP, STEP); read(c); n++; off += awayAt(c.sim.x, c.sim.z) > 5.9; }
+    assert.ok(off / n < 0.03, `${id} on ${line.id}: ${(off / n * 100).toFixed(1)} % beside the road`);
+  }
+});
+
 test('traffic keeps to the right side of its road and stops behind a car that stands there', () => {
   festival();
   const cars = [carOn(lines.forest, 600, 2.8), carOn(lines.street.back, 900, 2.8, 'muscle')];

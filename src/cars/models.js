@@ -16,20 +16,28 @@ function join(group) {
   for (const o of [...group.children]) { if (!o.isMesh || o.userData.shared) continue; o.updateMatrix(); const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry).applyMatrix4(o.matrix); for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal' && !(n === 'uv' && o.material.map)) g.deleteAttribute(n); if (!kinds.has(o.material)) kinds.set(o.material, []); kinds.get(o.material).push(g); group.remove(o); }
   for (const [m, list] of kinds) { const o = new THREE.Mesh(mergeGeometries(list), m); o.castShadow = o.receiveShadow = true; group.add(o); }
 }
+const RIM = { silver: '#c9d0d6', black: '#15181b', copper: '#b87333', white: '#eef1f4', red: '#b3201a', gold: '#c9a23a', blue: '#1f58b8' }, rims = {};
+/** Rims in a colour the player picked. */
+const rimOf = (name) => rims[name] ??= Object.assign(new THREE.MeshStandardMaterial({ color: RIM[name], roughness: 0.32, metalness: name === 'white' || name === 'black' ? 0.2 : 0.65 }), { onBeforeCompile: markCar });
+const fire = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.9, 5), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), core = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.4, 2.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 const FAR = 26;                              // metres from the camera where the light copy takes over
 /** { root, body, wheels, paint, shell (hidden from the driver's seat), inside, rim (the steering wheel), lamps, detail() }. */
-export function buildCar(k, color, number) {
+export function buildCar(k, color, number, look = null) {
   const root = new THREE.Group(), body = new THREE.Group(), near = new THREE.Group(), far = new THREE.Group(), shell = new THREE.Group(), inside = new THREE.Group(), extra = new THREE.Group();
-  const paint = paintOf(k, color, number), tail = mat.taillight.clone(), disc = new THREE.MeshStandardMaterial({ map: numberOf(number), alphaTest: 0.5, roughness: 0.5 });
+  const paint = paintOf(k, color, number, look), tail = mat.taillight.clone(), disc = new THREE.MeshStandardMaterial({ map: numberOf(number), alphaTest: 0.5, roughness: 0.5 });
   tail.onBeforeCompile = disc.onBeforeCompile = markCar;
   shiny.push([paint, PAINT_SHINE]);
   const put = (group) => (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); group.add(o); return o; };
-  const looks = { paint, disc, tail, add: put(extra), hide: put(shell) };
+  // The part of the wing that moves: `lift` goes up and down, `tilt` in it also turns. What is added to them is placed from (y, z).
+  const wing = { lift: new THREE.Group(), tilt: new THREE.Group(), y: 0, rise: 0, turn: [0, 0, 0] };
+  wing.lift.add(wing.tilt); extra.add(wing.lift);
+  const moving = (y, z, rise, turn) => { Object.assign(wing, { y, rise, turn }); wing.lift.position.set(0, y, z); return [put(wing.tilt), put(wing.lift)]; };
+  const pipes = [], looks = { look, pipes, moving, paint, disc, tail, add: put(extra), hide: put(shell) };
   let eye = k.eye, hands = new THREE.Vector3(0, k.open ? 0.76 : 0.66, k.open ? -0.32 : -0.9), part = {};
   if (k.open) buildFormula(k, looks.add, looks.hide, looks); else ({ part, eye, hands } = buildClosed(k, near, far, looks));
-  join(extra); join(shell);
+  join(extra); join(shell); join(wing.tilt); join(wing.lift);
   // Wheels: tire, rim, disc and pads. The pads do not turn.
-  const wheels = [], dish = k.id === 'electric' ? mat.trim : k.id === 'hyper' ? mat.accent : k.id === 'rally' ? mat.white : k.id === 'formula' ? mat.trim : mat.hub;
+  const wheels = [], dish = look?.rims ? rimOf(look.rims) : k.rims ? mat[k.rims] : k.id === 'electric' || k.id === 'vespera' ? mat.trim : k.id === 'hyper' || k.id === 'zefiro' ? mat.accent : k.id === 'rally' ? mat.white : k.id === 'formula' ? mat.trim : mat.hub;
   const side = k.open ? k.track : k.wide / 2 - k.tw / 2 - 0.02;      // the tires end where the body ends
   const sizes = [wheelOf(k, 'near'), wheelOf(k, 'far')];
   for (const z of [-k.axle, k.axle]) for (const e of [-1, 1]) {
@@ -43,6 +51,10 @@ export function buildCar(k, color, number) {
     root.add(w);
     wheels.push({ turn: w, spin, front: z < 0, d: e * side, f: -z });
   }
+  // The flames of the nitro, one behind each pipe. Only there while it burns.
+  const flame = new THREE.Group(), ends = pipes.length ? pipes : [[-0.34, k.tire, k.form?.tail ?? 2.2], [0.34, k.tire, k.form?.tail ?? 2.2]];
+  for (const [x, y, z] of ends) for (const [m, r, l] of [[fire, 0.06, 0.95], [core, 0.03, 0.42]]) { const o = new THREE.Mesh(new THREE.ConeGeometry(r, l, 12, 1, true).rotateX(PI / 2).translate(0, 0, l / 2), m); o.position.set(x, y, z + 0.06); flame.add(o); }
+  flame.visible = false; body.add(flame);
   // What only the driver sees: the steering wheel with two gloves, and a screen behind it.
   const wheelAt = new THREE.Group(), rim = new THREE.Group(), grip = put(rim), r = k.open ? 0.12 : 0.15;
   wheelAt.position.copy(hands); wheelAt.rotation.x = -0.3;
@@ -59,7 +71,7 @@ export function buildCar(k, color, number) {
   if (k.open) far.visible = false;
   let light = null;
   return {
-    root, body, wheels, paint, shell, inside, rim, tail, glass: part.glass, eye, spec: k,
+    root, body, wheels, paint, shell, inside, rim, tail, wing, flame, glass: part.glass, near, skin: [near, shell, extra], doorBox: part.door, lampAt: part.lamp, lamps: null, doorSet: null, moves: null, eye, spec: k,
     /** Shows the light copy when the camera is far away. */
     detail(camera) {
       const away = camera.position.distanceToSquared(root.position) > FAR * FAR;

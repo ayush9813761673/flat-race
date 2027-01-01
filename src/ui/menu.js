@@ -3,7 +3,7 @@ import { clamp } from '../util/math.js';
 import { $, phone } from '../env.js';
 import { CUP, mapOf, MAPS } from '../maps/data.js';
 import { carOf, CARS } from '../cars/specs.js';
-import { online, picked, store, race, inUnits, physics, settings, sky_ } from '../state.js';
+import { lookOf, online, picked, store, race, inUnits, physics, settings, sky_ } from '../state.js';
 import { topSpeed } from '../physics/drivetrain.js';
 import { TUNING } from '../physics/tuning/index.js';
 import { toGrid, cars } from '../cars/cars.js';
@@ -29,7 +29,7 @@ export function showPick() {
   $('carkind').textContent = car.kind;
   const bar = (id, v) => { $(id).style.setProperty('--v', clamp(v, 0.08, 1)); };
   const top = physics() === 'classic' ? car.top * 0.95 : topSpeed(TUNING[car.id]);
-  bar('b-speed', top / 102); bar('b-pull', (car.pull - 6) / 12.5); bar('b-grip', (car.grip - 0.7) / 0.6); bar('b-dirt', (car.dirt - 0.5) / 0.5);
+  bar('b-speed', top / 112); bar('b-pull', (car.pull - 6) / 12.5); bar('b-grip', (car.grip - 0.7) / 0.6); bar('b-dirt', (car.dirt - 0.5) / 0.5);
   $('b-speed').lastChild.textContent = `${Math.round(inUnits(top))} ${settings.units}`;
   for (const b of $('place').querySelectorAll('button')) b.disabled = !host || cup || !!free;
   for (const b of $('laps').children) { b.disabled = !host; b.setAttribute('aria-pressed', +b.value === laps); }
@@ -38,12 +38,12 @@ export function showPick() {
   $('modename').textContent = kind.name; $('modeabout').textContent = kind.about;
   for (const b of document.querySelectorAll('[data-mode]')) b.disabled = !host;
   $('laps').parentElement.hidden = !!kind.endless || career || !!mapOf(r?.map ?? picked.map).finish;
-  for (const id of ['place', 'carturn', 'bars', 'skyrow', 'timerow']) $(id).hidden = career;
+  for (const id of ['place', 'carturn', 'paint', 'bars', 'skyrow', 'timerow']) $(id).hidden = career;
   if (race.state === 'ready' || !$('go').disabled) $('go').textContent = career ? 'Open career' : free ? 'Drive' : 'Race';
 }
 export function pick(change) {
   const r = online.room;
-  if (r) { if (change.car) { picked.car = change.car; say({ t: 'car', car: change.car }); } if (change.map || change.laps || change.weather || change.time || change.mode) say({ t: 'set', map: r.map, laps: r.laps, ...change }); }
+  if (r) { if (change.car) { picked.car = change.car; say({ t: 'car', car: change.car, look: lookOf(change.car) }); } if (change.map || change.laps || change.weather || change.time || change.mode) say({ t: 'set', map: r.map, laps: r.laps, ...change }); }
   else Object.assign(picked, change);
   store.set('picked', picked);
   if (!r) {

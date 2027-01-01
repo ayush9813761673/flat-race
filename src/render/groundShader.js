@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { gravel, LOOP, lakeAt, icy, M, ROAD } from '../maps/course.js';
 import { sunUniform, SUN_GLSL } from './sky.js';
 import { mat } from './materials.js';
+import { cuts, HALF } from '../maps/tricks.js';
 import { seaTime } from './propMaterials.js';
 import { icePic, ICE_W, grainPic, snowPic, roadPic } from './textures.js';
 import { PLAIN, EVEN, photograph } from './ground.js';
@@ -20,6 +21,7 @@ export function dressGround() {
   // The snow's worn road and the gravel share a place: no map has both.
   u.uRoadPic.wants = null; u.uRoadPic.value = roadPic;
   if (M.loose || M.open) photograph('gravel', u.uRoadPic, {});
+  u.uCut.value.forEach((v, i) => { const c = cuts[i]; v.set(c?.x ?? 0, c?.z ?? 0, c ? c.fx * c.long : 0, c ? c.fz * c.long : 0); }); u.uCuts.value = cuts.length;
   u.uRipple.value = M.ripple;
   u.uRough.value.set(...M.rough); u.uKerb.value = +!!M.kerbs; u.uSea.value = +!!M.sea; u.uWalk.value = M.id === 'city' ? M.wall + 1 : 99;
   u.uRain.value = +(M.fall === 'rain'); u.uCover.value = M.cover ?? 0;
@@ -37,7 +39,7 @@ export const snowUniforms = {
   uSnowy: { value: 1 }, uRoad: { value: 4 }, uLoop: { value: 3000 }, uLaneW: { value: 12.8 }, uRipple: { value: 1 }, uRough: { value: new THREE.Vector2() },
   uKerb: { value: 0 }, uSea: { value: 0 }, uWalk: { value: 99 }, uLamps: { value: 0 }, uSoftLight: { value: 1 },
   uLaneLen: { value: 460 }, uFinish: { value: 0 }, uLoose: { value: 0 }, uPaved: { value: 0 }, uEarth: { value: new THREE.Color() }, uRain: { value: 0 }, uCover: { value: 0 }, uTime: seaTime, uTarPic: { value: PLAIN }, uTarBump: { value: EVEN }, uFieldPic: { value: PLAIN }, uFieldBump: { value: EVEN }, uFieldSize: { value: 3 },
-  uOpen: { value: 0 }, uMarkAt: { value: marks.centre }, uWet: { value: 0 }, uMirrorMap: { value: null }, uMirrorAt: { value: new THREE.Matrix4() },
+  uCut: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uCuts: { value: 0 }, uOpen: { value: 0 }, uMarkAt: { value: marks.centre }, uWet: { value: 0 }, uMirrorMap: { value: null }, uMirrorAt: { value: new THREE.Matrix4() },
 };
 mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompile = (sh) => {
   Object.assign(sh.uniforms, snowUniforms);
@@ -51,7 +53,7 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
       uniform sampler2D uMap, uGrain, uSnowPic, uRoadPic, uIcePic;
       uniform vec3 uCars[4], uSnow, uField, uPacked, uBeach; uniform vec2 uRough; uniform sampler2D uMirrorMap;
       uniform float uLaneLen, uFinish, uLoose, uPaved; uniform vec3 uEarth; uniform float uSnowy, uRoad, uLoop, uLaneW, uRipple, uKerb, uSea, uWalk, uLamps, uSoftLight, uWet, uRain, uCover, uTime, uFieldSize; uniform sampler2D uTarPic, uTarBump, uFieldPic, uFieldBump;
-      uniform float uOpen; uniform vec2 uMarkAt;
+      uniform float uOpen, uCuts; uniform vec2 uMarkAt; uniform vec4 uCut[2];
       varying vec2 vDs, vXz; varying vec4 vDir, vMirror; varying float vThin, vHigh;
       float line_(float x, float half_, float px) { return 1.0 - smoothstep(half_ - px * 0.5, half_ + px * 0.5 + 0.004, abs(x)); }
       // Pressed depth and pushed up snow at a place on the road.
@@ -103,6 +105,12 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
         field = mix(field, uBeach * mix(1.0, 4.0 * f1.g * f1.g, 0.5) * (0.9 + 0.2 * grainA), uSea * smoothstep(1.9, 0.9, vHigh + (grainB - 0.5) * 1.4));
         field = mix(field, uPacked * 1.5 + 0.05, smoothstep(uWalk, uWalk + 0.1, side) * 0.8);                            // the pavement of the city
         
+        // A shortcut: hard earth with two tracks, its edges grown over.
+        for (int i = 0; i < 2; i++) if (float(i) < uCuts) {
+          vec2 q = vXz - uCut[i].xy, f = uCut[i].zw; float l = length(f); f /= l; float t = dot(q, f), e = abs(-q.x * f.y + q.y * f.x);
+          float lane = smoothstep(${HALF.toFixed(1)} + 0.5, ${HALF.toFixed(1)} - 1.3, e + (grainB - 0.5) * 2.6 + (grainA - 0.5)) * smoothstep(-2.0, 3.0, t) * smoothstep(l + 2.0, l - 3.0, t), ruts = exp(-pow((e - 1.1 + (grainB - 0.5) * 0.5) / 0.5, 2.0));
+          field = mix(field, uEarth * (0.72 + 0.5 * grainA) * (0.85 + 0.3 * grainB) * mix(vec3(1.0), 3.4 * vec3(f2.g * f2.g) + 0.25, 0.5 * uNoise) * (1.0 - 0.28 * ruts), lane * 0.94);
+        }
         vec3 tar = uPacked * mix(1.0, (0.82 + 0.36 * grainA) * (0.88 + 0.24 * grainB), uNoise);
         vec3 t1 = texture2D(uTarPic, tarAt).rgb, t2 = texture2D(uTarPic, vec2(-here.y, here.x) / 9.7 + 0.31).rgb;
         t1 = mix(t1, t2, 0.25 + 0.5 * smoothstep(0.42, 0.58, grainB));

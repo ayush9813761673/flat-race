@@ -47,7 +47,7 @@ export const MAPS = [
     id: 'alps', name: 'Autumn pass', length: LENGTHS.alps, about: 'Up and down through a burning forest',
     points: [[0, 0], [0, -230], [-90, -400], [-280, -430], [-390, -560], [-590, -600], [-720, -460], [-640, -290], [-440, -250], [-400, -110], [-560, 20], [-600, 210], [-430, 320], [-250, 230], [-90, 250], [-10, 130]],
     road: 5, wall: 7.8, grip: 1.15, neon: 0.6, beams: 0.35, up: [20, [1, 9, 2], [3, 5, 1], [7, 1.2, 0]], hills: 16,
-    field: ['#7a7a3c', '#96652f'], tar: '#4c4d50', ripple: 0.4, rough: [0.95, 0.75], spray: '#a88a5a', stone: '#7d7f80', peaks: ['#7f8c92', 1.25, 0],
+    earth: '#6e523a', field: ['#7a7a3c', '#96652f'], tar: '#4c4d50', ripple: 0.4, rough: [0.95, 0.75], spray: '#a88a5a', stone: '#7d7f80', peaks: ['#7f8c92', 1.25, 0],
     sky: { photo: 'autumn_field_puresky', side: 28, up: 20, lamp: '#ffd9a0', power: 5, view: 0.42, light: 0.27, near: [1, 0.9, 0.72], haze: 0.00045, paint: [[0.52, 0.58, 0.64], [1, 0.78, 0.5], [0.14, 0.28, 0.5]], fog: 0.07 },
   },
   {

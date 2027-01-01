@@ -71,9 +71,30 @@
 <link rel="modulepreload" href="/src/physics/tuning/coupe.js">
 <link rel="modulepreload" href="/src/physics/tuning/muscle.js">
 <link rel="modulepreload" href="/src/physics/tuning/super.js">
+<link rel="modulepreload" href="/src/physics/wing.js">
+<link rel="modulepreload" href="/src/physics/nitro.js">
+<link rel="modulepreload" href="/src/modes/stunts.js">
+<link rel="modulepreload" href="/src/modes/scenes.js">
+<link rel="modulepreload" href="/src/modes/clip.js">
+<link rel="modulepreload" href="/src/audio/music.js">
+<link rel="modulepreload" href="/src/audio/songs.js">
+<link rel="modulepreload" href="/src/cars/moves.js">
+<link rel="modulepreload" href="/src/maps/tricks.js">
+<link rel="modulepreload" href="/src/maps/trickScenery.js">
+<link rel="modulepreload" href="/src/modes/judge.js">
+<link rel="modulepreload" href="/src/ui/looks.js">
 <link rel="modulepreload" href="/src/physics/tuning/hyper.js">
+<link rel="modulepreload" href="/src/physics/tuning/vespera.js">
+<link rel="modulepreload" href="/src/physics/tuning/zefiro.js">
 <link rel="modulepreload" href="/src/physics/tuning/electric.js">
 <link rel="modulepreload" href="/src/physics/tuning/formula.js">
+<link rel="modulepreload" href="/src/physics/tuning/tanuki.js">
+<link rel="modulepreload" href="/src/physics/tuning/ashdown.js">
+<link rel="modulepreload" href="/src/physics/tuning/kaido.js">
+<link rel="modulepreload" href="/src/physics/tuning/heckmann.js">
+<link rel="modulepreload" href="/src/physics/tuning/sternberg.js">
+<link rel="modulepreload" href="/src/physics/tuning/colosse.js">
+<link rel="modulepreload" href="/src/physics/tuning/merlin.js">
 <link rel="modulepreload" href="/src/physics/tuning/index.js">
 <link rel="modulepreload" href="/src/physics/world.js">
 <link rel="modulepreload" href="/src/physics/drive.js">
@@ -113,16 +134,16 @@
 </head>
 <body>
 <canvas id="plan" aria-hidden="true"></canvas>
-<div id="speed" class="num"><svg id="dial" viewBox="0 0 200 172" aria-hidden="true"><path class="ring"/><path class="red"/><path class="now" pathLength="100"/><g></g></svg><b>0</b><span>km/h</span><i>1</i></div>
+<div id="speed" class="num"><svg id="dial" viewBox="0 0 200 172" aria-hidden="true"><path class="ring"/><path class="red"/><path class="now" pathLength="100"/><g></g></svg><b>0</b><span>km/h</span><i>1</i><em id="tank" aria-label="Nitro"></em></div>
 <div id="race" class="num"><b></b><span></span><i></i></div>
 <div id="words"></div>
 <div id="count" role="status"></div>
 <div id="note" class="num" role="status"></div>
 <button id="visit" type="button" hidden></button>
-<div id="tools"><button id="t-menu">Menu</button><button id="t-road" aria-label="Back to the road">Road</button><button id="t-view">Camera</button><button id="t-sound" aria-pressed="true">Sound</button><button id="t-look">Effects</button><button id="t-photo">Photo</button></div>
-<div id="film"><button id="f-slow" aria-pressed="false">Slow</button><button id="f-view">Camera</button><button id="f-photo">Photo</button><button id="f-again">From the start</button><button id="f-close">Close</button></div>
+<div id="tools"><button id="t-menu">Menu</button><button id="t-road" aria-label="Back to the road">Road</button><button id="t-view">Camera</button><button id="t-sound" aria-pressed="true">Sound</button><button id="t-look">Effects</button><button id="t-horn">Horn</button><button id="t-moves">Moves</button><button id="t-photo">Photo</button></div>
+<div id="film"><button id="f-slow" aria-pressed="false">Slow</button><button id="f-view">Camera</button><button id="f-photo">Photo</button><button id="f-clip" aria-pressed="false">Save clip</button><button id="f-again">From the start</button><button id="f-close">Close</button></div>
 <div id="shoot"><label>Zoom<input type="range" id="p-zoom" min="10" max="68" value="38"></label><button id="p-save">Save picture</button><button id="p-close">Close</button><span>Drag to look around, scroll or pinch to come closer</span></div>
-<div id="touch"><div id="pad"><div id="knob"></div></div><button id="hand">Drift</button><button id="brake">Brake</button><button id="gas">Gas</button></div>
+<div id="touch"><div id="pad"><div id="knob"></div></div><button id="hand">Drift</button><button id="brake">Brake</button><button id="gas">Gas</button><button id="nitro">Nitro</button></div>
 <div id="wait" hidden>Building the map&hellip;</div>
 <div id="card">
   <h1>Flat race</h1>
@@ -133,6 +154,7 @@
     <div class="turn" id="place"><button type="button" data-map="-1" aria-label="Previous map">&lsaquo;</button><div aria-live="polite"><b id="mapname"></b><small id="mapabout"></small></div><button type="button" data-map="1" aria-label="Next map">&rsaquo;</button></div>
     <div class="turn" id="carturn"><button type="button" data-car="-1" aria-label="Previous car">&lsaquo;</button><div aria-live="polite"><b id="carname"></b><small id="carkind"></small></div><button type="button" data-car="1" aria-label="Next car">&rsaquo;</button></div>
     <div id="bars"><div id="b-speed">Top speed<span></span></div><div id="b-pull">Pull<span></span></div><div id="b-grip">Grip on tarmac<span></span></div><div id="b-dirt">Grip on snow<span></span></div></div>
+    <button type="button" class="plain" id="paint">Colours, rims and wing</button>
     <div class="choice"><span>Laps</span><div id="laps"></div></div>
     <div class="choice" id="skyrow"><span>Weather</span><div id="weather"></div></div>
     <div class="choice" id="timerow"><span>Time</span><div id="time"></div></div>
@@ -145,8 +167,19 @@
       <dt>Space</dt><dd>handbrake</dd><dt>Esc</dt><dd>menu</dd>
       <dt>M</dt><dd>sound</dd><dt>H</dt><dd>picture switches</dd>
       <dt>E Q</dt><dd>gears, if manual</dd><dt>B</dt><dd>look back</dd>
+      <dt>N Shift</dt><dd>nitro</dd><dt>G F</dt><dd>horn, lights</dd>
+      <dt>V T</dt><dd>doors, dance</dd><dt>J</dt><dd>next song</dd>
       <dt>P</dt><dd>photo</dd><dt>F3</dt><dd>driving data</dd>
     </dl>
+  </div>
+  <div data-view="look" hidden>
+    <p>Paint</p><div class="inks" id="l-paint"></div>
+    <div class="turn"><button type="button" data-pattern="-1" aria-label="Previous stripes">&lsaquo;</button><div aria-live="polite"><b id="l-pattern"></b><small>Stripes</small></div><button type="button" data-pattern="1" aria-label="Next stripes">&rsaquo;</button></div>
+    <div class="inks" id="l-band"></div>
+    <p>Rims</p><div class="inks" id="l-rims"></div>
+    <div class="turn" id="l-wings"><button type="button" data-wing="-1" aria-label="Previous wing">&lsaquo;</button><div aria-live="polite"><b id="l-wing"></b><small>Wing</small></div><button type="button" data-wing="1" aria-label="Next wing">&rsaquo;</button></div>
+    <div class="row" id="l-moves"><button type="button" class="plain" data-move="doors">Doors</button><button type="button" class="plain" data-move="flash">Lights</button><button type="button" class="plain" data-move="dance">Dance</button></div>
+    <div class="row"><button type="button" id="l-done">Done</button><button type="button" class="plain" id="l-new">As it was made</button></div>
   </div>
   <div data-view="settings" hidden>
     <div id="settings"></div>

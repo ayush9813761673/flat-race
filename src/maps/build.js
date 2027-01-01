@@ -11,6 +11,7 @@ import { plantMeadow } from '../render/meadow.js';
 import { buildLake } from '../render/lake.js';
 import { neonPower, seaTime } from '../render/propMaterials.js';
 import { props, furnish, gate } from './scenery.js';
+import { buildTricks } from './trickScenery.js';
 import { raiseMountains } from '../render/horizon.js';
 import { setWeather } from './weather.js';
 import { beamPass } from '../render/passes.js';
@@ -36,6 +37,7 @@ export function buildMap(m) {
   lake = m.lake ? buildLake() : null;
   if (lake) world.add(lake);
   furnish();
+  buildTricks(world);
   plantMeadow(world);
   gates = M.finish ? [gate('START'), gate('FINISH', M.finish)] : [gate('START  ·  FINISH')];
   raiseMountains();

@@ -236,6 +236,25 @@ test('a car may say how high it flies, and an old page that does not is still he
   assert.equal((await b.next((m) => m.t === 'cars')).c[0][2], 52);
 });
 
+test('friends see the colours of a car, and nothing that is not a colour; and who uses nitro or the horn', async (t) => {
+  const { login, connect, server } = await setup(t);
+  const a = await connect(await login('ana')), b = await connect(await login('bo'));
+  a.say({ t: 'create', car: 'zefiro', look: { paint: '#1fa7a0', pattern: 3, band: 'url(evil)', rims: 'gold', wing: 'track', more: 'x' } });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code, look: 'red' });
+  const { players } = await b.next((m) => m.t === 'room');
+  assert.deepEqual(players[0].look, { paint: '#1fa7a0', pattern: 3, band: null, rims: 'gold', wing: 'track' });
+  assert.equal(players[1].look, null);
+  b.say({ t: 'car', car: 'merlin', look: { paint: '#123456', pattern: 99, rims: 'diamond', wing: 'sail' } });
+  assert.deepEqual((await a.next((m) => m.t === 'room' && m.players[1]?.car === 'merlin')).players[1].look, { paint: '#123456', pattern: null, band: null, rims: null, wing: null });
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  server.rooms.get(code).goAt = Date.now() - 10_000;
+  a.say({ t: 'cars', c: [[0, 1, 50, 0, 20, 0, 0, 0, 32]] });
+  a.say({ t: 'cars', c: [[0, 1, 51, 0, 20, 0, 0, 0, 27]] });
+  assert.deepEqual((await b.next((m) => m.t === 'cars')).c, [[0, 1, 51, 0, 20, 0, 0, 0, 27]]);
+});
+
 /** Two friends in a race of this kind, `ago` seconds after the start. */
 async function racing(t, mode, ago) {
   const { login, connect, server } = await setup(t);

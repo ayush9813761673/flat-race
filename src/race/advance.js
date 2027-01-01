@@ -2,11 +2,13 @@
 import { clamp, max } from '../util/math.js';
 import { camera } from '../render/renderer.js';
 import { snowUniforms } from '../render/groundShader.js';
+import { watchStunts } from '../modes/stunts.js';
 import { detailPlants, reach } from '../maps/plants.js';
 import { seaTime } from '../render/propMaterials.js';
 import { snow } from '../maps/build.js';
 import { moveMeadow } from '../render/meadow.js';
-import { physics, race } from '../state.js';
+import { online, physics, race } from '../state.js';
+import { playScenes, slowed } from '../modes/scenes.js';
 import { mode } from '../modes/index.js';
 import { playOn, record } from '../modes/replay.js';
 import { cars, me, racers } from '../cars/cars.js';
@@ -37,14 +39,17 @@ function move(dt) {
 }
 /** Moves the whole game on by dt seconds. */
 export function advance(dt) {
+  playScenes(dt);
+  if (!online.room) dt *= slowed();
   move(dt);
   cars.forEach((c, i) => { if (c.out) { snowUniforms.uCars.value[i].set(9999, 0, 0); return; } pose(c, dt); if (M.open) snowUniforms.uCars.value[i].set(c.root.position.x, -c.root.position.z, road(c.s).a + c.psi); else snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
   followMarks(me.root.position.x, me.root.position.z);
   mode().picture?.(dt);
+  watchStunts(dt);
   record(dt);
   for (const c of racers()) {
     const slower = dt > 0 ? (c.u - (c.lastU ?? c.u)) / dt < -3.5 : false;
-    c.lastU = c.u;
+    c.lastU = c.u; c.slowing = slower;
     c.tail.emissiveIntensity = (c.sim ? c.sim.braking > 0.05 : slower) ? 6 : 1.4;                 // the brake lights
     c.ear = engineOf(c, c.ear);
   }

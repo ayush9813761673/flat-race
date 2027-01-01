@@ -4,7 +4,9 @@ import { $, phone } from '../env.js';
 import { online, race } from '../state.js';
 import { wakeSound, sound } from '../audio/sound.js';
 import { nextView } from '../render/camera.js';
-import { start } from '../race/rules.js';
+import { start, tellMe } from '../race/rules.js';
+import { dance, doors, flash } from '../cars/moves.js';
+import { nextSong } from '../audio/music.js';
 import { quit } from './card.js';
 import { pad, readPad, rumble } from './gamepad.js';
 import { me } from '../cars/cars.js';
@@ -16,7 +18,7 @@ import { backToRoad, roaming, visit } from '../modes/roam.js';
 import { atlas } from './hud.js';
 import { WORDS, setWord, toggleAll } from './effects.js';
 
-export const keys = new Set(), touch = { gas: 0, brake: 0, hand: 0, steer: 0 };
+export const keys = new Set(), touch = { gas: 0, brake: 0, hand: 0, steer: 0, nitro: 0, horn: 0 };
 let shift = 0;                               // the gear the player just asked for: +1 or -1
 /** What the player wants right now, from the keys, the screen and a gamepad. */
 export function player() {
@@ -25,8 +27,11 @@ export function player() {
   return {
     gas: max(touch.gas, pad.gas, +(keys.has('ArrowUp') || keys.has('KeyW'))), brake: max(touch.brake, pad.brake, +(keys.has('ArrowDown') || keys.has('KeyS'))),
     steer: clamp(touch.steer + pad.steer + turn, -1, 1), hand: max(touch.hand, pad.hand, +keys.has('Space')), analog: !turn, shift: gear,
+    nitro: +(touch.nitro || pad.nitro || keys.has('KeyN') || keys.has('ShiftLeft') || keys.has('ShiftRight')),
   };
 }
+/** Is the horn pressed? */
+export const horn = () => !!(touch.horn || pad.horn || keys.has('KeyG'));
 /** How far the gas is pressed. */
 export const pedal = () => max(touch.gas, pad.gas, +(keys.has('ArrowUp') || keys.has('KeyW')));
 /** Lets the gamepad feel hits, kerbs and slides. */
@@ -65,6 +70,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ') shift = -1;
   if (e.code === 'Escape' && race.state !== 'ready') quit();
   if (e.code === 'KeyM') sound.on = !sound.on;
+  if (e.code === 'KeyF') flash(me);
+  if (e.code === 'KeyT') dance(me);
+  if (e.code === 'KeyV') doors(me);
+  if (e.code === 'KeyJ') tellMe(`Song: ${nextSong()}`);
   if (e.code === 'KeyH') $('words').hidden = !$('words').hidden;
   if (/^Digit[1-9]$/.test(e.code)) { const w = WORDS[e.code[5] - 1]; if (w) { w.picked = true; setWord(w, !w.on); } }
   if (e.code === 'Digit0') toggleAll();
@@ -81,8 +90,8 @@ document.body.classList.toggle('phone', phone);
   pad.addEventListener('pointermove', (e) => { if (from?.id !== e.pointerId) return; const x = clamp((e.clientX - from.x) / 64, -1, 1); touch.steer = sign(x) * abs(x) ** 1.35; knob.style.setProperty('--x', x * 64 + 'px'); });
   const free = (e) => { if (from?.id !== e.pointerId) return; from = null; touch.steer = 0; knob.style.setProperty('--x', '0px'); pad.classList.remove('held'); };
   for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, free);
-  for (const name of ['gas', 'brake', 'hand']) {
-    const b = $(name), set = (v) => (e) => { e.preventDefault(); if (v) { wakeSound(); b.setPointerCapture(e.pointerId); } touch[name] = v; b.classList.toggle('held', !!v); };
+  for (const name of ['gas', 'brake', 'hand', 'nitro', 'horn']) {
+    const b = $(name === 'horn' ? 't-horn' : name), set = (v) => (e) => { e.preventDefault(); if (v) { wakeSound(); b.setPointerCapture(e.pointerId); } touch[name] = v; b.classList.toggle('held', !!v); };
     b.addEventListener('pointerdown', set(1));
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, set(0));
   }
@@ -90,6 +99,8 @@ document.body.classList.toggle('phone', phone);
   $('t-view').onclick = nextView;
   $('t-look').onclick = () => { $('words').hidden = !$('words').hidden; };
   $('t-sound').onclick = () => { wakeSound(); sound.on = !sound.on; $('t-sound').setAttribute('aria-pressed', sound.on); };
+  // One button for all moves: lights while you drive, doors and a dance when you stand.
+  $('t-moves').onclick = () => { if (abs(me.u) > 3 || me.spec.open) flash(me); else if (!doors(me)) dance(me); };
   $('t-menu').onclick = quit;
   $('t-road').onclick = backToRoad;
   $('visit').onclick = () => { visit(); $('visit').blur(); };

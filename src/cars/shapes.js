@@ -1,4 +1,4 @@
-// The shape of the closed cars. One well made model (assets/car.glb, see CREDITS.md) is stretched into six:
+// The shape of the closed cars. One well made model (assets/car.glb, see CREDITS.md) is stretched into fifteen:
 // every car has its own wheelbase, length, height, belt line and place of the cabin.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -61,6 +61,31 @@ function curve(points) {
     return y[i] * (1 + 2 * t) * u * u + m[i] * h[i] * t * u * u + y[i + 1] * t * t * (3 - 2 * t) - m[i + 1] * h[i] * t * t * u;
   };
 }
+// Which two axes say where one looks, and along which one, from which end.
+const TOP = [0, 2, 1, 1], FRONT = [0, 1, 2, -1], BACK = [0, 1, 2, 1], SIDE = [1, 2, 0, 1];
+/** The outermost point of these surfaces along axis `w`, for any place (u, v). Triangles are sorted into squares first, so that asking is quick. */
+function outside(skins, u, v, w, sign) {
+  const CELL = 0.05, cells = new Map(), key = (i, j) => i * 4096 + j, of = (x) => Math.floor(x / CELL) + 2048;
+  for (const g of skins) {
+    const p = g.attributes.position.array, ix = g.index?.array, n = ix ? ix.length : p.length / 3;
+    for (let t = 0; t < n; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((q) => 3 * (ix ? ix[t + q] : t + q)), T = [p[a + u], p[a + v], p[a + w], p[b + u], p[b + v], p[b + w], p[c + u], p[c + v], p[c + w]];
+      for (let i = of(Math.min(T[0], T[3], T[6])); i <= of(Math.max(T[0], T[3], T[6])); i++) for (let j = of(Math.min(T[1], T[4], T[7])); j <= of(Math.max(T[1], T[4], T[7])); j++) { const at = key(i, j), list = cells.get(at); if (list) list.push(T); else cells.set(at, [T]); }
+    }
+  }
+  return (x, y) => {
+    let best;
+    for (const [ax, ay, az, bx, by, bz, cx, cy, cz] of cells.get(key(of(x), of(y))) ?? []) {
+      const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (!d) continue;
+      const l = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, m = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d;
+      if (l < 0 || m < 0 || l + m > 1) continue;
+      const z = l * az + m * bz + (1 - l - m) * cz;
+      if (best === undefined || (z - best) * sign > 0) best = z;
+    }
+    return best;
+  };
+}
 const made = {};
 /** The parts of one car: { near: { paint, second, ... }, far, warp }. */
 export function shapeOf(k) {
@@ -71,7 +96,9 @@ export function shapeOf(k) {
   const hump = (z, at, w) => exp(-(((z - at) / w) ** 2));
   const warp = (x, y, z) => {
     const high = Math.max(0, (y - 0.55) / 0.35), up = Math.min(high, 1.3);
-    return [x * wide * (1 + (f.top ?? 0) * Math.max(0, y - BELT) / (ROOF - BELT)), Y(y) + up * ((f.bonnet ?? 0) * hump(z, -1.75, 0.85) + (f.rear ?? 0) * hump(z, 1.9, 0.7)), Z(z)];
+    // hips: wider over the rear wheels. waist: slimmer at the doors. lean: how far the roof moves back (or forwards, if negative).
+    const roof = Math.max(0, y - BELT) / (ROOF - BELT), side = 1 + (f.hips ?? 0) * hump(z, 1.5, 0.7) - (f.waist ?? 0) * hump(z, 0, 0.75);
+    return [x * wide * side * (1 + (f.top ?? 0) * roof), Y(y) + up * ((f.bonnet ?? 0) * hump(z, -1.75, 0.85) + (f.rear ?? 0) * hump(z, 1.9, 0.7)), Z(z) + (f.lean ?? 0) * roof];
   };
   const make = (name) => {
     const { p, q, index } = parts[name], n = p.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), e = 0.002;
@@ -89,11 +116,12 @@ export function shapeOf(k) {
   };
   const set = (size) => Object.fromEntries(NAMES.map((name) => [name, make(`${name}_${size}`)]));
   const near = set('near'), far = set('far'), warpAt = (x, y, z) => new THREE.Vector3(...warp(x, y, z));
-  /** Height of the car above a point, to put things on it. */
-  const ray = new THREE.Raycaster(), skins = ['paint', 'second', 'roof', 'glass'].map((n) => new THREE.Mesh(near[n], new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
-  const hit = (from, dir) => { ray.set(from, dir); return ray.intersectObjects(skins, false)[0]?.point; };
-  const top = (x, z) => hit(new THREE.Vector3(x + 0.0031, 3, z + 0.0017), new THREE.Vector3(0, -1, 0))?.y ?? k.tire;
-  const nose = (x, y) => hit(new THREE.Vector3(x + 0.0031, y + 0.0017, -5), new THREE.Vector3(0, 0, 1))?.z ?? -f.nose, tail = (x, y) => hit(new THREE.Vector3(x + 0.0031, y + 0.0017, 5), new THREE.Vector3(0, 0, -1))?.z ?? f.tail, side = (y, z) => hit(new THREE.Vector3(3, y, z), new THREE.Vector3(-1, 0, 0))?.x ?? k.wide / 2;
+  /** Height of the car above a point, to put things on it. And how far its nose, tail and side reach. */
+  const skins = ['paint', 'second', 'roof', 'glass'].map((n) => near[n]), look = {}, at = (to, ...p) => (look[to] ??= outside(skins, ...to))(...p);
+  const top = (x, z) => at(TOP, x + 0.0031, z + 0.0017) ?? k.tire;
+  // Past the edge of the car, or where it has an opening: the nearest place further in, or else further up, that is still on it.
+  const inward = (to, x, y, other) => { for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) { const v = at(to, x * 0.94 ** i + 0.0031, y + j * 0.025 + 0.0017); if (v !== undefined) return v; } return other; };
+  const nose = (x, y) => inward(FRONT, x, y, -f.nose), tail = (x, y) => inward(BACK, x, y, f.tail), side = (y, z) => at(SIDE, y, z) ?? k.wide / 2;
   return made[k.id] = { near, far, warp: warpAt, top, nose, tail, side };
 }
 const wheels = {};

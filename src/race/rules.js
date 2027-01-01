@@ -1,10 +1,11 @@
 // The race: countdown, laps, places, finish and the cup.
+import { finale } from '../modes/scenes.js';
 import { floor } from '../util/math.js';
 import { $ } from '../env.js';
 import { CUP, mapOf } from '../maps/data.js';
 import { LOOP, M } from '../maps/course.js';
 import { rivals } from '../cars/specs.js';
-import { race, online, picked, store, auto, physics, sky_ } from '../state.js';
+import { lookOf, race, online, picked, store, auto, physics, sky_ } from '../state.js';
 import { dressed } from '../maps/weather.js';
 import { buildMap } from '../maps/build.js';
 import { racers, cars, giveCar, toGrid, me } from '../cars/cars.js';
@@ -53,15 +54,15 @@ function pickCars() {
   if (r) {
     race.laps = r.laps;
     const lead = r.players.find((p) => p.seat === r.host)?.car ?? 'rally', others = rivals(lead);
-    cars.forEach((c, seat) => { const p = r.players.find((o) => o.seat === seat); c.out = !p && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, p?.car ?? others[(seat - r.host + 4) % 4 - 1] ?? lead); });
+    cars.forEach((c, seat) => { const p = r.players.find((o) => o.seat === seat); c.out = !p && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, p?.car ?? others[(seat - r.host + 4) % 4 - 1] ?? lead, p?.look ?? null); });
   } else if (race.event) {
     const e = race.event, { car, tune, others, skill } = lineOf(e);
     race.laps = e.laps;
-    cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = i ? null : tune; c.skill = i ? skill + 0.015 * i : null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : car); });
+    cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = i ? null : tune; c.skill = i ? skill + 0.015 * i : null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : car, i ? null : lookOf(car)); });
   } else {
     race.laps = race.visit ? 1 : picked.laps;
     const others = rivals(picked.car);
-    cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : picked.car); });
+    cars.forEach((c, i) => { c.out = i > 0 && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, i ? others[i - 1] : picked.car, i ? null : lookOf(picked.car)); });
   }
 }
 let building = 0;
@@ -124,6 +125,8 @@ export const tellMe = (text) => { race.news = { text, until: spray.time + 3 }; }
 export function step(dt) {
   if (race.state === 'count' && (race.count -= dt) <= 0) race.state = 'go';
   if (race.state === 'count' && physics() !== 'classic') for (const c of racers()) if (mine(c)) stand(c);
+  // Friends see what you do on the grid: lights, doors, a dance.
+  if (race.state === 'count' && online.room) { for (const c of racers()) if (!mine(c)) ghost(c, dt); report(dt); }
   if (race.state === 'go' || race.state === 'done') {
     race.clock += dt;
     for (const c of racers()) if (mine(c)) moveOne(c, c === me && !auto && !c.done ? player() : null, dt); else ghost(c, dt);
@@ -140,7 +143,7 @@ export function step(dt) {
 }
 const POINTS = [10, 6, 4, 2];
 function finish() {
-  race.state = 'done';
+  race.state = 'done'; finale(placeOf(me));
   document.body.classList.remove('racing');
   const text = `You finished ${nth(placeOf(me))} of ${racers().length} in ${clockText(me.done)}.`;
   if (online.room) return view('lobby', text);

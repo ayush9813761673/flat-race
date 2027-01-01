@@ -5,7 +5,7 @@ export const MAPS = { winter: 3000, desert: 3400, coast: 3600, city: 3200, alps:
 export const OPEN = ['ring', 'street', 'hill', 'forest'];
 /** Maps that go from one place to another: where the finish is. The rest of the round is the way back. */
 export const FINISH = { himal: 4800 };
-export const CARS = ['rally', 'coupe', 'muscle', 'super', 'hyper', 'electric', 'formula'];
+export const CARS = ['rally', 'coupe', 'muscle', 'tanuki', 'ashdown', 'kaido', 'heckmann', 'sternberg', 'super', 'hyper', 'vespera', 'zefiro', 'colosse', 'merlin', 'electric', 'formula'];
 export const LAPS = [1, 2, 3, 5];
 /** The kinds of handling a race can have. Everybody in a room has the same. */
 export const HANDLING = ['new', 'classic'];
@@ -16,3 +16,12 @@ export const TIMES = ['usual', 'day', 'sunset', 'night'];
 export const MODES = ['race', 'roam', 'cup', 'time', 'knockout', 'drift', 'rush', 'career'];
 export const ROOM_MODES = ['race', 'roam', 'knockout', 'drift', 'rush'];
 export const ENDLESS = ['roam', 'knockout', 'rush'];
+/** How a player's car can look: paint and stripes in any colour, one of nine patterns (0 is none), rims, and a wing. */
+export const PATTERNS = 9, RIMS = ['silver', 'black', 'copper', 'white', 'red', 'gold', 'blue'], WINGS = ['none', 'lip', 'track', 'double'];
+const COLOR = /^#[0-9a-f]{6}$/;
+/** Keeps what is right in a look and drops the rest. null: as the car was made. */
+export function cleanLook(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}, color = (v) => typeof v === 'string' && COLOR.test(v) ? v : null;
+  const look = { paint: color(r.paint), pattern: Number.isInteger(r.pattern) && r.pattern >= 0 && r.pattern < PATTERNS ? r.pattern : null, band: color(r.band), rims: RIMS.includes(r.rims) ? r.rims : null, wing: WINGS.includes(r.wing) ? r.wing : null };
+  return Object.values(look).some((v) => v !== null) ? look : null;
+}

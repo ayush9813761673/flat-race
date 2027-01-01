@@ -14,6 +14,7 @@ canvas { display: block; } body > canvas:first-child { position: fixed; inset: 0
 #dial text { fill: #ffffffd0; font-size: 12px; font-weight: 600; text-anchor: middle; }
 #speed b { position: absolute; left: 0; right: 0; bottom: 26px; font-size: 54px; font-weight: 700; letter-spacing: -.03em; }
 #speed span { position: absolute; left: 0; right: 0; bottom: 8px; font-size: 14px; }
+#speed em { position: absolute; left: 22%; right: 22%; bottom: -2px; height: 6px; border-radius: 3px; background: linear-gradient(to right, #3fb4ff calc(var(--n, 1) * 100%), #0d223380 0); } #speed em.on { box-shadow: 0 0 12px #3fb4ff; }
 #race { position: fixed; right: 24px; bottom: 20px; text-align: right; font-size: 18px; }
 #race > * { display: block; } #race b { font-size: 40px; line-height: 1; } #race i { font-style: normal; font-size: 16px; }
 #note { position: fixed; top: 21%; left: 0; right: 0; text-align: center; font-size: 26px; font-weight: 700; pointer-events: none; }
@@ -127,3 +128,12 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 .roam #plan, #visit, #tools { z-index: 4; }
 .phone.roam #race { top: calc(60px + env(safe-area-inset-top)); font-size: 0.62em; }
 .phone.roam #note { top: calc(124px + env(safe-area-inset-top)); }
+
+/* Painting the car. */
+#card .inks { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; margin: 0 0 12px; } [data-view="look"] p { margin: 0 0 6px !important; font-size: 14px; color: var(--soft); } [data-view="look"] .turn { margin-bottom: 8px; }
+#card .inks button { height: 30px; padding: 0; background: var(--ink); border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 1px #b9c8d6; } #card .inks button[aria-pressed="true"] { box-shadow: 0 0 0 3px #12283c; }
+#card #paint { justify-self: start; padding: 2px 0; font-size: 14px; }
+#nitro { right: calc(22px + env(safe-area-inset-right)); bottom: calc(160px + env(safe-area-inset-bottom)); width: 84px; height: 44px; font-size: 14px !important; } #touch #nitro { border-color: #6cc8ff; }
+/* Seven buttons have to fit between the map and the place, and on an upright phone they take two rows. */
+@media (max-width: 800px) and (min-width: 620px) { #tools { gap: 5px; } #tools button { min-width: 38px; padding: 0 7px; font-size: 12px; } }
+@media (max-width: 619px) { #tools { flex-wrap: wrap; max-width: calc(100vw - 24px); } }

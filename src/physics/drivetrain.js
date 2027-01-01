@@ -43,7 +43,7 @@ export function topSpeed(t) {
 /** Torque at all driven wheels together with the pedal down. */
 export function fullTorque(b, gas) {
   const t = b.tune, e = t.engine;
-  return max(1, torqueAt(t, max(b.rpm, e.electric ? 0 : e.idle + (e.launch - e.idle) * gas)) * abs(ratioOf(t, b.gear)) * t.efficiency);
+  return max(1, torqueAt(t, max(b.rpm, e.electric ? 0 : e.idle + (e.launch - e.idle) * gas)) * abs(ratioOf(t, b.gear)) * t.efficiency * (b.boost ?? 1));
 }
 /** Torque at each wheel from the engine, and how much the engine adds to the inertia of a driven wheel. */
 export function drive(b, gas, dt) {
@@ -56,7 +56,7 @@ export function drive(b, gas, dt) {
   let torque = 0;
   if (!open && ratio) {
     const rpm = max(launch, wheelRpm);
-    torque = gas * torqueAt(t, rpm) - (1 - gas) * e.brake * min(wheelRpm / e.redline, 1.2) * Math.sign(spin * ratio || 0);
+    torque = gas * torqueAt(t, rpm) * (b.boost ?? 1) - (1 - gas) * e.brake * min(wheelRpm / e.redline, 1.2) * Math.sign(spin * ratio || 0);
   }
   b.load = open ? 0 : gas;
   const all = torque * ratio * t.efficiency;
