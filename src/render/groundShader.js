@@ -17,6 +17,7 @@ export function dressGround() {
   const u = snowUniforms;
   u.uSnow.value.set(M.field[0]); u.uField.value.set(M.field[1]); u.uPacked.value.set(M.tar); u.uBeach.value.set(M.beach ?? M.field[1]);
   u.uSnowy.value = +!!M.snow; u.uRoad.value = ROAD; u.uLoop.value = M.open ? 5000 : LOOP; u.uOpen.value = +!!M.open; u.uLaneW.value = laneW(); u.uLaneLen.value = laneLen(); u.uFinish.value = M.finish ?? 0; u.uPaved.value = +!!M.paved;
+  photograph(M.bare ? 'earth' : null, u.uSoilPic, u.uSoilBump); u.uBare.value = M.bare ?? 0; u.uSoil.value.set(M.soil ?? M.earth ?? '#777777');
   u.uLoose.value = +!!(M.loose || M.open); u.uEarth.value.set(M.earth ?? '#777777');
   // The snow's worn road and the gravel share a place: no map has both.
   u.uRoadPic.wants = null; u.uRoadPic.value = roadPic;
@@ -38,7 +39,7 @@ export const snowUniforms = {
   uSnow: { value: new THREE.Color() }, uField: { value: new THREE.Color() }, uPacked: { value: new THREE.Color() }, uBeach: { value: new THREE.Color() }, uSun: sunUniform,
   uSnowy: { value: 1 }, uRoad: { value: 4 }, uLoop: { value: 3000 }, uLaneW: { value: 12.8 }, uRipple: { value: 1 }, uRough: { value: new THREE.Vector2() },
   uKerb: { value: 0 }, uSea: { value: 0 }, uWalk: { value: 99 }, uLamps: { value: 0 }, uSoftLight: { value: 1 },
-  uLaneLen: { value: 460 }, uFinish: { value: 0 }, uLoose: { value: 0 }, uPaved: { value: 0 }, uEarth: { value: new THREE.Color() }, uRain: { value: 0 }, uCover: { value: 0 }, uTime: seaTime, uTarPic: { value: PLAIN }, uTarBump: { value: EVEN }, uFieldPic: { value: PLAIN }, uFieldBump: { value: EVEN }, uFieldSize: { value: 3 },
+  uLaneLen: { value: 460 }, uFinish: { value: 0 }, uLoose: { value: 0 }, uPaved: { value: 0 }, uEarth: { value: new THREE.Color() }, uRain: { value: 0 }, uCover: { value: 0 }, uTime: seaTime, uTarPic: { value: PLAIN }, uTarBump: { value: EVEN }, uFieldPic: { value: PLAIN }, uFieldBump: { value: EVEN }, uFieldSize: { value: 3 }, uSoilPic: { value: PLAIN }, uSoilBump: { value: EVEN }, uBare: { value: 0 }, uSoil: { value: new THREE.Color() },
   uCut: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uCuts: { value: 0 }, uOpen: { value: 0 }, uMarkAt: { value: marks.centre }, uWet: { value: 0 }, uMirrorMap: { value: null }, uMirrorAt: { value: new THREE.Matrix4() },
 };
 mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompile = (sh) => {
@@ -52,7 +53,7 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
       uniform float uNoise, uBump, uShine, uHeavy, uGlow, uMarks;
       uniform sampler2D uMap, uGrain, uSnowPic, uRoadPic, uIcePic;
       uniform vec3 uCars[4], uSnow, uField, uPacked, uBeach; uniform vec2 uRough; uniform sampler2D uMirrorMap;
-      uniform float uLaneLen, uFinish, uLoose, uPaved; uniform vec3 uEarth; uniform float uSnowy, uRoad, uLoop, uLaneW, uRipple, uKerb, uSea, uWalk, uLamps, uSoftLight, uWet, uRain, uCover, uTime, uFieldSize; uniform sampler2D uTarPic, uTarBump, uFieldPic, uFieldBump;
+      uniform float uLaneLen, uFinish, uLoose, uPaved; uniform vec3 uEarth; uniform float uSnowy, uRoad, uLoop, uLaneW, uRipple, uKerb, uSea, uWalk, uLamps, uSoftLight, uWet, uRain, uCover, uTime, uFieldSize; uniform sampler2D uTarPic, uTarBump, uFieldPic, uFieldBump, uSoilPic, uSoilBump; uniform float uBare; uniform vec3 uSoil;
       uniform float uOpen, uCuts; uniform vec2 uMarkAt; uniform vec4 uCut[2];
       varying vec2 vDs, vXz; varying vec4 vDir, vMirror; varying float vThin, vHigh;
       float line_(float x, float half_, float px) { return 1.0 - smoothstep(half_ - px * 0.5, half_ + px * 0.5 + 0.004, abs(x)); }
@@ -91,7 +92,7 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
       vec2 mark = (markAt(here) * 2.0 + markAt(here + vec2(spot * 0.6, 0.0)) + markAt(here - vec2(spot * 0.6, 0.0))) * 0.25 * uMarks * (1.0 - 0.8 * ice);
       float block = smoothstep(-0.25, 0.25, sin(vDs.y * 48.0 + abs(fract(vDs.x * 4.0) - 0.5) * 14.0)) * (1.0 - smoothstep(0.01, 0.05, long_));
       vec3 old_ = snowCol;
-      vec3 shineHere = vec3(0.0); float rubber = 0.0, covered = 0.0;
+      vec3 shineHere = vec3(0.0); float soily = 0.0, steepY = inverseTransformDirection(normalize(vNormal), viewMatrix).y; vec2 soilAt = mat2(0.94, 0.34, -0.34, 0.94) * vXz / 4.1; float rubber = 0.0, covered = 0.0;
       vec2 tarAt = (mouth > 0.45 ? vXz : vec2(vDs.x + 0.7, vDs.y)) / 4.4, fieldAt = (uWalk < 90.0 ? vDs : vXz) / uFieldSize;
       if (uSnowy < 0.5) {
         // Tarmac, its painted lines, kerbs, and grass or sand beside it.
@@ -102,6 +103,15 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
         vec3 f1 = texture2D(uFieldPic, fieldAt).rgb, f2 = texture2D(uFieldPic, mat2(0.79, 0.61, -0.61, 0.79) * vXz / (uFieldSize * 3.7)).rgb;
         f1 = uWalk < 90.0 ? f1 : mix(f1, f2, smoothstep(0.35, 0.65, grainB) * 0.8 + 0.1);
         field *= mix(vec3(1.0), 4.0 * f1 * f1, uNoise);
+        // Wide patches of other grass, and bare earth with stones: where it is steep, beside the road, and where nothing grows.
+        float wide1 = texture2D(uGrain, vXz.yx / 190.0).b, wide2 = texture2D(uGrain, vXz / 71.0).b;
+        field *= mix(1.0, (0.72 + 0.56 * wide1) * (0.84 + 0.32 * wide2), uNoise * step(98.0, uWalk));
+        if (uBare > 0.0) {
+          vec3 e1 = texture2D(uSoilPic, soilAt).rgb; float high_ = dot(e1, vec3(0.333)) - f1.g;
+          soily = uBare * uNoise * clamp(smoothstep(0.50, 0.66, wide2 * 0.5 + grainB * 0.3 + wide1 * 0.2 + high_ * 0.25) + smoothstep(0.90, 0.72, steepY) + 0.9 * smoothstep(uRoad + 1.7, uRoad + 0.2, side + (grainB - 0.5) * 1.6 + (grainA - 0.5) * 0.7), 0.0, 1.0);
+          soily = smoothstep(0.3, 0.62, soily + high_ * 0.5);
+          field = mix(field, uSoil * 4.0 * e1 * e1 * (0.78 + 0.44 * grainB), soily);
+        }
         field = mix(field, uBeach * mix(1.0, 4.0 * f1.g * f1.g, 0.5) * (0.9 + 0.2 * grainA), uSea * smoothstep(1.9, 0.9, vHigh + (grainB - 0.5) * 1.4));
         field = mix(field, uPacked * 1.5 + 0.05, smoothstep(uWalk, uWalk + 0.1, side) * 0.8);                            // the pavement of the city
         
@@ -187,6 +197,7 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
         if (uSnowy < 0.5) {
           vec3 b1 = texture2D(uFieldBump, fieldAt).xyz * 2.0 - 1.0, b2 = texture2D(uTarBump, tarAt).xyz * 2.0 - 1.0;
           vec3 across_ = uWalk < 90.0 ? R * b1.x - F * b1.y : vec3(b1.x, 0.0, -b1.y);
+          if (uBare > 0.0) { vec3 b3 = texture2D(uSoilBump, soilAt).xyz * 2.0 - 1.0; across_ = mix(across_, vec3(b3.x, 0.0, -b3.y) * 1.3, soily); }
           nW += across_ * 0.9 * uBump * (1.0 - onRoad) * (1.0 - covered * 0.7);
           nW += (R * b2.x - F * b2.y) * mix(0.55, 1.3, dirt) * uBump * onRoad * (1.0 - ice) * (1.0 - 0.6 * uRain) * (1.0 - covered);
           if (uRain > 0.0 && foot < 0.05) {

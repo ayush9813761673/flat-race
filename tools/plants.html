@@ -1,0 +1,202 @@
+<!doctype html><meta charset="utf-8"><title>Plant baker</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","meshoptimizer":"/node_modules/meshoptimizer/index.js"}}</script>
+<script type="module">
+// Turns a scanned plant of Poly Haven into two light copies for the game. See tools/plants.mjs, which opens this page.
+//   near: the trunk as a thin mesh, and the leaves as some hundred cards. Every card is a photo of the piece of the real plant it stands for.
+//   far:  a photo of the whole plant from eight sides.
+// Every photo comes twice: its colour, darker where little light gets in, and the way its surface faces.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
+
+const R = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
+R.setClearColor(0, 0); R.outputColorSpace = THREE.LinearSRGBColorSpace;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const dice = (a) => () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+
+const pic = (url) => new THREE.TextureLoader().loadAsync(url).then((t) => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
+/** A coconut palm with every leaflet, because there is no scan of one. */
+function palm() {
+  const g = new THREE.Group(), rnd = dice(9), blade = { p: [], n: [], u: [], i: [] }, wood = { p: [], n: [], u: [], i: [] };
+  const quad = (m, a, b, c, d, v) => { const f = m.p.length / 3, n = b.clone().sub(a).cross(d.clone().sub(a)).normalize(); for (const q of [a, b, c, d]) { m.p.push(q.x, q.y, q.z); m.n.push(n.x, n.y, n.z); m.u.push(v, v); } m.i.push(f, f + 1, f + 2, f, f + 2, f + 3); };
+  const at = (t) => V(0.75 * t * t, 5.9 * t, 0.12 * Math.sin(t * 5));
+  const ROWS = 120, SIDES = 18;
+  for (let j = 0; j <= ROWS; j++) for (let i = 0; i <= SIDES; i++) { const t = j / ROWS, a = i / SIDES * 2 * Math.PI, ring = 1 + 0.07 * (1 - (j % 4) / 3), r = (0.14 + 0.13 * Math.exp(-t * 14) - 0.035 * t) * ring, m = at(t); wood.p.push(m.x + Math.cos(a) * r, m.y, m.z + Math.sin(a) * r); wood.n.push(Math.cos(a), 0.25, Math.sin(a)); wood.u.push(i / SIDES, t * 7); if (j < ROWS && i < SIDES) { const q = j * (SIDES + 1) + i, w = q + SIDES + 1; wood.i.push(q, w, q + 1, q + 1, w, w + 1); } }
+  const top = at(1);
+  for (let f = 0; f < 27; f++) {
+    const a = f * 2.39996 + rnd() * 0.25, age = f / 26, lift = 1.35 - 1.75 * age + (rnd() - 0.5) * 0.15, long = 2.7 + 0.5 * rnd() - 0.5 * Math.abs(age - 0.5), out = V(Math.cos(a), 0, Math.sin(a)), side = V(-Math.sin(a), 0, Math.cos(a)), twist = (rnd() - 0.5) * 0.5;
+    const rib = (t) => top.clone().addScaledVector(out, long * (t * (1 - 0.16 * t))).add(V(0, long * (lift * t * 0.75 - (0.55 + 0.35 * age) * t * t), 0));
+    for (let j = 0; j < 30; j++) { const p = rib(j / 30), q = rib((j + 1) / 30), w = side.clone().multiplyScalar(0.03 * (1.05 - j / 30)); quad(blade, p.clone().sub(w), p.clone().add(w), q.clone().add(w), q.clone().sub(w), 0.9); }
+    for (let j = 4; j < 82; j++) for (const e of [-1, 1]) {
+      const t = j / 82, p = rib(t), way = rib(Math.min(1, t + 0.01)).sub(p).normalize(), l = 0.78 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.86)) ** 0.7 * (0.85 + 0.3 * rnd()) + 0.06, droop = 0.35 + 0.45 * age + 0.2 * rnd(), s2 = side.clone().multiplyScalar(e).addScaledVector(way, 0.55 + 0.5 * t).add(V(0, e * twist * 0.3, 0)).normalize(), w = way.clone().multiplyScalar(0.021);
+      const m = p.clone().addScaledVector(s2, l * 0.5).add(V(0, -droop * l * 0.2, 0)), tip = p.clone().addScaledVector(s2, l * 0.93).add(V(0, -droop * l * 0.75, 0)), v = Math.min(0.99, 0.05 + 0.5 * rnd() + (age > 0.86 ? 0.35 : 0));
+      quad(blade, p.clone().sub(w), p.clone().add(w), m.clone().addScaledVector(w, 0.9), m.clone().addScaledVector(w, -0.9), v); quad(blade, m.clone().addScaledVector(w, -0.9), m.clone().addScaledVector(w, 0.9), tip.clone().addScaledVector(w, 0.1), tip.clone().addScaledVector(w, -0.1), v);
+    }
+  }
+  const draw = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const green = draw(256, 4, (p) => { const l = p.createLinearGradient(0, 0, 256, 0); [[0, '#3c5a2a'], [0.3, '#52723a'], [0.55, '#748a46'], [0.66, '#8d8a42'], [0.85, '#8a6c3c'], [0.9, '#a59a58'], [1, '#8a6c3c']].forEach((v) => l.addColorStop(...v)); p.fillStyle = l; p.fillRect(0, 0, 256, 4); });
+  const bark = draw(256, 256, (p) => { p.fillStyle = '#8b7c68'; p.fillRect(0, 0, 256, 256); for (let i = 0; i < 5200; i++) { const v = 70 + rnd() * 110; p.fillStyle = `rgba(${v},${v * 0.9},${v * 0.76},0.35)`; p.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 3 + rnd() * 16); } for (let i = 0; i < 9; i++) { p.fillStyle = 'rgba(52,42,32,0.55)'; for (let x = 0; x < 256; x += 2) p.fillRect(x, i * 28.44 + 2 * Math.sin(x * 0.049 * 2 + i), 2, 3 + 2 * rnd()); } });
+  for (const [m, name, map] of [[blade, 'leaves', green], [wood, 'trunk', bark]]) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(m.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(m.n, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(m.u, 2)); q.setIndex(m.i); g.add(new THREE.Mesh(q, Object.assign(new THREE.MeshStandardMaterial({ map }), { name }))); }
+  g.name = 'palm'; const s = new THREE.Group(); s.add(g); return s;
+}
+window.bake = async (o) => {
+  await MeshoptSimplifier.ready;
+  const scene = o.model === 'palm' ? palm() : (await new GLTFLoader().loadAsync(`/m/${o.model}/${o.model}.gltf`)).scene, masks = {};
+  for (const [diff, file] of Object.entries(o.masks ?? {})) masks[diff] = await pic(`/m/${o.model}/textures/${file}`);
+  scene.updateMatrixWorld(true);
+  const root = scene.children.find((c) => c.name === o.node) ?? scene.children[0], meshes = [];
+  if (!o.patch) root.traverse((m) => { if (m.isMesh) { const g = m.geometry; g.applyMatrix4(m.matrixWorld); if (m.material.map.matrixAutoUpdate) m.material.map.updateMatrix(); g.attributes.uv.applyMatrix3(m.material.map.matrix); meshes.push({ g, name: m.material.name, map: m.material.map, leaf: new RegExp(o.leaves).test(m.material.name), P: g.attributes.position.array, I: g.index.array }); } });
+  // A patch of many small plants: copies of all of them, thrown on the ground.
+  if (o.patch) {
+    meshes.length = 0; const r = dice(3), spots = [];
+    const all = scene.children.filter((c) => new RegExp(o.patch.from).test(c.name));
+    for (let i = 0; i < o.patch.many; i++) {
+      const c = all[Math.floor(r() * all.length)], b_ = new THREE.Box3().setFromObject(c), q = r() * 6.28, d = Math.sqrt(r()) * o.patch.half, z = o.patch.size * (0.7 + 0.6 * r()), to = new THREE.Matrix4().makeTranslation(Math.cos(q) * d, 0, Math.sin(q) * d).multiply(new THREE.Matrix4().makeRotationY(r() * 6.28)).multiply(new THREE.Matrix4().makeScale(z, z, z)).multiply(new THREE.Matrix4().makeTranslation(-(b_.min.x + b_.max.x) / 2, -b_.min.y, -(b_.min.z + b_.max.z) / 2));
+      c.traverse((m) => { if (m.isMesh) { const g = m.geometry.clone().applyMatrix4(m.matrixWorld); if (spots.length || 1) g.applyMatrix4(to); meshes.push({ g, name: m.material.name, map: m.material.map, leaf: true, P: g.attributes.position.array, I: g.index.array }); } });
+    }
+  }
+  // Stand it on the ground, in the middle of its trunk, and make it as high as the game wants.
+  const box = new THREE.Box3(); for (const m of meshes) { m.g.computeBoundingBox(); box.union(m.g.boundingBox); }
+  let fx = 0, fz = 0, fn = 0; const foot = box.min.y + (box.max.y - box.min.y) * 0.06;
+  for (const m of meshes) for (let i = 0; i < m.P.length; i += 3) if (m.P[i + 1] < foot) { fx += m.P[i]; fz += m.P[i + 2]; fn++; }
+  const k = o.high / (box.max.y - box.min.y), shift = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-fx / fn, -box.min.y - (o.sink ?? 0), -fz / fn));
+  box.makeEmpty(); for (const m of meshes) { m.g.applyMatrix4(shift); m.g.computeBoundingBox(); box.union(m.g.boundingBox); }
+
+  // How much light gets to a place: the leaves in a grid, and a walk outwards in many directions.
+  const G = 40, size = box.getSize(V()), cell = Math.max(size.x, size.y, size.z) / G, at0 = box.min, grid = new Float32Array(G ** 3), a = V(), b = V(), c = V(), cellOf = (x, y, z) => { const i = Math.floor((x - at0.x) / cell), j = Math.floor((y - at0.y) / cell), l = Math.floor((z - at0.z) / cell); return i < 0 || j < 0 || l < 0 || i >= G || j >= G || l >= G ? -1 : (l * G + j) * G + i; };
+  const tri = (m, t) => { const { P, I } = m; a.fromArray(P, I[t] * 3); b.fromArray(P, I[t + 1] * 3); c.fromArray(P, I[t + 2] * 3); };
+  for (const m of meshes) for (let t = 0; t < m.I.length; t += 3) { tri(m, t); const x = (a.x + b.x + c.x) / 3, y = (a.y + b.y + c.y) / 3, z = (a.z + b.z + c.z) / 3, q = cellOf(x, y, z); b.sub(a); c.sub(a); if (q >= 0) grid[q] += b.cross(c).length() / 2; }
+  for (let i = 0; i < grid.length; i++) grid[i] /= cell * cell;                       // leaf area for each square of light
+  const ways = []; for (let i = 0; i < 26; i++) { const y = 1 - (i + 0.5) / 26 * 1.5, r = Math.sqrt(Math.max(0, 1 - y * y)), q = i * 2.39996; ways.push(V(r * Math.cos(q), y, r * Math.sin(q))); }
+  const light = new Uint8Array(G ** 3 * 4);
+  for (let l = 0; l < G; l++) for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+    let sum = 0, all = 0;
+    for (const w of ways) { let deep = 0; for (let s = 1; s < G; s++) { const x = Math.round(i + w.x * s), y = Math.round(j + w.y * s), z = Math.round(l + w.z * s); if (x < 0 || y < 0 || z < 0 || x >= G || y >= G || z >= G) break; deep += grid[(z * G + y) * G + x]; } const p = 0.45 + 0.55 * Math.max(0, w.y); sum += Math.exp(-deep * (o.thick ?? 0.3)) * p; all += p; }
+    light[((l * G + j) * G + i) * 4] = 255 * sum / all;
+  }
+  const lightPic = new THREE.Data3DTexture(light, G, G, G); lightPic.format = THREE.RGBAFormat; lightPic.minFilter = lightPic.magFilter = THREE.LinearFilter; lightPic.needsUpdate = true;
+
+  // Groups of leaves. First some places far from each other, then a few rounds of k-means.
+  const rnd = dice(o.seed ?? 7), pick = [], leaves = meshes.filter((m) => m.leaf), many = leaves.reduce((n, m) => n + m.I.length / 3, 0), step = Math.max(1, Math.floor(many / 50000));
+  for (const m of leaves) for (let t = 0; t < m.I.length / 3; t += step) { tri(m, t * 3); pick.push((a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, (a.z + b.z + c.z) / 3); }
+  const n = pick.length / 3, K = o.groups, mid = new Float32Array(K * 3), near = new Float32Array(n).fill(1e9);
+  let q = Math.floor(rnd() * n);
+  for (let i = 0; i < K; i++) { for (let d = 0; d < 3; d++) mid[i * 3 + d] = pick[q * 3 + d]; let sum = 0; for (let p = 0; p < n; p++) { const d = (pick[p * 3] - mid[i * 3]) ** 2 + (pick[p * 3 + 1] - mid[i * 3 + 1]) ** 2 * (o.flat ?? 1) + (pick[p * 3 + 2] - mid[i * 3 + 2]) ** 2; if (d < near[p]) near[p] = d; sum += near[p]; } let r = rnd() * sum; for (q = 0; q < n - 1 && (r -= near[q]) > 0; q++); }
+  const closest = (x, y, z) => { let best = 0, bd = 1e9; for (let i = 0; i < K; i++) { const d = (x - mid[i * 3]) ** 2 + (y - mid[i * 3 + 1]) ** 2 * (o.flat ?? 1) + (z - mid[i * 3 + 2]) ** 2; if (d < bd) { bd = d; best = i; } } return [best, bd]; };
+  for (let round = 0; round < 10; round++) { const s = new Float64Array(K * 4); for (let p = 0; p < n; p++) { const [i] = closest(pick[p * 3], pick[p * 3 + 1], pick[p * 3 + 2]); for (let d = 0; d < 3; d++) s[i * 4 + d] += pick[p * 3 + d]; s[i * 4 + 3]++; } for (let i = 0; i < K; i++) if (s[i * 4 + 3]) for (let d = 0; d < 3; d++) mid[i * 3 + d] = s[i * 4 + d] / s[i * 4 + 3]; }
+
+  // Every triangle goes to a group. The trunk, and wood near the middle, becomes a mesh of its own.
+  const wood = [], isTrunk = (m) => o.trunk && new RegExp(o.trunk).test(m.name), groups = Array.from({ length: K }, () => ({ sum: V(), n: 0, pts: [] }));
+  for (const m of meshes) {
+    const T = m.I.length / 3, who = new Int16Array(T).fill(-1), count = new Uint32Array(K + 1);
+    for (let t = 0; t < T; t++) {
+      tri(m, t * 3);
+      const x = (a.x + b.x + c.x) / 3, y = (a.y + b.y + c.y) / 3, z = (a.z + b.z + c.z) / 3;
+      if (!m.leaf) {
+        const r = Math.hypot(x, z), stem = isTrunk(m) || o.stem && r < o.stem * (1.15 - y / o.high);
+        if (stem) { wood.push([m, t]); if (!o.keepWood) continue; }
+      }
+      const [i, d] = closest(x, y, z); if (!m.leaf && d > (o.hold ?? 0.6) ** 2) continue;
+      who[t] = i; count[i]++;
+      if (m.leaf || rnd() < 0.3) { const g = groups[i]; g.n++; if (g.pts.length < 9000) g.pts.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); else if (rnd() < 0.05) { const j = Math.floor(rnd() * 1000) * 9; for (const [e, v] of [a, b, c].entries()) v.toArray(g.pts, j + e * 3); } }
+    }
+    const start = [0]; for (let i = 0; i < K; i++) start.push(start[i] + count[i]);
+    const to = start.slice(), J = new Uint32Array(start[K] * 3);
+    for (let t = 0; t < T; t++) if (who[t] >= 0) { const j = to[who[t]]++; J[j * 3] = m.I[t * 3]; J[j * 3 + 1] = m.I[t * 3 + 1]; J[j * 3 + 2] = m.I[t * 3 + 2]; }
+    m.start = start; m.sorted = new THREE.BufferAttribute(J, 1); m.whole = m.g.index;
+  }
+
+  // Two cards for each group: one along its two long directions, one across.
+  const middle = V(0, box.min.y + size.y * (o.heart ?? 0.55), 0), cards = [];
+  groups.forEach((g, i) => {
+    const N = g.pts.length / 3; if (N < 12) return;
+    const m = V(); for (let p = 0; p < N; p++) m.add(a.fromArray(g.pts, p * 3)); m.divideScalar(N);
+    const C = new Float64Array(6); for (let p = 0; p < N; p++) { a.fromArray(g.pts, p * 3).sub(m); C[0] += a.x * a.x; C[1] += a.x * a.y; C[2] += a.x * a.z; C[3] += a.y * a.y; C[4] += a.y * a.z; C[5] += a.z * a.z; }
+    const mul = (v) => V(C[0] * v.x + C[1] * v.y + C[2] * v.z, C[1] * v.x + C[3] * v.y + C[4] * v.z, C[2] * v.x + C[4] * v.y + C[5] * v.z), main = (v, not) => { for (let r = 0; r < 60; r++) { v = mul(v); for (const w of not) v.addScaledVector(w, -v.dot(w)); v.normalize(); } return v; };
+    if (o.upright) { for (let q = 0; q < o.upright; q++) { const w = q / o.upright * Math.PI, u = V(Math.cos(w), 0, Math.sin(w)), v = V(0, 1, 0), lo = [1e9, 1e9], hi = [-1e9, -1e9]; for (let p = 0; p < N; p++) { a.fromArray(g.pts, p * 3).sub(m); for (const [d, w_] of [u, v].entries()) { const s = a.dot(w_); lo[d] = Math.min(lo[d], s); hi[d] = Math.max(hi[d], s); } } cards.push({ i, m, u, v, n: u.clone().cross(v).normalize(), lo, hi, w: hi[0] - lo[0], h: hi[1] - lo[1] }); } return; }
+    const e1 = main(V(0.5, 0.3, 0.8), []), e2 = main(V(0.2, 0.9, -0.3).cross(e1).normalize(), [e1]), e3 = e1.clone().cross(e2).normalize();
+    for (const [u, v] of o.single ? [[e1, e2]] : [[e1, e2], [e1, e3]]) {
+      let lo = [1e9, 1e9], hi = [-1e9, -1e9]; for (let p = 0; p < N; p++) { a.fromArray(g.pts, p * 3).sub(m); for (const [d, w] of [u, v].entries()) { const s = a.dot(w); lo[d] = Math.min(lo[d], s); hi[d] = Math.max(hi[d], s); } }
+      cards.push({ i, m, u, v, n: u.clone().cross(v).normalize(), lo, hi, w: hi[0] - lo[0], h: hi[1] - lo[1] });
+    }
+  });
+
+  // Where each card goes on the sheet: rows of cards of about the same height, as large as just fits.
+  const S = o.sheet, pad = 3, order = [...cards].sort((x, y) => y.h - x.h);
+  const lay = (s) => { let x = 0, y = 0, row = 0; for (const d of order) { const w = Math.ceil(d.w * s) + pad * 2, h = Math.ceil(d.h * s) + pad * 2; if (x + w > S) { x = 0; y += row; row = 0; } d.at = [x + pad, y + pad, w - pad * 2, h - pad * 2]; x += w; row = Math.max(row, h); } return y + row + 20; };
+  let s0 = 1, s1 = 4000; for (let r = 0; r < 40; r++) { const s = (s0 + s1) / 2; if (lay(s) < S) s0 = s; else s1 = s; } lay(s0);
+
+  // The photos.
+  const how = { value: 0 }, scene2 = new THREE.Scene(), common = { uHow: how, uLight: { value: lightPic }, uMin: { value: at0 }, uSide: { value: cell * G }, uHeart: { value: middle } };
+  for (const m of meshes) {
+    m.map.colorSpace = THREE.NoColorSpace; m.map.anisotropy = 4; const mask = Object.entries(masks).find(([k]) => m.map.name.includes(k))?.[1] ?? null;
+    m.mesh = new THREE.Mesh(m.g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...common, uMap: { value: m.map }, uMask: { value: mask } },
+      vertexShader: 'varying vec2 vUv_; varying vec3 vP, vN; void main() { vUv_ = uv; vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `precision highp sampler3D; uniform int uHow; uniform sampler2D uMap, uMask; uniform sampler3D uLight; uniform vec3 uMin, uHeart; uniform float uSide; varying vec2 vUv_; varying vec3 vP, vN;
+        void main() { ${mask ? `if (texture2D(uMask, vUv_).r < ${(o.cut ?? 0.5).toFixed(2)}) discard;` : ''} vec3 n = normalize(vN), out_ = normalize(vP - uHeart + vec3(0.0, 0.15 * uSide, 0.0)); if (dot(n, out_) < 0.0 && ${m.leaf ? 'true' : 'false'}) n = -n;
+          float l = texture(uLight, (vP - uMin) / uSide).r;
+          if (uHow == 0) { vec3 c = pow(texture2D(uMap, vUv_).rgb, vec3(2.2)); c *= mix(0.3, 1.25, smoothstep(0.0, 0.75, l)); gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0); }
+          else gl_FragColor = vec4(normalize(mix(n, out_, ${m.leaf ? (o.round ?? 0.45).toFixed(3) : "0.0"})) * 0.5 + 0.5, 1.0); }` }));
+    m.mesh.frustumCulled = false; scene2.add(m.mesh);
+  }
+  const SS = o.fine ?? 3, cam = new THREE.OrthographicCamera(), shots = {};
+  /** Draws with `SS` times the points and gives back the picture as RGBA, colours weighted by how much is covered. */
+  const shoot = (w, h, paint) => {
+    const t = new THREE.WebGLRenderTarget(w * SS, h * SS), raw = new Uint8Array(w * h * SS * SS * 4), out = new Uint8Array(w * h * 4);
+    R.setRenderTarget(t); R.clear(); paint(t); R.readRenderTargetPixels(t, 0, 0, w * SS, h * SS, raw); R.setRenderTarget(null); t.dispose();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let r = 0, g = 0, b_ = 0, n_ = 0; for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const p = ((y * SS + j) * w * SS + x * SS + i) * 4; if (raw[p + 3] > 127) { r += raw[p]; g += raw[p + 1]; b_ += raw[p + 2]; n_++; } } const p = ((h - 1 - y) * w + x) * 4; if (n_) { out[p] = r / n_; out[p + 1] = g / n_; out[p + 2] = b_ / n_; out[p + 3] = 255 * n_ / SS / SS; } }
+    return out;
+  };
+  const save = (name, w, h, data) => { shots[name] = { w, h, data: toBase64(data) }; };
+  for (const [name, h_] of [['near', 0], ['near_n', 1]]) {
+    how.value = h_;
+    const sheet = new Uint8Array(S * S * 4);
+    for (const d of cards) {
+      const [x, y, w, h] = d.at, B = pad - 1, W = w + 2 * B, H = h + 2 * B, sx = d.w / w, sy = d.h / h;
+      cam.left = d.lo[0] - B * sx; cam.right = d.hi[0] + B * sx; cam.bottom = d.lo[1] - B * sy; cam.top = d.hi[1] + B * sy; cam.near = 0.01; cam.far = 60;
+      cam.position.copy(d.m).addScaledVector(d.n, 30); cam.up.copy(d.v); cam.lookAt(d.m); cam.updateProjectionMatrix();
+      for (const m of meshes) { const f = m.start[d.i], t = m.start[d.i + 1]; m.mesh.visible = t > f; m.g.setIndex(m.sorted); m.g.setDrawRange(f * 3, (t - f) * 3); }
+      const px = shoot(W, H, () => R.render(scene2, cam));
+      for (let j = 0; j < H; j++) sheet.set(px.subarray(j * W * 4, (j + 1) * W * 4), ((y - B + j) * S + x - B) * 4);
+    }
+    // A full corner for the trunk, so that its shadow is whole.
+    for (let j = S - 12; j < S; j++) for (let i = S - 12; i < S; i++) sheet.set(h_ ? [128, 200, 128, 255] : [90, 75, 60, 255], (j * S + i) * 4);
+    save(name, S, S, sheet);
+  }
+  // From eight sides.
+  const half = Math.max(...[box.min.x, box.max.x, box.min.z, box.max.z].map(Math.abs)) * 1.03, tall = box.max.y * 1.02, [cw, ch] = o.far, A = cw * 4, Z = ch * 2;
+  for (const m of meshes) { m.g.setIndex(m.whole); m.g.setDrawRange(0, Infinity); m.mesh.visible = true; }
+  for (const [name, h_] of [['far', 0], ['far_n', 1]]) {
+    how.value = h_; const sheet = new Uint8Array(A * Z * 4);
+    for (let v = 0; v < 8; v++) {
+      const w = v / 8 * 2 * Math.PI; cam.left = -half; cam.right = half; cam.bottom = 0; cam.top = tall; cam.near = 0.01; cam.far = 200; cam.up.set(0, 1, 0); cam.position.set(Math.sin(w) * 60, 0, Math.cos(w) * 60); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+      const px = shoot(cw, ch, () => R.render(scene2, cam)), x = v % 4 * cw, y = (v >> 2) * ch;
+      for (let j = 0; j < ch; j++) sheet.set(px.subarray(j * cw * 4, (j + 1) * cw * 4), ((y + j) * A + x) * 4);
+    }
+    save(name, A, Z, sheet);
+  }
+
+  // The mesh: cards, then the trunk. uv of the trunk is the one of its bark; `bark` is 1 there.
+  const pos = [], nor = [], uv = [], bark = [], idx = [];
+  for (const d of cards) {
+    const [x, y, w, h] = d.at, f = pos.length / 3;
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { a.copy(d.m).addScaledVector(d.u, i ? d.hi[0] : d.lo[0]).addScaledVector(d.v, j ? d.hi[1] : d.lo[1]); pos.push(a.x, a.y, a.z); nor.push(d.n.x, d.n.y, d.n.z); uv.push((x + i * w) / S, (y + (1 - j) * h) / S); bark.push(0); }
+    idx.push(f, f + 1, f + 2, f, f + 2, f + 3);
+  }
+  let barkPic = null;
+  if (wood.length) {
+    const map = new Map(), P = [], N = [], U = [], J = [];
+    { const c = document.createElement('canvas'), w = [0, 1].map((i) => 256); c.width = c.height = 256; const pen = c.getContext('2d', { willReadFrequently: true }); pen.drawImage(wood[0][0].map.image, 0, 0, 256, 256); save('bark', 256, 256, pen.getImageData(0, 0, 256, 256).data); barkPic = wood[0][0].map.name; }
+    for (const [m, t] of wood) for (let e = 0; e < 3; e++) { const i = m.I[t * 3 + e], key = `${m.name} ${i}`; let j = map.get(key); if (j === undefined) { map.set(key, j = P.length / 3); P.push(...m.P.subarray(i * 3, i * 3 + 3)); N.push(...m.g.attributes.normal.array.subarray(i * 3, i * 3 + 3)); U.push(...m.g.attributes.uv.array.subarray(i * 2, i * 2 + 2)); } J.push(j); }
+    const Pf = new Float32Array(P), at = new Float32Array(P.length / 3 * 5); for (let i = 0; i < P.length / 3; i++) { at.set(N.slice(i * 3, i * 3 + 3), i * 5); at.set(U.slice(i * 2, i * 2 + 2), i * 5 + 3); }
+    // The lowest part of the stem is thinned out on its own (`foot` triangles), or a slim one would end up as a flat strip.
+    const thin = (I, tris) => { if (!I.length) return []; const [r] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(I), Pf, 3, at, 5, [0.3, 0.3, 0.3, 0.2, 0.2], null, tris * 3, 0.3, ['Prune']); return r.length > tris * 4.5 ? MeshoptSimplifier.simplifySloppy(new Uint32Array(I), Pf, 3, null, tris * 3, 1)[0] : r; };
+    const low = [], rest = []; for (let t = 0; t < J.length; t += 3) (o.foot && P[J[t] * 3 + 1] < o.high * 0.42 ? low : rest).push(J[t], J[t + 1], J[t + 2]);
+    const out = [...thin(low, o.foot), ...thin(rest, o.tris)];
+    const use = new Map(); for (const j of out) { let f = use.get(j); if (f === undefined) { use.set(j, f = pos.length / 3); pos.push(...P.slice(j * 3, j * 3 + 3)); nor.push(...N.slice(j * 3, j * 3 + 3)); uv.push(U[j * 2], U[j * 2 + 1]); bark.push(1); } idx.push(f); }
+  }
+  return { shots, mesh: { pos, nor, uv, bark, idx }, far: [half, tall], scale: s0, cards: cards.length, tris: idx.length / 3, woodFrom: wood.length, barkPic, middle: middle.y };
+};
+function toBase64(d) { let s = ''; for (let i = 0; i < d.length; i += 30000) s += String.fromCharCode.apply(null, d.subarray(i, i + 30000)); return btoa(s); }
+window.ready = true;
+</script>

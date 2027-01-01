@@ -1,6 +1,5 @@
 // Materials. What needs a shader of its own gets it in the file that draws it.
 import * as THREE from 'three';
-import { leafPic } from './textures.js';
 
 // Every map is a closed circuit: a length in metres and a few points the road runs through, plus how the place looks.
 // server.js knows the lengths too; its test checks that they agree.
@@ -13,15 +12,12 @@ export const mat = {
   crossing: matte('#ffffff', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -12 }),
   ice: matte('#b9d9ec'),
   tree: matte('#ffffff', { vertexColors: true, flatShading: true }),
-  leaf: matte('#ffffff', { vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.5, roughness: 0.75, map: leafPic }),
   rock: matte('#8a95a1', { flatShading: true }),
-  mountain: matte('#e9f1f8', { flatShading: true, side: THREE.DoubleSide }),
-  peak: matte('#ffffff', { vertexColors: true, side: THREE.DoubleSide }),
   plain: matte('#ffffff'), lump: matte('#f1f6fb'),
   sea: matte('#0d4a63', { roughness: 0.12 }),
   neon: matte('#ffffff', { roughness: 0.5 }),                       // lamps, signs and lit windows
   tower: matte('#ffffff', { roughness: 0.5 }),
-  crowd: matte('#ffffff', { vertexColors: true, flatShading: true }),
+  crowd: matte('#ffffff', { vertexColors: true }),
   bumper: matte('#9aa4ad'),
   glass: matte('#22313f', { side: THREE.DoubleSide }),
   rubber: matte('#1d2126'),

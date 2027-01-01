@@ -2,7 +2,7 @@
 import { $, phone } from '../env.js';
 import { setDeep, M, deep } from '../maps/course.js';
 import { cam, settings } from '../state.js';
-import { reach } from '../maps/plants.js';
+import { reach } from '../maps/reach.js';
 import { light, beams, setSharp } from '../render/renderer.js';
 import { setShine, mat } from '../render/materials.js';
 import { snowUniforms } from '../render/groundShader.js';

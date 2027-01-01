@@ -12,7 +12,7 @@ import { sharp, setSharp, renderer, scene, camera, light } from './render/render
 import { skies } from './render/sky.js';
 import { buildMap, snow } from './maps/build.js';
 import { landAt } from './maps/land.js';
-import { reach } from './maps/plants.js';
+import { reach } from './maps/reach.js';
 import { toGrid, cars, me } from './cars/cars.js';
 import { playSound } from './audio/sound.js';
 import { playMusic } from './audio/music.js';
