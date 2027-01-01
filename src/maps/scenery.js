@@ -8,6 +8,7 @@ import { mat, col, matte } from '../render/materials.js';
 import { shape, cube } from './shapes.js';
 import { world } from './build.js';
 import { clearPlants, growPlants, isPlant, small } from './plants.js';
+import { addPeople, buildPeople, clearPeople } from './people.js';
 import { cutNear, cuts, HALF, ramps } from './tricks.js';
 import { furnishFestival } from './festivalScenery.js';
 
@@ -43,7 +44,7 @@ function seat() {
   }
 }
 // Open maps: how many metres away these are still drawn.
-const SEEN = { stick: 260, person: 420, fan: 420, stone: 420, hay: 480, flag: 480, lantern: 480, parked: 520, tires: 480, rampside: 560, stall: 700, tent: 700, board: 700, tower: 800, cabin: 1000, house: 1100 };
+const SEEN = { stick: 260, stone: 420, hay: 480, flag: 480, lantern: 480, parked: 520, tires: 480, rampside: 560, stall: 700, tent: 700, board: 700, tower: 800, cabin: 1000, house: 1100 };
 const LOW = new Set(['fence', 'parapet', 'barrier', 'rail', 'drywall', 'stick', 'tower', 'grass']), BIG = new Set(['house', 'adobe', 'gas', 'chapel', 'stonehouse', 'cabin', 'stand', 'tent', 'tank']);
 /** Adds a list of things, in pieces of 250 m so that only the ones in the picture are drawn. */
 export function addProps(name, material, all, quiet) {
@@ -66,8 +67,15 @@ export function addProps(name, material, all, quiet) {
   return group;
 }
 
+/** The people of this map: calm ones and ones who cheer. */
+export function crowdOf(people, fans) {
+  for (const [name, list] of [['person', people], ['fan', fans]]) if (list.length) props.push({ mesh: addPeople(name, list), list });
+  buildPeople(world);
+}
+
 /** Everything that stands beside the road of this map. */
 export function furnish() {
+  clearPeople();
   if (M.open) { props.lumps = null; clearPlants(); return plainly(furnishFestival); }
   const rnd = dice(42), many = phone ? 0.5 : 1, either = () => (rnd() < 0.5 ? -1 : 1), gray = (v) => new THREE.Color().setScalar(v), pick = (list) => list[floor(rnd() * list.length)];
   /** n things between two distances from the road, as long as there is ground. `make` gets the place and returns the thing. */
@@ -295,8 +303,7 @@ export function furnish() {
     flags(-50, 330, 14); flags(1500, 1640, 12);
   }
   // Marshals with a flag stand at every map's corners.
-  addProps('person', mat.crowd, people, true);
-  addProps('fan', mat.crowd, fans, true);
+  crowdOf(people, fans);
   addProps('tower', mat.neon, glowing, true);
   if (!M.snow) addProps('stick', mat.pole, even(50, M.wall + 0.95, () => ({ up: 0.5 })));
 }

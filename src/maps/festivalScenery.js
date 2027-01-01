@@ -8,7 +8,7 @@ import { addSolid, awayAt, clearSolids, land, landAt } from './land.js';
 import { col, mat } from '../render/materials.js';
 import { seaTime } from '../render/propMaterials.js';
 import { shape } from './shapes.js';
-import { addProps } from './scenery.js';
+import { addProps, crowdOf } from './scenery.js';
 import { world } from './build.js';
 
 const gray = (v) => new THREE.Color().setScalar(v);
@@ -118,7 +118,7 @@ export function furnishFestival() {
   land.crossings.forEach((c, i) => { const [id, s] = c.roads[0], o = beside(lines[id], s - 34, 15); if (awayAt(o.d, -o.s) > 11 && hypot(o.d - SITE.x, -o.s - SITE.z) > SITE.r) boards.push(box({ ...o, color: col(hues[i % 5]) }, 0.6, 8, 6)); for (const [t, e] of [[-22, 1], [22, -1], [-22, -1], [22, 1]]) { const q = beside(lines[id], s + t, e * 10); if (awayAt(q.d, -q.s) > 7) flags.push({ ...q, color: pick(SHIRTS) }); } });
   addProps('board', mat.tree, boards); addProps('flag', mat.tree, flags);
   for (const l of Object.values(lines)) for (const [from, n] of [[0, 46], [l.L >> 1, 20], [l.L - 40, 26]]) for (let i = 0; i < n * many; i++) for (const e of [-1, 1]) { const q = beside(l, from + rnd() * 38, e * mix(11.4, 14, rnd())); if (awayAt(q.d, -q.s) > 9.5 && room(q.d, -q.s, 1)) someone(q.d, -q.s, q.turn - PI / 2); }
-  addProps('person', mat.crowd, people, true); addProps('fan', mat.crowd, fans, true);
+  crowdOf(people, fans);
   addProps('tower', mat.neon, glowing, true);
   // Reflector posts along the roads, not where roads meet.
   const sticks = []; for (const l of Object.values(lines)) for (let s = 25; s < l.L; s += 50) for (const e of [-1, 1]) { const q = beside(l, s, e * 6.9); if (awayAt(q.d, -q.s) > 6.6) sticks.push({ ...q, up: 0.5 }); }
