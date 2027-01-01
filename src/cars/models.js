@@ -24,12 +24,16 @@ export function buildCar(k, color, number) {
   tail.onBeforeCompile = disc.onBeforeCompile = markCar;
   shiny.push([paint, PAINT_SHINE]);
   const put = (group) => (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); group.add(o); return o; };
-  const looks = { paint, disc, tail, add: put(extra), hide: put(shell) };
+  // The part of the wing that moves: `lift` goes up and down, `tilt` in it also turns. What is added to them is placed from (y, z).
+  const wing = { lift: new THREE.Group(), tilt: new THREE.Group(), y: 0, rise: 0, turn: [0, 0, 0] };
+  wing.lift.add(wing.tilt); extra.add(wing.lift);
+  const moving = (y, z, rise, turn) => { Object.assign(wing, { y, rise, turn }); wing.lift.position.set(0, y, z); return [put(wing.tilt), put(wing.lift)]; };
+  const looks = { moving, paint, disc, tail, add: put(extra), hide: put(shell) };
   let eye = k.eye, hands = new THREE.Vector3(0, k.open ? 0.76 : 0.66, k.open ? -0.32 : -0.9), part = {};
   if (k.open) buildFormula(k, looks.add, looks.hide, looks); else ({ part, eye, hands } = buildClosed(k, near, far, looks));
-  join(extra); join(shell);
+  join(extra); join(shell); join(wing.tilt); join(wing.lift);
   // Wheels: tire, rim, disc and pads. The pads do not turn.
-  const wheels = [], dish = k.id === 'electric' ? mat.trim : k.id === 'hyper' ? mat.accent : k.id === 'rally' ? mat.white : k.id === 'formula' ? mat.trim : mat.hub;
+  const wheels = [], dish = k.id === 'electric' || k.id === 'vespera' ? mat.trim : k.id === 'hyper' || k.id === 'zefiro' ? mat.accent : k.id === 'rally' ? mat.white : k.id === 'formula' ? mat.trim : mat.hub;
   const side = k.open ? k.track : k.wide / 2 - k.tw / 2 - 0.02;      // the tires end where the body ends
   const sizes = [wheelOf(k, 'near'), wheelOf(k, 'far')];
   for (const z of [-k.axle, k.axle]) for (const e of [-1, 1]) {
@@ -59,7 +63,7 @@ export function buildCar(k, color, number) {
   if (k.open) far.visible = false;
   let light = null;
   return {
-    root, body, wheels, paint, shell, inside, rim, tail, glass: part.glass, eye, spec: k,
+    root, body, wheels, paint, shell, inside, rim, tail, wing, glass: part.glass, eye, spec: k,
     /** Shows the light copy when the camera is far away. */
     detail(camera) {
       const away = camera.position.distanceToSquared(root.position) > FAR * FAR;

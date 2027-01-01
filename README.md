@@ -1,6 +1,6 @@
 # Flat race
 
-An arcade racer in three.js: seven cars, eight maps and an open festival map to drive around on, on a computer or a phone. Race alone, or with up to three friends.
+An arcade racer in three.js: nine cars, eight maps and an open festival map to drive around on, on a computer or a phone. Race alone, or with up to three friends.
 
 Needs Node 20 or newer:
 
@@ -18,7 +18,7 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 - **Festival:** two by two kilometres of open country. *Free drive* lets you go anywhere: four roads that cross, traffic, and
   12 places marked by columns of light: races, speed traps, jumps and a drift plaza, with three stars each. Friends can
   drop in while you drive. Its four roads are also race courses for every other way to play.
-- **Cars:** a rally car, a sports car, a muscle car, a supercar, a hypercar, an electric hypercar and a formula racer. Each
+- **Cars:** a rally car, a sports car, a muscle car, a supercar, a hypercar, a track hypercar with a very big wing, a hybrid hypercar, an electric hypercar and a formula racer. The wing at the back of every car moves: it rises with the speed, and stands up as a brake. Each
   has its own top speed, pull, brakes and grip on tarmac and snow. The computer drives cars of the same league as yours.
 - **Ways to play:** race, cup over all maps, time trial against the ghost of your best lap, knockout, drift, checkpoint
   rush, and a career with credits, cars and parts. Friends can play race, free drive, knockout, drift and checkpoint rush together.
@@ -30,7 +30,7 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
   `?physics=classic`.
 - **After a race:** a replay with cameras beside the road. Photo mode (P) works any time you race alone.
 - **Cameras:** behind, far behind, on the bonnet, in the driver's seat (C).
-- **Phones:** slide the left thumb to steer, pedals on the right. The picture is lighter there; `?phone` tries it on a computer.
+- **Phones:** slide the left thumb to steer, pedals on the right. `?phone` tries it on a computer.
 
 | Key | |
 |---|---|
@@ -66,6 +66,8 @@ Email addresses are not stored. Every player's own computer drives their car, an
 positions and times, so this is made for friends, not for prizes.
 
 ## The picture
+
+The game starts with the best picture (Ultra). If it runs slowly, it takes some of it away by itself; what you pick in Settings stays as you picked it.
 
 Twelve steps make the picture, plus fresh tire marks from every car. Each has a switch in the panel (keys 1 to 9, the
 rest by click; 0 switches all of them). On a slow computer the game first draws fewer points and then switches off the

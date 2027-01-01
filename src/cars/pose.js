@@ -1,13 +1,15 @@
 // Puts the model of a car where the car is.
 import * as THREE from 'three';
-import { sin, cos, min, abs, clamp } from '../util/math.js';
+import { sin, cos, min, max, mix, abs, clamp } from '../util/math.js';
 import { beside, road, firm, M, lakeAt, ROAD } from '../maps/course.js';
+import { moveWing } from '../physics/wing.js';
 import { addMark } from '../render/marks.js';
 import { snowUniforms } from '../render/groundShader.js';
 
 /** Puts the model of a car where the car is, with all four tires on the ground. */
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4();
 export function pose(c, dt) {
+  showWing(c, dt);
   if (c.sim && c.shown) return poseBody(c, dt);
   const r = road(c.s), yaw = r.a + c.psi, sp = sin(c.psi), cp = cos(c.psi), { axle, track, tire } = c.spec;
   const at = c.wheels.map((w) => [c.d + w.d * cp + w.f * sp, c.s + w.f * cp - w.d * sp]);
@@ -33,6 +35,14 @@ export function pose(c, dt) {
     if (w.front) w.turn.rotation.y = -clamp(c.steer * 0.5 / (1 + abs(c.u) * 0.03) - c.w * 0.02, -0.5, 0.5);
     w.spin.rotation.x -= (c.u / tire) * dt;
   }
+}
+
+/** The wing at the back. A friend's car and a replay have no body here: their wing goes by what the car does. */
+function showWing(c, dt) {
+  const w = c.wing;
+  if (c.sim) { w.up = c.sim.up; w.flap = c.sim.flap; } else { w.up ??= 0; w.flap ??= 0; if (dt > 0) moveWing(w, c.u, c.slowing ? 1 : 0, dt); }
+  w.lift.position.y = w.y + w.rise * max(w.up, w.flap);
+  w.tilt.rotation.x = -mix(mix(w.turn[0], w.turn[1], w.up), w.turn[2], w.flap);
 }
 
 /** The same for a car with a body: its springs and its slides are real. */

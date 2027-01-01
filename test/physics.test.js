@@ -60,6 +60,19 @@ test('0 to 100 km/h and braking are in a sensible order', () => {
   assert.ok(r.formula.stop < r.hyper.stop && r.hyper.stop < r.coupe.stop && r.coupe.stop < r.muscle.stop);
 });
 
+test('the wing rises with the speed, stands up as a brake, and really helps', () => {
+  ring(3000, 14);
+  const from = 65, roll = (id, wing, input, speed = from) => { const b = createBody({ ...TUNING[id], wing }); placeBody(b, 0, 5, 0, speed); let t = 0; while (t < 0.5) { stepBody(b, { gas: 0, brake: 0, hand: 0, steer: 0, angle: straight(b), ...input }); t += STEP; } return b; };
+  const stopFrom = (id, wing) => { const b = createBody({ ...TUNING[id], wing }); placeBody(b, 0, 5, 0, from); const s = b.s; let n = 0; while (b.speed > 0.3 && n++ < 9000) stepBody(b, { gas: 0, brake: 1, hand: 0, steer: 0, angle: straight(b) }); return b.s - s; };
+  for (const id in TUNING) {
+    const slow = roll(id, TUNING[id].wing, { gas: 0.2 }, 8), fast = roll(id, TUNING[id].wing, { gas: 0.5 }), brake = roll(id, TUNING[id].wing, { brake: 1 });
+    assert.ok(slow.up === 0 && slow.flap === 0, `${id}: the wing moves in town`);
+    assert.ok(fast.up > 0.5 && fast.flap === 0 && brake.flap > 0.9, `${id}: ${fast.up} ${brake.flap}`);
+    const a = stopFrom(id, TUNING[id].wing), b = stopFrom(id, 0);
+    assert.ok(a < b && a > b * 0.85, `${id} stops in ${a} m with the wing and ${b} m without`);
+  }
+});
+
 test('every kind of ground holds differently, and steering right goes right', () => {
   const g = {};
   ring(3000, 400); g.tarmac = hold('coupe');
@@ -97,7 +110,8 @@ test('no car ever breaks, whatever is pressed', () => {
       if (i % 90 === 0) input = { gas: rnd() < 0.75 ? 1 : 0, brake: rnd() < 0.2 ? 1 : 0, hand: rnd() < 0.1 ? 1 : 0, steer: rnd() * 2 - 1, analog: rnd() < 0.5 };
       stepBody(b, { ...input, shift: i % 90 === 0 ? Math.round(rnd() * 2 - 1) : 0 });
       assert.ok(Math.abs(b.x + b.y + b.z + b.vx + b.wy + b.rpm) < 1e6, `${id} broke at ${i / 240} s`);
-      assert.ok(Math.abs(b.d) < M.wall + 1.5, `${id} went through the wall on ${M.id}: ${b.d}`);
+      // The festival has no walls: there a car is put back on the road when it is more than 45 m away.
+      assert.ok(Math.abs(b.d) < (M.open ? 46 : M.wall + 1.5), `${id} went through the wall on ${M.id}: ${b.d}`);
       assert.ok(b.height > -0.6 && b.height < 12, `${id} is ${b.height} m above ${M.id}`);
     }
   });

@@ -1,4 +1,4 @@
-// The shape of the closed cars. One well made model (assets/car.glb, see CREDITS.md) is stretched into six:
+// The shape of the closed cars. One well made model (assets/car.glb, see CREDITS.md) is stretched into eight:
 // every car has its own wheelbase, length, height, belt line and place of the cabin.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';

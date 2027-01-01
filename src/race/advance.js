@@ -44,7 +44,7 @@ export function advance(dt) {
   record(dt);
   for (const c of racers()) {
     const slower = dt > 0 ? (c.u - (c.lastU ?? c.u)) / dt < -3.5 : false;
-    c.lastU = c.u;
+    c.lastU = c.u; c.slowing = slower;
     c.tail.emissiveIntensity = (c.sim ? c.sim.braking > 0.05 : slower) ? 6 : 1.4;                 // the brake lights
     c.ear = engineOf(c, c.ear);
   }

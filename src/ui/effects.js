@@ -49,7 +49,7 @@ export function setUpEffects() {
     $('words').append(w.button);
   });
   $('words').hidden = true;                                  // H or the button Effects shows them
-  setQuality(settings.quality ?? (phone ? 'medium' : 'high'));
+  setQuality(settings.quality ?? 'ultra');                     // all of it, until the player picks; keepUp() in main.js takes some away if it runs slowly
 }
 /** Whole sets of switches, with how sharp the picture is and how far away plants stay detailed. */
 export const QUALITY = {

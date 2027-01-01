@@ -1,4 +1,4 @@
-// The seven cars. A car is one entry here. No three.js, no page.
+// The nine cars. A car is one entry here. No three.js, no page.
 
 // A car looks along -z. Its origin is on the ground, in the middle of the four tires.
 // Numbers for driving: top speed (m/s), pull (m/s²), brakes, grip on tarmac and on snow or dirt, and extra grip at speed.
@@ -18,6 +18,12 @@ export const CARS = [
   { id: 'hyper', name: 'Fulmine S12', kind: 'Hypercar', level: 2, top: 98, pull: 16.5, brakes: 18, grip: 1.18, dirt: 0.82, tone: [62, 1.25],
     axle: 1.38, track: 0.88, tire: 0.36, tw: 0.32, wide: 2.02, 
     form: { nose: 2.34, tail: 2.04, ride: 0.07, roof: 1.08, belt: -0.02, cabin: -0.05, rear: -0.02 } },
+  { id: 'vespera', name: 'Vespera R12', kind: 'Track hypercar', level: 2, top: 96, pull: 16.8, brakes: 20, grip: 1.24, dirt: 0.78, tone: [66, 1.3],
+    axle: 1.4, track: 0.9, tire: 0.36, tw: 0.34, wide: 2.08, 
+    form: { nose: 2.46, tail: 2.12, ride: 0.06, roof: 1.04, belt: -0.03, cabin: -0.12, bonnet: -0.03, rear: -0.03 } },
+  { id: 'zefiro', name: 'Zefiro H12', kind: 'Hybrid hypercar', level: 2, top: 101, pull: 17.5, brakes: 18, grip: 1.17, dirt: 0.84, tone: [60, 1.2],
+    axle: 1.42, track: 0.88, tire: 0.37, tw: 0.32, wide: 2.04, 
+    form: { nose: 2.28, tail: 2.16, ride: 0.08, roof: 1.11, belt: 0, cabin: -0.02, rear: 0.02 } },
   { id: 'electric', name: 'Volta E', kind: 'Electric hypercar', level: 2, top: 102, pull: 18.5, brakes: 17, grip: 1.12, dirt: 0.86, tone: [150, 3], hum: true,
     axle: 1.4, track: 0.86, tire: 0.36, tw: 0.3, wide: 1.96, 
     form: { nose: 2.16, tail: 2.0, ride: 0.1, roof: 1.19, belt: 0.01, cabin: 0.02 } },

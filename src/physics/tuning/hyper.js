@@ -14,4 +14,5 @@ export default {
   drive: { front: 0.35, preload: 80, lock: 0.4, center: 0.3 },
   brakes: 1.85, bias: 0.58, lock: 0.6,                       // brakes in g, share of the front, largest steering angle
   drag: 0.7, down: 1.35, downFront: 0.43,                      // air: against the car, onto the road, share of the front
+  wing: 1,                                                // how much the moving wing at the back does
 };

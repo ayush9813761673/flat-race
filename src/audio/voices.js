@@ -11,6 +11,8 @@ export const VOICES = {
   muscle: { fires: [0, 0.095, 0.25, 0.345, 0.5, 0.655, 0.75, 0.905], pipe: 74, rough: 0.16, crackle: 0.6 },
   super: { fires: even(8), pipe: 150, rough: 0.05, crackle: 0.9 },
   hyper: { fires: even(12), pipe: 138, rough: 0.03, crackle: 0.7 },
+  vespera: { fires: even(12), pipe: 156, rough: 0.05, crackle: 1 },
+  zefiro: { fires: even(12), pipe: 126, rough: 0.02, crackle: 0.5, whine: 1.5 },
   electric: { fires: [], pipe: 100, rough: 0, whine: 5.5 },
   formula: { fires: even(10), pipe: 190, rough: 0.03, crackle: 0.4 },
 };

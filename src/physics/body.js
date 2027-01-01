@@ -5,6 +5,7 @@ import { M, path, road } from '../maps/course.js';
 import { heightAt, surfaceAt, weatherGrip } from './surface.js';
 import { tireForce, PEAK_ANGLE } from './tire.js';
 import { drive, fullTorque, shift } from './drivetrain.js';
+import { moveWing, WING } from './wing.js';
 import { hitGround, hitLand, hitWalls } from './contact.js';
 
 export const G = 9.81, STEP = 1 / 240;
@@ -30,7 +31,7 @@ export function createBody(tune, assist = ASSISTS) {
     X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1],              // the axes of the car in the world
     d: 0, s: 0, psi: 0, u: 0, w: 0, height: 0,             // the same on the course
     steer: 0, angle: 0, gear: 1, rpm: tune.engine.idle ?? 0, shifting: 0, sinceShift: 9, load: 0, speed: 0,
-    normal: [0, 1, 0], air: 0, landed: 0, hit: 0, flipped: 0, slide: 0,
+    up: 0, flap: 0, normal: [0, 1, 0], air: 0, landed: 0, hit: 0, flipped: 0, slide: 0,
     wheels: Array.from({ length: 4 }, (_, i) => ({
       x: (i % 2 ? 1 : -1) * tune.track, z: (i < 2 ? -1 : 1) * tune.axle - tune.cgBack, front: i < 2,
       spin: 0, turn: 0, press: 0, load: 0, ground: 0, touch: true, torque: 0, inertia: tune.wheelInertia, slip: 0, side: 0, ratio: 0, slipAngle: 0, slide: 0, surface: null, d: 0, s: 0, travel: 0,
@@ -55,7 +56,7 @@ export function placeBody(b, d, s, psi = 0, u = 0) {
   const cy = cos(-yaw / 2), sy = sin(-yaw / 2), cp = cos(pitch / 2), sp = sin(pitch / 2);
   b.qw = cy * cp; b.qx = cy * sp; b.qy = sy * cp; b.qz = -sy * sp;
   b.vx = sin(yaw) * u; b.vz = -cos(yaw) * u; b.vy = 0; b.wx = b.wy = b.wz = 0;
-  b.d = d; b.s = s; b.psi = psi; b.u = u; b.w = 0; b.steer = b.angle = 0; b.gear = 1; b.shifting = 0; b.sinceShift = 9; b.air = b.flipped = 0; b.normal = [0, 1, 0]; b.speed = u;
+  b.d = d; b.s = s; b.psi = psi; b.u = u; b.w = 0; b.steer = b.angle = 0; b.gear = 1; b.shifting = 0; b.sinceShift = 9; b.air = b.flipped = b.up = b.flap = 0; b.normal = [0, 1, 0]; b.speed = u;
   for (const w of b.wheels) { w.spin = u / t.tire; w.press = w.sag; w.touch = true; w.turn = 0; w.slip = w.slide = w.side = 0; }
   axes(b); locate(b);
 }
@@ -248,7 +249,8 @@ export function stepBody(b, input = NONE, dt = STEP) {
   b.slide = slide; b.braking = brake;
 
   // 4. Air.
-  const v = hypot(b.vx, b.vy, b.vz), air = t.drag * v, press = t.down * v2;
+  moveWing(b, b.speed, brake, dt);
+  const v = hypot(b.vx, b.vy, b.vz), air = (t.drag + t.wing * WING.stop * b.flap) * v, press = (t.down + t.wing * (WING.press * b.up + WING.brakePress * b.flap)) * v2;
   F[0] -= air * b.vx + Y[0] * press; F[1] -= air * b.vy + Y[1] * press; F[2] -= air * b.vz + Y[2] * press;
   F[1] -= m * G;
   if (press && touching) { const lean = press * (b.frontShare - t.downFront) * 2 * t.axle; T[0] += X[0] * lean; T[1] += X[1] * lean; T[2] += X[2] * lean; }

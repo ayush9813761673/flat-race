@@ -25,6 +25,31 @@ export function blade(wide, deep, tilt = 0.15, bend = 0.06, thick = 0.022) {
   for (let i = n; i >= 0; i--) { const t = i / n; s.lineTo(t * deep - deep / 2, y(t) - thick * 0.4 * (1 - t)); }
   return new THREE.ExtrudeGeometry(s, { depth: wide, bevelEnabled: false }).translate(0, 0, -wide / 2).rotateY(-PI / 2);
 }
+/**
+ * A patch that lies on the skin of a car: four corners in order around it, and `skin(a, b)`, the point of the car there.
+ * `out` is the way it faces. With `deep` its sides go down that far, so it looks like a raised panel with sharp edges.
+ */
+export function patch(skin, [a, b, c, d], out, deep = 0) {
+  const n = 6, P = [], at = (i, j) => { const u = i / n, v = j / n; return skin(mixed(mixed(a[0], b[0], u), mixed(d[0], c[0], u), v), mixed(mixed(a[1], b[1], u), mixed(d[1], c[1], u), v)); }, low = (p) => p.map((v, i) => v - out[i] * deep);
+  const quad = (p, q, r, s) => P.push(...p, ...q, ...r, ...p, ...r, ...s);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+    if (deep) for (const [p, q] of [[at(i + 1, 0), at(i, 0)], [at(i, n), at(i + 1, n)], [at(0, i), at(0, i + 1)], [at(n, i + 1), at(n, i)]]) quad(p, q, low(q), low(p));
+  }
+  // The corners may be given either way round: the patch always faces outwards.
+  let way = 0;
+  for (let i = 0; i < n * n * 18 && i < P.length; i += 9) { const [p, q, r] = [0, 3, 6].map((k) => new THREE.Vector3(P[i + k], P[i + k + 1], P[i + k + 2])); way += Math.sign(q.sub(p).cross(r.sub(p)).dot(new THREE.Vector3(...out))); if (i >= 9) break; }
+  if (way < 0) for (let i = 0; i < P.length; i += 9) for (let j = 0; j < 3; j++) { const t = P[i + 3 + j]; P[i + 3 + j] = P[i + 6 + j]; P[i + 6 + j] = t; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  return g;
+}
+const mixed = (a, b, t) => a + (b - a) * t;
+/** A flat plate with these corners [z, y], `thick` across x: fins, end plates. */
+export function plate(points, thick = 0.016) {
+  const s = new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(z, y)));
+  return new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2).rotateY(-PI / 2);
+}
 /** A round bar from one point to another. */
 export function bar(a, b, r = 0.014) {
   const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, from.distanceTo(to), 8);

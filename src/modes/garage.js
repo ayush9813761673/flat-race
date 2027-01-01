@@ -1,7 +1,7 @@
 // What the career costs and pays: cars, parts and races. No page needed here.
 import { TUNING } from '../physics/tuning/index.js';
 
-export const PRICES = { rally: 0, muscle: 3000, coupe: 5000, super: 12000, electric: 18000, hyper: 24000, formula: 32000 };
+export const PRICES = { rally: 0, muscle: 3000, coupe: 5000, super: 12000, electric: 18000, hyper: 24000, zefiro: 28000, formula: 32000, vespera: 36000 };
 export const PARTS = { engine: ['Engine', 'more pull'], tires: ['Tires', 'more grip'], weight: ['Weight', 'lighter'] };
 export const partPrice = (id, level) => Math.round((600 + PRICES[id] * 0.07) * (level + 1) / 50) * 50;
 /** The races, from easy to hard. `stars` opens an event once you have that many medals. */
