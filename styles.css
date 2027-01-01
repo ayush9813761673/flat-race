@@ -154,3 +154,4 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 .tag.speaks { background: #1fae5b; color: #fff; }
 .phone #said { left: 50%; transform: translateX(-50%); top: calc(64px + env(safe-area-inset-top)); bottom: auto; } .phone #lines { justify-items: center; }
 @media (max-width: 619px) { .room #tools { flex-wrap: wrap; right: 12px; } .phone #said { top: calc(226px + env(safe-area-inset-top)); } }
+body:not(.racing) #speed { display: none; }
