@@ -213,13 +213,13 @@ input[type="range"] { accent-color: var(--red); }
 .phone #said { left: 50%; transform: translateX(-50%); top: calc(64px + env(safe-area-inset-top)); bottom: auto; } .phone #lines { justify-items: center; }
 
 /* ── Small screens ── */
-.phone #card [data-view="home"] { position: sticky; bottom: -26px; z-index: 2; margin: auto -10px 0; padding: 10px 10px 20px; background: linear-gradient(#0b182500, #0b1825 26%); } .phone [data-view="home"] .row { flex-wrap: nowrap; }
+.phone #card [data-view="home"] { position: sticky; bottom: -26px; z-index: 2; margin: auto 0 0 -10px; padding: 10px 0 20px 10px; background: linear-gradient(#0b182500, #0b1825 26%); } .phone [data-view="home"] .row { flex-wrap: nowrap; } .phone [data-view="home"] .row button { white-space: nowrap; }
 @media (max-width: 999px) { #card #go, #card #again, #card #begin { font-size: 23px; padding: 11px 26px 13px; min-width: 124px; } #card button.plain { padding: 10px 14px; } }
 @media (max-width: 800px) and (min-width: 620px) { #tools { gap: 5px; } #tools button { min-width: 38px; padding: 0 8px; font-size: 12px; } }
 @media (max-width: 619px) {
   #card { left: 0; right: 0; width: auto; top: auto; bottom: 0; max-height: 66dvh; padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); } #card h1 { font-size: 42px; } #card #say { margin: 4px 0 12px; }
-  #card::before, #card::after { position: fixed; width: auto; right: 0; top: auto; bottom: 0; height: 66dvh; clip-path: none; animation-name: sheet; } #card { --h: 66dvh; } #card::after { height: 9px; bottom: calc(66dvh - 9px); background: var(--kerb); transform: none; } @keyframes sheet { from { transform: translateY(100%); } }
-  #card { height: 66dvh; } .choice.wide > div { flex-basis: 170px; } .phone #card [data-view="home"] { bottom: -20px; }
+  #card::before, #card::after { position: fixed; width: auto; right: 0; top: auto; bottom: 0; height: 66dvh; clip-path: none; animation-name: sheet; } #card { --h: 66dvh; } #card::after { height: 9px; bottom: calc(66dvh - 9px); background: var(--kerb); transform: none; z-index: 3; } @keyframes sheet { from { transform: translateY(100%); } }
+  #card { height: 66dvh; } #card #go { min-width: 104px; padding: 11px 20px 13px; } #card .row { gap: 9px; } .phone #card [data-view="home"] button.plain { padding: 10px 11px; font-size: 14px; } .choice.wide > div { flex-basis: 170px; } .phone #card [data-view="home"] { bottom: -20px; }
   #tools { flex-wrap: wrap; gap: 6px; max-width: calc(100vw - 24px); top: calc(122px + env(safe-area-inset-top)); left: 12px; transform: none; } #tools button { padding: 0 10px; font-size: 13px; }
   #touch #gas { width: 74px; } #touch #brake, #touch #hand { width: 70px; right: 104px; } #knob { width: 150px; margin-left: -75px; } .phone #speed { left: 50%; transform: translateX(-50%); bottom: calc(166px + env(safe-area-inset-bottom)); }
   .room #tools { right: 12px; } .phone #said { top: calc(226px + env(safe-area-inset-top)); } #count { font-size: 120px; } #title { align-content: end; padding-bottom: 16vh; background: linear-gradient(0deg, #0c1926 24%, #0c192600 70%); }
