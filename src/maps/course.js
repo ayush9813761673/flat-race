@@ -146,14 +146,16 @@ export const TILE = 160;
 /** Is this side of the road the one that looks at the sea? */
 export const seaside = (d) => M.sea && sign(d) !== sign(path.turn);
 
+/** Height of the country far from the road, before its mountains. */
+export const level = (x, z) => M.up[0] + (M.hills ? M.hills * (fbm(x / 90 + 60, z / 90 + 60) * 2 - 0.75) : 0);
 /** The plain ground, before the drifts. x and z are the same place in the world. */
 export function flat(d, s, x, z) {
   if (M.open) return landAt(x, z);
   const a = abs(d), away = smooth(ROAD + 4, 60, a);
   let h = mix(rise(s), M.up[0], smooth(25, 100, a));
-  if (M.hills) h += away * M.hills * (fbm(x / 90 + 60, z / 90 + 60) * 2 - 0.75);
+  if (M.hills) h += away * (level(x, z) - M.up[0]);
   if (seaside(d)) h = mix(h, -3, smooth(16, 58, a + 14 * (noise(x / 26 + 80, z / 26 + 80) - 0.5)));
-  else h = mix(h, M.sea ? -3 : -1, smooth(70, FIELD - 8, a));
+  else if (M.sea || !M.land) h = mix(h, M.sea ? -3 : -1, smooth(70, FIELD - 8, a));                // where there is land, the country goes on, see country.js
   const near = cuts.length ? cutNear(s, x, z) : null;
   if (near) h = mix(h, laneHigh(near), laneAt(near, a - ROAD));
   // The road runs gently down onto the lake and up again.

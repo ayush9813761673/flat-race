@@ -40,9 +40,9 @@ export function buildMap(m) {
   buildTricks(world);
   plantMeadow(world);
   gates = M.finish ? [gate('START'), gate('FINISH', M.finish)] : [gate('START  ·  FINISH')];
-  raiseMountains();
   dressGround();
   paintSky();
+  raiseMountains();                                          // after the sky, because it wants to know where the sun is
   marks.wipe = true; marks.todo.length = 0;
   neonPower.value = M.neon; seaTime.value = 0;
   beamPass.fit();
