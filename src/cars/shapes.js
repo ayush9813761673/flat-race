@@ -1,4 +1,4 @@
-// The shape of the closed cars. One well made model (assets/car.glb, see CREDITS.md) is stretched into eight:
+// The shape of the closed cars. One well made model (assets/car.glb, see CREDITS.md) is stretched into fifteen:
 // every car has its own wheelbase, length, height, belt line and place of the cabin.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -96,7 +96,9 @@ export function shapeOf(k) {
   const hump = (z, at, w) => exp(-(((z - at) / w) ** 2));
   const warp = (x, y, z) => {
     const high = Math.max(0, (y - 0.55) / 0.35), up = Math.min(high, 1.3);
-    return [x * wide * (1 + (f.top ?? 0) * Math.max(0, y - BELT) / (ROOF - BELT)), Y(y) + up * ((f.bonnet ?? 0) * hump(z, -1.75, 0.85) + (f.rear ?? 0) * hump(z, 1.9, 0.7)), Z(z)];
+    // hips: wider over the rear wheels. waist: slimmer at the doors. lean: how far the roof moves back (or forwards, if negative).
+    const roof = Math.max(0, y - BELT) / (ROOF - BELT), side = 1 + (f.hips ?? 0) * hump(z, 1.5, 0.7) - (f.waist ?? 0) * hump(z, 0, 0.75);
+    return [x * wide * side * (1 + (f.top ?? 0) * roof), Y(y) + up * ((f.bonnet ?? 0) * hump(z, -1.75, 0.85) + (f.rear ?? 0) * hump(z, 1.9, 0.7)), Z(z) + (f.lean ?? 0) * roof];
   };
   const make = (name) => {
     const { p, q, index } = parts[name], n = p.length / 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), e = 0.002;
@@ -117,7 +119,9 @@ export function shapeOf(k) {
   /** Height of the car above a point, to put things on it. And how far its nose, tail and side reach. */
   const skins = ['paint', 'second', 'roof', 'glass'].map((n) => near[n]), look = {}, at = (to, ...p) => (look[to] ??= outside(skins, ...to))(...p);
   const top = (x, z) => at(TOP, x + 0.0031, z + 0.0017) ?? k.tire;
-  const nose = (x, y) => at(FRONT, x + 0.0031, y + 0.0017) ?? -f.nose, tail = (x, y) => at(BACK, x + 0.0031, y + 0.0017) ?? f.tail, side = (y, z) => at(SIDE, y, z) ?? k.wide / 2;
+  // Past the edge of the car, or where it has an opening: the nearest place further in, or else further up, that is still on it.
+  const inward = (to, x, y, other) => { for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++) { const v = at(to, x * 0.94 ** i + 0.0031, y + j * 0.025 + 0.0017); if (v !== undefined) return v; } return other; };
+  const nose = (x, y) => inward(FRONT, x, y, -f.nose), tail = (x, y) => inward(BACK, x, y, f.tail), side = (y, z) => at(SIDE, y, z) ?? k.wide / 2;
   return made[k.id] = { near, far, warp: warpAt, top, nose, tail, side };
 }
 const wheels = {};

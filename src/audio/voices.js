@@ -13,6 +13,13 @@ export const VOICES = {
   hyper: { fires: even(12), pipe: 138, rough: 0.03, crackle: 0.7 },
   vespera: { fires: even(12), pipe: 156, rough: 0.05, crackle: 1 },
   zefiro: { fires: even(12), pipe: 126, rough: 0.02, crackle: 0.5, whine: 1.5 },
+  tanuki: { fires: even(6), pipe: 98, rough: 0.07, crackle: 0.9, turbo: 1 },
+  ashdown: { fires: even(12), pipe: 104, rough: 0.03, crackle: 0.6 },
+  kaido: { fires: even(6), pipe: 108, rough: 0.09, crackle: 1, turbo: 1 },
+  heckmann: { fires: even(6), pipe: 168, rough: 0.08, crackle: 0.7 },
+  sternberg: { fires: [0, 0.095, 0.25, 0.345, 0.5, 0.655, 0.75, 0.905], pipe: 96, rough: 0.12, crackle: 1, turbo: 0.6 },
+  colosse: { fires: even(16), pipe: 82, rough: 0.06, crackle: 0.4, turbo: 1 },
+  merlin: { fires: even(12), pipe: 184, rough: 0.03, crackle: 0.6 },
   electric: { fires: [], pipe: 100, rough: 0, whine: 5.5 },
   formula: { fires: even(10), pipe: 190, rough: 0.03, crackle: 0.4 },
 };

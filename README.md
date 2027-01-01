@@ -1,6 +1,6 @@
 # Flat race
 
-An arcade racer in three.js: nine cars, eight maps and an open festival map to drive around on, on a computer or a phone. Race alone, or with up to three friends.
+An arcade racer in three.js: sixteen cars, eight maps and an open festival map to drive around on, on a computer or a phone. Race alone, or with up to three friends.
 
 Needs Node 20 or newer:
 
@@ -18,7 +18,7 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 - **Festival:** two by two kilometres of open country. *Free drive* lets you go anywhere: four roads that cross, traffic, and
   12 places marked by columns of light: races, speed traps, jumps and a drift plaza, with three stars each. Friends can
   drop in while you drive. Its four roads are also race courses for every other way to play.
-- **Cars:** a rally car, a sports car, a muscle car, a supercar, a hypercar, a track hypercar with a very big wing, a hybrid hypercar, an electric hypercar and a formula racer. The wing at the back of every car moves: it rises with the speed, and stands up as a brake. Each
+- **Cars:** a rally car, a sports car, a muscle car, a turbo coupe, a grand tourer, an all-wheel turbo, two GT racers, a supercar, six hypercars (one of them electric), an extreme track car and a formula racer. All are our own designs. The wing at the back of every car moves: it rises with the speed, and stands up as a brake. Each
   has its own top speed, pull, brakes and grip on tarmac and snow. The computer drives cars of the same league as yours.
 - **Ways to play:** race, cup over all maps, time trial against the ghost of your best lap, knockout, drift, checkpoint
   rush, and a career with credits, cars and parts. Friends can play race, free drive, knockout, drift and checkpoint rush together.

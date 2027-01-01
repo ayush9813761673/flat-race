@@ -30,7 +30,8 @@ export function blade(wide, deep, tilt = 0.15, bend = 0.06, thick = 0.022) {
  * `out` is the way it faces. With `deep` its sides go down that far, so it looks like a raised panel with sharp edges.
  */
 export function patch(skin, [a, b, c, d], out, deep = 0) {
-  const n = 6, P = [], at = (i, j) => { const u = i / n, v = j / n; return skin(mixed(mixed(a[0], b[0], u), mixed(d[0], c[0], u), v), mixed(mixed(a[1], b[1], u), mixed(d[1], c[1], u), v)); }, low = (p) => p.map((v, i) => v - out[i] * deep);
+  // Wide pieces get more points, or the metal would come through.
+  const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), n = Math.min(20, Math.max(6, Math.ceil(Math.max(far(a, b), far(c, d), far(b, c), far(a, d)) / 0.06))), P = [], at = (i, j) => { const u = i / n, v = j / n; return skin(mixed(mixed(a[0], b[0], u), mixed(d[0], c[0], u), v), mixed(mixed(a[1], b[1], u), mixed(d[1], c[1], u), v)); }, low = (p) => p.map((v, i) => v - out[i] * deep);
   const quad = (p, q, r, s) => P.push(...p, ...q, ...r, ...p, ...r, ...s);
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < n; j++) quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));

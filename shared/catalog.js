@@ -5,7 +5,7 @@ export const MAPS = { winter: 3000, desert: 3400, coast: 3600, city: 3200, alps:
 export const OPEN = ['ring', 'street', 'hill', 'forest'];
 /** Maps that go from one place to another: where the finish is. The rest of the round is the way back. */
 export const FINISH = { himal: 4800 };
-export const CARS = ['rally', 'coupe', 'muscle', 'super', 'hyper', 'vespera', 'zefiro', 'electric', 'formula'];
+export const CARS = ['rally', 'coupe', 'muscle', 'tanuki', 'ashdown', 'kaido', 'heckmann', 'sternberg', 'super', 'hyper', 'vespera', 'zefiro', 'colosse', 'merlin', 'electric', 'formula'];
 export const LAPS = [1, 2, 3, 5];
 /** The kinds of handling a race can have. Everybody in a room has the same. */
 export const HANDLING = ['new', 'classic'];

@@ -33,7 +33,7 @@ export function buildCar(k, color, number) {
   if (k.open) buildFormula(k, looks.add, looks.hide, looks); else ({ part, eye, hands } = buildClosed(k, near, far, looks));
   join(extra); join(shell); join(wing.tilt); join(wing.lift);
   // Wheels: tire, rim, disc and pads. The pads do not turn.
-  const wheels = [], dish = k.id === 'electric' || k.id === 'vespera' ? mat.trim : k.id === 'hyper' || k.id === 'zefiro' ? mat.accent : k.id === 'rally' ? mat.white : k.id === 'formula' ? mat.trim : mat.hub;
+  const wheels = [], dish = k.rims ? mat[k.rims] : k.id === 'electric' || k.id === 'vespera' ? mat.trim : k.id === 'hyper' || k.id === 'zefiro' ? mat.accent : k.id === 'rally' ? mat.white : k.id === 'formula' ? mat.trim : mat.hub;
   const side = k.open ? k.track : k.wide / 2 - k.tw / 2 - 0.02;      // the tires end where the body ends
   const sizes = [wheelOf(k, 'near'), wheelOf(k, 'far')];
   for (const z of [-k.axle, k.axle]) for (const e of [-1, 1]) {

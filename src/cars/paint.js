@@ -14,9 +14,9 @@ function numberPic(n) {
   return map;
 }
 const pics = {};
-/** kind of stripes: 0 none, 1 two along the middle, 2 a slash over the flanks, 3 one thin and off the middle, 4 dark lower flanks, 5 a dark wedge that grows to the tail, 6 a thin metal line along the flanks */
-const LIVERY = { rally: [2, '#dfe3e7'], coupe: [3, '#dfe3e7'], muscle: [1, '#dfe3e7'], super: [0, '#101418'], hyper: [4, '#101418'], vespera: [5, '#101418'], zefiro: [6, '#b87a3a'], electric: [0, '#101418'], formula: [0, '#dfe3e7'] };
-const DOOR = { rally: [0.1, 0.68, 0.5], coupe: [0.28, 0.6, 0.44], muscle: [0.42, 0.66, 0.46], super: [0.05, 0.56, 0.4], hyper: [0, 0.52, 0.4], vespera: [-0.02, 0.5, 0.36], zefiro: [0.02, 0.54, 0.38], electric: [0.06, 0.58, 0.4] };
+/** kind of stripes: 0 none, 1 two along the middle, 2 a slash over the flanks, 3 one thin and off the middle, 4 dark lower flanks, 5 a dark wedge that grows to the tail, 6 a thin metal line along the flanks, 7 two thin lines low on the doors, 8 the back half in the second colour, cut off at a slant */
+const LIVERY = { rally: [2, '#dfe3e7'], coupe: [3, '#dfe3e7'], muscle: [1, '#dfe3e7'], super: [0, '#101418'], hyper: [4, '#101418'], vespera: [5, '#101418'], tanuki: [0, '#101418'], ashdown: [0, '#dfe3e7'], kaido: [7, '#101418'], heckmann: [3, '#101418'], sternberg: [1, '#14181d'], colosse: [8, '#141c28'], merlin: [5, '#e8eaec'], zefiro: [6, '#b87a3a'], electric: [0, '#101418'], formula: [0, '#dfe3e7'] };
+const DOOR = { rally: [0.1, 0.68, 0.5], coupe: [0.28, 0.6, 0.44], muscle: [0.42, 0.66, 0.46], super: [0.05, 0.56, 0.4], hyper: [0, 0.52, 0.4], vespera: [-0.02, 0.5, 0.36], tanuki: [0.34, 0.62, 0.44], ashdown: [0.5, 0.6, 0.42], kaido: [0.26, 0.68, 0.46], heckmann: [0.1, 0.62, 0.44], sternberg: [0.58, 0.62, 0.42], colosse: [0.02, 0.62, 0.42], merlin: [-0.05, 0.47, 0.32], zefiro: [0.02, 0.54, 0.38], electric: [0.06, 0.58, 0.4] };
 
 function change(sh) {
   Object.assign(sh.uniforms, this.userData.uniforms);
@@ -34,6 +34,8 @@ function change(sh) {
       if (uKind == 4) band = 1.0 - smoothstep(0.0, 0.012, vAt.y - 0.47 - 0.10 * smoothstep(-1.2, 1.6, vAt.z));
       if (uKind == 5) band = flank * line(vAt.y, 0.0, 0.4 + 0.3 * smoothstep(-0.9, 1.7, vAt.z)) * step(-0.95, vAt.z);
       if (uKind == 6) band = line(vAt.y - 0.08 * smoothstep(-1.5, 1.8, vAt.z), 0.405, 0.43) * flank;
+      if (uKind == 7) band = max(line(vAt.y, 0.36, 0.43), line(vAt.y, 0.46, 0.475)) * flank;
+      if (uKind == 8) band = smoothstep(-0.006, 0.006, vAt.z - 0.95 + 0.9 * (vAt.y - 0.4));
       diffuseColor.rgb = mix(diffuseColor.rgb, uBand, band);
       vec2 q = vec2((vAt.z - uDoor.x) * -sign(vAt.x), vAt.y - uDoor.y) / uDoor.z + 0.5;
       vec4 disc = texture2D(uNumber, q);

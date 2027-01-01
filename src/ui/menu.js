@@ -29,7 +29,7 @@ export function showPick() {
   $('carkind').textContent = car.kind;
   const bar = (id, v) => { $(id).style.setProperty('--v', clamp(v, 0.08, 1)); };
   const top = physics() === 'classic' ? car.top * 0.95 : topSpeed(TUNING[car.id]);
-  bar('b-speed', top / 102); bar('b-pull', (car.pull - 6) / 12.5); bar('b-grip', (car.grip - 0.7) / 0.6); bar('b-dirt', (car.dirt - 0.5) / 0.5);
+  bar('b-speed', top / 112); bar('b-pull', (car.pull - 6) / 12.5); bar('b-grip', (car.grip - 0.7) / 0.6); bar('b-dirt', (car.dirt - 0.5) / 0.5);
   $('b-speed').lastChild.textContent = `${Math.round(inUnits(top))} ${settings.units}`;
   for (const b of $('place').querySelectorAll('button')) b.disabled = !host || cup || !!free;
   for (const b of $('laps').children) { b.disabled = !host; b.setAttribute('aria-pressed', +b.value === laps); }
