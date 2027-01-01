@@ -6,7 +6,10 @@ import { NAMES, shapeOf } from './shapes.js';
 import { bar, blade, both, box, loft, patch, plate, tube } from './kit.js';
 
 /** Adds the parts of one car. `near` and `far` are groups: far is a lighter copy for cars that are a long way off. */
-export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving, pipes: ends }) {
+export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving: turning, pipes: ends, look }) {
+  // With a wing the player picked, the one the car was made with is left out.
+  const own = look?.wing, nothing = () => {};
+  let moving = own ? () => [nothing, nothing] : turning;
   const s = shapeOf(k), f = k.form, h = k.wide / 2, dark = { rally: mat.white, muscle: mat.trim }[k.id] ?? mat.carbon, whole = ['coupe', 'super', 'tanuki', 'ashdown', 'kaido', 'heckmann', 'sternberg', 'colosse'];
   const looks = { paint, second: whole.includes(k.id) ? paint : dark, roof: k.id === 'electric' ? mat.glass : ['hyper', 'super', 'vespera', 'zefiro', 'merlin', 'heckmann'].includes(k.id) ? mat.carbon : paint, glass: mat.window, dark: mat.under, headlight: mat.headlight, taillight: tail, signal: mat.signal, mirror: mat.mirror, seats: mat.seat, cabin: mat.leather };
   const part = {};
@@ -36,6 +39,7 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
     const [blade_, legs] = moving(y, z, rise, [-0.1, 0.06, 0.6]);
     blade_(blade(wide, deep, tilt, 0.045, 0.026), m);
     both((e) => { const x = e * wide * 0.3; blade_(box(0.018, 0.17, deep + 0.08), m, e * wide / 2, 0.01, 0); for (const [foot, top] of [[-0.22, -0.02], [-0.05, 0.06]]) legs(bar([x, s.top(x, z + foot) - 0.03 - rise - y, foot], [x, -0.015, top], 0.018), mat.trim); });
+    return blade_;
   };
   /** A lip that lies on the tail and comes out of it on two legs when the car is fast. */
   const lid = (wide, deep, tilt, bend, z, up, rise, m = mat.carbon, more) => {
@@ -60,20 +64,12 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
     add(box(1.1, 0.03, 0.7), mat.bumper, 0, f.ride + 0.0, -f.nose + 0.42, 0.18); both((e) => { for (const w of [-1, 1]) add(box(0.3, 0.26, 0.015), mat.rubber, e * (h - 0.17), 0.24, w * k.axle + 0.42, -0.1); add(box(0.06, 0.09, 1.5), mat.trim, e * (h - 0.05), f.ride + 0.06, 0); });
     add(new THREE.PlaneGeometry(0.5, 0.5).rotateX(-PI / 2), disc, 0, s.top(0, 0.62) + 0.012, 0.62, lean(0, 0.62)); pipes(0.45, 0.36, 0.045);
   }
-  if (k.id === 'coupe') {
-    splitter(1.6); lid(1.4, 0.22, 0.45, 0.02, f.tail - 0.16, 0.02, 0.08); pipes(0.5, 0.33); pipes(0.36, 0.33);
-    both((e) => { add(box(0.03, 0.06, 1.9), mat.carbon, e * (h - 0.03), f.ride + 0.05, 0.02); add(box(0.2, 0.02, 0.26), mat.trim, e * 0.42, s.top(e * 0.42, -1.45) + 0.004, -1.45, lean(e * 0.42, -1.45)); });
-  }
   if (k.id === 'muscle') {
     // A scoop on the bonnet, a wide dark mouth with a chrome line, a lip on the tail.
     const z = -1.5, y = s.top(0, z);
     add(loft([[-0.42, 0, 0.03, 0.27, 0.055, 3.6], [0, 0, 0.03, 0.28, 0.06, 3.2], [0.5, 0, 0, 0.2, 0.03, 2.6]], 20, 3).rotateX(lean(0, z)).translate(0, y + 0.02, z), paint); add(box(0.46, 0.06, 0.02), mat.rubber, 0, s.top(0.011, z - 0.4) + 0.055, z - 0.425);
     both((e) => { add(box(0.52, 0.13, 0.03), mat.rubber, e * 0.3, 0.47, s.nose(e * 0.3, 0.47) - 0.012, 0, e * 0.06); add(box(0.52, 0.014, 0.03), mat.bumper, e * 0.3, 0.545, s.nose(e * 0.3, 0.545) - 0.018, 0, e * 0.06); });
     lid(1.46, 0.24, 0.4, 0.02, f.tail - 0.16, 0.03, 0.06, paint); splitter(1.5, 0.16); pipes(0.55, 0.32, 0.06); pipes(0.41, 0.32, 0.06);
-  }
-  if (k.id === 'super') {
-    splitter(1.7); lid(1.3, 0.2, 0.35, 0.02, f.tail - 0.14, 0.02, 0.11); pipes(0.14, 0.42, 0.055);
-    both((e) => { add(box(0.02, 0.05, 2.0), mat.carbon, e * (h - 0.02), f.ride + 0.05, 0.02); for (let i = 0; i < 3; i++) { const x = e * (0.2 + i * 0.2); add(box(0.018, 0.1, 0.2), mat.carbon, x, f.ride + 0.09, under(x) - 0.08, -0.2); }; });
   }
   if (k.id === 'hyper') {
     splitter(1.86, 0.3); wing(1.74, 1.78, s.top(0, 1.6) + 0.22, 0.36, 0.2, mat.carbon, 0.1);
@@ -90,7 +86,7 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
     both((e) => {
       on(plate([[-0.24, -0.2], [0.14, -0.26], [0.34, 0], [0.34, 0.2], [-0.1, 0.1], [-0.26, -0.04]], 0.018), mat.carbon, e * 0.985);
       const x = e * 0.42, z = back - 0.34, y = s.top(x, z) - 0.03;                            // the arms hold the wing from above
-      add(plate([[z - 0.16, y], [z + 0.06, y], [z + 0.16, high + 0.09], [back + 0.06, high + 0.12], [back + 0.04, high + 0.02], [back - 0.04, high + 0.02], [back - 0.06, high + 0.07], [z + 0.06, high + 0.07]], 0.022), mat.trim, x, 0, 0);
+      if (!own) add(plate([[z - 0.16, y], [z + 0.06, y], [z + 0.16, high + 0.09], [back + 0.06, high + 0.12], [back + 0.04, high + 0.02], [back - 0.04, high + 0.02], [back - 0.06, high + 0.07], [z + 0.06, high + 0.07]], 0.022), mat.trim, x, 0, 0);
       for (let i = 0; i < 4; i++) { const z = -k.axle - 0.24 + i * 0.13, x = e * (h - 0.27); add(box(0.26, 0.016, 0.07), mat.carbon, x, s.top(x, z) + 0.022, z, lean(x, z) - 0.35); }
       add(blade(0.3, 0.2, 0.35, 0.01), mat.carbon, e * (h - 0.13), 0.36, -f.nose + 0.36, 0, e * -0.4); add(blade(0.24, 0.16, 0.35, 0.01), mat.carbon, e * (h - 0.1), 0.48, -f.nose + 0.5, 0, e * -0.4);
       panel([[e * 0.12, -1.95], [e * 0.44, -1.8], [e * 0.52, -1.18], [e * 0.2, -1.05]], paint, 0.022);
@@ -137,6 +133,29 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
   /** Ribs over an engine or a duct: `n` from z on, each `half` wide around x. */
   const ribs = (x, z, half, n, step = 0.12, m = mat.carbon) => { for (let i = 0; i < n; i++) { const q = z + i * step; panel([[x - half, q], [x + half, q], [x + half, q + step * 0.55], [x - half, q + step * 0.55]], m, 0.02); } };
 
+  if (k.id === 'coupe') {
+    // Short and muscular: a mouth with upright slats, air curtains at the corners, a raised bonnet, and hooks of light behind.
+    splitter(1.66, 0.2); sills(); grille(0.44, 0.2, 0.44, 11, mat.trim, true); lid(1.44, 0.24, 0.45, 0.02, f.tail - 0.16, 0.02, 0.08);
+    lamps([[0.54, 0.19], [0.86, 0.19], [0.84, 0.4], [0.6, 0.34]], mat.rubber, front, 0.008); lamps([[0.55, 0.19], [0.585, 0.19], [0.645, 0.345], [0.615, 0.335]], mat.carbon, front, 0.02); lamps([[0.6, 0.385], [0.84, 0.44], [0.84, 0.455], [0.6, 0.4]], mat.headlight, front, 0.014);
+    both((e) => {
+      panel([[e * 0.1, -1.95], [e * 0.3, -1.88], [e * 0.4, -1.45], [e * 0.24, -1.42]], paint, 0.02); ribs(e * 0.5, -1.42, 0.08, 3, 0.09, mat.rubber);
+      add(plate([[-0.86, 0.34], [-0.72, 0.34], [-0.64, 0.6], [-0.74, 0.6]], 0.016), mat.rubber, e * (s.side(0.5, -0.76) + 0.002), 0, 0);
+    });
+    lamps([[0.44, 0.55], [0.92, 0.55], [0.93, 0.71], [0.48, 0.69]], mat.rubber, rear, 0.006); lamps([[0.48, 0.655], [0.91, 0.665], [0.91, 0.69], [0.49, 0.68]]); lamps([[0.86, 0.57], [0.91, 0.57], [0.91, 0.67], [0.87, 0.67]]); lamps([[0.58, 0.575], [0.86, 0.575], [0.86, 0.595], [0.59, 0.595]]);
+    rear([[-0.74, 0.2], [0.74, 0.2], [0.68, 0.38], [-0.68, 0.38]], mat.rubber, 0.006); pipes(0.52, 0.31, 0.055); pipes(0.39, 0.31, 0.055); fins(3, 0.08, 0.1);
+  }
+  if (k.id === 'super') {
+    // Low and wide: two deep mouths, a duct through the nose, air for the engine behind the doors, slats over it and one bar of light.
+    splitter(1.76, 0.26); sills(); lid(1.44, 0.26, 0.35, 0.02, f.tail - 0.15, 0.02, 0.12);
+    lamps([[0.16, 0.16], [0.84, 0.16], [0.82, 0.37], [0.3, 0.3]], mat.rubber, front, 0.008); lamps([[0.2, 0.225], [0.83, 0.235], [0.83, 0.25], [0.22, 0.24]], mat.carbon, front, 0.018); lamps([[0.46, 0.4], [0.82, 0.48], [0.82, 0.496], [0.46, 0.412]], mat.headlight, front, 0.014);
+    panel([[-0.3, -1.88], [0.3, -1.88], [0.22, -1.66], [-0.22, -1.66]], mat.rubber, 0.01); ribs(0, 0.98, 0.34, 5, 0.12);
+    both((e) => {
+      panel([[e * 0.26, -1.9], [e * 0.46, -1.82], [e * 0.56, -1.26], [e * 0.39, -1.22]], paint, 0.018);
+      add(plate([[0.5, 0.42], [0.86, 0.5], [0.9, 0.68], [0.62, 0.66]], 0.02), mat.rubber, e * (s.side(0.56, 0.72) + 0.002), 0, 0);
+    });
+    rear([[-0.9, 0.52], [0.9, 0.52], [0.92, 0.66], [-0.92, 0.66]], mat.rubber, 0.006); rear([[-0.9, 0.615], [0.9, 0.615], [0.91, 0.64], [-0.91, 0.64]], tail, 0.014); lamps([[0.66, 0.545], [0.88, 0.545], [0.89, 0.575], [0.69, 0.575]]);
+    rear([[-0.8, 0.17], [0.8, 0.17], [0.7, 0.34], [-0.7, 0.34]], mat.rubber, 0.006); pipes(0.13, 0.43, 0.06); fins(4, 0.1, 0.17);
+  }
   if (k.id === 'tanuki') {
     // Round and soft, with a tall hoop of a wing in the colour of the car, and one fat pipe.
     splitter(1.62, 0.14); sills(mat.trim); grille(0.62, 0.2, 0.37, 2, mat.trim);
@@ -215,6 +234,12 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
     const line = (y, nose, m, half) => { const p = Array.from({ length: 15 }, (_, i) => { const x = (i / 7 - 1) * half; return new THREE.Vector3(x, y - 0.03 * (x / half) ** 2, (nose ? s.nose(x, y) - 0.008 : s.tail(x, y) + 0.008)); }); add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 40, 0.011, 6), m); };
     line(0.56, true, mat.headlight, 0.72); line(0.66, false, tail, 0.82); lid(1.34, 0.2, 0.2, 0.01, f.tail - 0.15, 0.012, 0.1);
     both((e) => add(box(0.02, 0.05, 2.0), mat.carbon, e * (h - 0.02), f.ride + 0.05, 0.02));
+  }
+  moving = turning;
+  if (own === 'lip') lid(h * 1.5, 0.22, 0.42, 0.02, f.tail - 0.17, 0.02, 0.08);
+  if (own === 'track' || own === 'double') {
+    const wide = h * 1.74, on = wing(wide, f.tail - 0.26, s.top(0, 1.55) + 0.32, 0.32, 0.22, mat.carbon, 0.06);
+    if (own === 'double') on(blade(wide, 0.15, 0.6, 0.02, 0.02), mat.accent, 0, 0.105, 0.19);
   }
   // The driver sits in the middle, with both hands on the wheel.
   const seat = s.warp(0, 0.74, -0.34), hy = Math.min(seat.y + 0.2, f.roof - 0.2);

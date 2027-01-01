@@ -20,6 +20,12 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
   drop in while you drive. Its four roads are also race courses for every other way to play.
 - **Cars:** a rally car, a sports car, a muscle car, a turbo coupe, a grand tourer, an all-wheel turbo, two GT racers, a supercar, six hypercars (one of them electric), an extreme track car and a formula racer. All are our own designs. The wing at the back of every car moves: it rises with the speed, and stands up as a brake. Each
   has its own top speed, pull, brakes and grip on tarmac and snow. The computer drives cars of the same league as yours.
+- **Make it yours:** paint, stripes, rims and a wing for every car, kept on your device. Friends see them.
+- **Nitro, stunts and shortcuts:** nitro burns for four seconds and fills again, faster when you slide or jump. Wooden ramps
+  lift you off the ground, and turns, rolls and long jumps give points. The two mountain maps have dirt shortcuts (dashed on the small map).
+- **Moves:** horn, flashing lights, doors that open (when you stand) and a dance. Friends see and hear them.
+- **Music:** four songs the game makes itself while you drive. Nothing is recorded or borrowed.
+- **Scenes:** the camera goes round your car before the start, and the winner gets confetti and a victory spin. Settings can turn them off.
 - **Ways to play:** race, cup over all maps, time trial against the ghost of your best lap, knockout, drift, checkpoint
   rush, and a career with credits, cars and parts. Friends can play race, free drive, knockout, drift and checkpoint rush together.
 - **Weather and time of day:** clear, rain, fog or snow; day, sunset or night. Rain and snow take grip away.
@@ -28,7 +34,7 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
   (Road help, Brake help, Bots).
 - **Handling:** real tires, springs, gears and weight. The first, simpler handling is still there: Settings, or
   `?physics=classic`.
-- **After a race:** a replay with cameras beside the road. Photo mode (P) works any time you race alone.
+- **After a race:** a replay with cameras beside the road; *Save clip* keeps up to 15 seconds of it as a video file. Photo mode (P) works any time you race alone.
 - **Cameras:** behind, far behind, on the bonnet, in the driver's seat (C).
 - **Phones:** slide the left thumb to steer, pedals on the right. `?phone` tries it on a computer.
 
@@ -36,6 +42,9 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 |---|---|
 | Arrows or WASD | gas, brake, steer |
 | Space | handbrake |
+| N or Shift | nitro |
+| G / F / V / T | horn / lights / doors / dance |
+| J | next song |
 | C / R / Esc | camera / start again / menu |
 | B / P | look back / photo mode |
 | M / H | sound / show the picture switches |
