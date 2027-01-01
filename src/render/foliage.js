@@ -11,7 +11,7 @@ const loader = new THREE.TextureLoader(), sharp = phone ? 2 : 8;
 const picture = (file, colour) => loader.loadAsync(`/assets/plants/${file}.webp`).then((t) => { t.flipY = false; t.anisotropy = sharp; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; });
 /** Stands in until a plant has arrived, and draws nothing. */
 const NOTHING = new THREE.BufferGeometry(); NOTHING.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
-const WAITING = new THREE.MeshBasicMaterial();
+const WAITING = new THREE.MeshBasicMaterial({ visible: false, fog: false });
 
 const NOISE = `float dot3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5); }
       float blobs(vec3 p) {
