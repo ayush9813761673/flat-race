@@ -36,6 +36,7 @@
 <link rel="modulepreload" href="/src/render/groundShader.js">
 <link rel="modulepreload" href="/src/render/country.js">
 <link rel="modulepreload" href="/src/render/foliage.js">
+<link rel="modulepreload" href="/src/render/people.js">
 <link rel="modulepreload" href="/src/render/groundStrip.js">
 <link rel="modulepreload" href="/src/render/openGround.js">
 <link rel="modulepreload" href="/src/render/meadow.js">
@@ -52,19 +53,29 @@
 <link rel="modulepreload" href="/src/cars/formula.js">
 <link rel="modulepreload" href="/src/cars/closed.js">
 <link rel="modulepreload" href="/src/cars/models.js">
+<link rel="modulepreload" href="/src/cars/driver.js">
 <link rel="modulepreload" href="/src/cars/cars.js">
 <link rel="modulepreload" href="/src/render/spray.js">
 <link rel="modulepreload" href="/src/render/passes.js">
 <link rel="modulepreload" href="/src/maps/build.js">
 <link rel="modulepreload" href="/src/audio/engine.js">
+<link rel="modulepreload" href="/src/audio/clicks.js">
+<link rel="modulepreload" href="/src/ui/feel.js">
 <link rel="modulepreload" href="/src/audio/voices.js">
 <link rel="modulepreload" href="/src/audio/sound.js">
 <link rel="modulepreload" href="/src/ui/dial.js">
+<link rel="modulepreload" href="/src/render/sparks.js">
+<link rel="modulepreload" href="/src/render/air.js">
+<link rel="modulepreload" href="/src/race/crash.js">
+<link rel="modulepreload" href="/src/physics/slipstream.js">
+<link rel="modulepreload" href="/src/physics/dents.js">
+<link rel="modulepreload" href="/src/cars/damage.js">
 <link rel="modulepreload" href="/src/physics/surface.js">
 <link rel="modulepreload" href="/src/maps/weather.js">
 <link rel="modulepreload" href="/src/render/weather.js">
 <link rel="modulepreload" href="/src/render/ground.js">
 <link rel="modulepreload" href="/src/maps/plants.js">
+<link rel="modulepreload" href="/src/maps/people.js">
 <link rel="modulepreload" href="/src/maps/reach.js">
 <link rel="modulepreload" href="/src/physics/tire.js">
 <link rel="modulepreload" href="/src/physics/drivetrain.js">
@@ -137,9 +148,12 @@
 <link rel="modulepreload" href="/src/render/camera.js">
 <link rel="modulepreload" href="/src/main.js">
 </head>
-<body>
+<body class="title">
+<button id="title" class="loading" type="button"><b>Flat race</b><i></i><span role="status">Getting the track ready&hellip;</span></button>
+<div id="wipe" aria-hidden="true"></div>
+<div id="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <canvas id="plan" aria-hidden="true"></canvas>
-<div id="speed" class="num"><svg id="dial" viewBox="0 0 200 172" aria-hidden="true"><path class="ring"/><path class="red"/><path class="now" pathLength="100"/><g></g></svg><b>0</b><span>km/h</span><i>1</i><em id="tank" aria-label="Nitro"></em></div>
+<div id="speed" class="num"><svg id="dial" viewBox="0 0 200 172" aria-hidden="true"><path class="ring"/><path class="red"/><path class="now" pathLength="100"/><g></g></svg><b>0</b><span>km/h</span><i>1</i><em id="tank" aria-label="Nitro"></em><u id="tow" hidden>Slipstream</u></div>
 <div id="race" class="num"><b></b><span></span><i></i></div>
 <div id="words"></div>
 <div id="count" role="status"></div>
@@ -159,9 +173,11 @@
   <div id="pick">
     <div class="turn"><button type="button" data-mode="-1" aria-label="Previous kind of race">&lsaquo;</button><div aria-live="polite"><b id="modename"></b><small id="modeabout"></small></div><button type="button" data-mode="1" aria-label="Next kind of race">&rsaquo;</button></div>
     <div class="turn" id="place"><button type="button" data-map="-1" aria-label="Previous map">&lsaquo;</button><div aria-live="polite"><b id="mapname"></b><small id="mapabout"></small></div><button type="button" data-map="1" aria-label="Next map">&rsaquo;</button></div>
+    <div id="garage">
     <div class="turn" id="carturn"><button type="button" data-car="-1" aria-label="Previous car">&lsaquo;</button><div aria-live="polite"><b id="carname"></b><small id="carkind"></small></div><button type="button" data-car="1" aria-label="Next car">&rsaquo;</button></div>
     <div id="bars"><div id="b-speed">Top speed<span></span></div><div id="b-pull">Pull<span></span></div><div id="b-grip">Grip on tarmac<span></span></div><div id="b-dirt">Grip on snow<span></span></div></div>
     <button type="button" class="plain" id="paint">Colours, rims and wing</button>
+    </div>
     <div class="choice"><span>Laps</span><div id="laps"></div></div>
     <div class="choice" id="skyrow"><span>Weather</span><div id="weather"></div></div>
     <div class="choice" id="timerow"><span>Time</span><div id="time"></div></div>
@@ -170,7 +186,7 @@
     <div class="row"><button id="go" disabled>Loading&hellip;</button><button id="friends" class="plain" hidden>Race friends</button><button type="button" class="plain" data-settings>Settings</button></div>
     <dl id="keys">
       <dt>&uarr; &darr;</dt><dd>gas, brake</dd><dt>C</dt><dd>camera</dd>
-      <dt>&larr; &rarr;</dt><dd>steer</dd><dt>R</dt><dd>start again</dd>
+      <dt>&larr; &rarr;</dt><dd>steer, next car</dd><dt>R</dt><dd>start again</dd>
       <dt>Space</dt><dd>handbrake</dd><dt>Esc</dt><dd>menu</dd>
       <dt>M</dt><dd>sound</dd><dt>H</dt><dd>picture switches</dd>
       <dt>E Q</dt><dd>gears, if manual</dd><dt>B</dt><dd>look back</dd>
@@ -234,6 +250,6 @@
   </div>
 </div>
 
-<script type="module" src="/src/main.js" onerror="document.getElementById('say').textContent = location.protocol === 'file:' ? 'Start the game with npm start, then open http://localhost:3000.' : 'The game could not be loaded. Check your connection and reload the page.'"></script>
+<script type="module" src="/src/main.js" onerror="document.querySelector('#title span').textContent = location.protocol === 'file:' ? 'Start the game with npm start, then open http://localhost:3000.' : 'The game could not be loaded. Check your connection and reload the page.'"></script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 // The page with the settings: handling, help with driving, gears and units.
 import { $ } from '../env.js';
 import { online, physics, race, saveSettings, settings } from '../state.js';
-import { toGrid } from '../cars/cars.js';
+import { cars, toGrid } from '../cars/cars.js';
+import { repair } from '../cars/damage.js';
+import { dressHands } from '../cars/driver.js';
 import { say } from '../net/cars.js';
 import { view, HOME } from './card.js';
 import { QUALITY, quality, setQuality } from './effects.js';
@@ -19,7 +21,10 @@ const ROWS = [
   ['traction', 'Traction control', ON, 'Keeps the wheels from spinning.'],
   ['stability', 'Stability help', ON, 'Catches the car when it starts to turn round.'],
   ['steering', 'Steering help', ON, 'With road help off: turns the wheels only as far as the tires can use.'],
-  ['music', 'Music', [['off', 'Off'], ['quiet', 'Quiet'], ['loud', 'Loud']], 'Four songs, made by the game. J plays the next one.'],
+  ['damage', 'Damage', ON, 'Crashes leave dents, scratches and cracked glass. The car still drives as before, and is like new in the next race.'],
+  ['hands', 'Hands', [['gloves', 'Gloves'], ['bare', 'Bare']], 'What you see of yourself with the camera inside the car. C changes the camera.'],
+  ['skin', 'Skin', [['light', 'Light'], ['tan', 'Tan'], ['brown', 'Brown'], ['dark', 'Dark']]],
+  ['music', 'Music', [['off', 'Off'], ['quiet', 'Quiet'], ['loud', 'Loud']], 'Seven songs, made by the game. They open up the faster you drive. J plays the next one.'],
   ['scenes', 'Short scenes', ON, 'The camera goes round your car before the start and after the finish.'],
   ['units', 'Speed in', [['km/h', 'km/h'], ['mph', 'mph']]],
   ['shake', 'Camera shakes', ON],
@@ -42,6 +47,8 @@ function change(key, value) {
   else {
     saveSettings({ [key]: value });
     if (key === 'quality') setQuality(value);
+    if (key === 'hands' || key === 'skin') dressHands();
+    if (key === 'damage' && !value) cars.forEach(repair);
     if (key === 'physics') { if (race.state === 'done') race.state = 'ready'; toGrid(); }
   }
   showSettings();
@@ -53,6 +60,6 @@ export function showSettings() {
     for (const b of row.querySelectorAll('button')) { b.setAttribute('aria-pressed', b.value === String(now)); b.disabled = !!r && (key === 'physics' && (r.host !== r.seat || r.state !== 'lobby') || key === 'level' && r.host !== r.seat); }
   }
 }
-export function openSettings() { view('settings', 'Settings'); showSettings(); }
+export function openSettings() { view('settings', 'Every change counts at once.'); showSettings(); }
 for (const b of document.querySelectorAll('[data-settings]')) b.onclick = openSettings;
 $('back').onclick = () => { if (online.room) view('lobby', 'Send this code or the link to your friends.'); else view('home', HOME); };

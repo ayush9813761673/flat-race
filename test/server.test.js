@@ -301,6 +301,21 @@ test('drift: points are passed on, but only your own and only real numbers', asy
   assert.equal((await a.next((m) => m.t === 'done')).score, 2000);
 });
 
+test('a dent in a car reaches friends, if it is real and the car is yours to speak for', async (t) => {
+  const { a, b } = await racing(t, 'drift', 5), dent = [0.8, 0.5, -1.9, 0, 0.1, 1, 14.5];
+  b.say({ t: 'hit', seat: 0, h: dent });                             // not their car
+  b.say({ t: 'hit', seat: 1, h: dent.slice(1) });
+  b.say({ t: 'hit', seat: 1, h: [...dent.slice(0, 6), 900] });
+  b.say({ t: 'hit', seat: 1, h: [99, ...dent.slice(1)] });
+  b.say({ t: 'hit', seat: 1, h: dent.map(String) });
+  b.say({ t: 'mend', seat: 1 });                                     // only in free drive
+  b.say({ t: 'hit', seat: 1, h: dent });
+  assert.deepEqual(await a.next((m) => m.t === 'hit' || m.t === 'mend'), { t: 'hit', seat: 1, h: dent });
+  for (let i = 0; i < 90; i++) b.say({ t: 'hit', seat: 1, h: dent });
+  await quiet();
+  assert.ok(a.got.filter((m) => m.t === 'hit').length < 61, 'nobody can flood the room');
+});
+
 test('checkpoint rush: nobody gets further than a car can drive', async (t) => {
   const { a, b, room } = await racing(t, 'rush', 50);
   b.say({ t: 'done', seat: 1, time: 50, score: 90_000 });

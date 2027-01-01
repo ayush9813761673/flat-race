@@ -18,7 +18,7 @@ const _eye = new THREE.Vector3();
 function setLens(fov, aside) {
   if (camera.aspect < 1.2) fov = min(80, 2 * Math.atan(Math.tan(fov * PI / 360) * 1.2 / camera.aspect) * 180 / PI);
   const box = aside && !$('card').hidden ? $('card').getBoundingClientRect() : null, tall = innerWidth < 620;
-  const x = box && !tall ? -Math.round((box.right + 10) / 2) : 0, y = box && tall ? Math.round((innerHeight - box.top) / 2) : 0, key = fov + x * 1e3 + y * 1e7;
+  const x = box && !tall ? -Math.round((box.right + 10) / 2) : 0, y = box && tall ? Math.round((innerHeight - box.top) / 2) : box && !$('pick').hidden && innerWidth > 999 && innerHeight > 599 ? Math.round(innerHeight * 0.07) : 0, key = fov + x * 1e3 + y * 1e7;
   if (abs(cam_.wide - key) < 1e-3) return;
   cam_.wide = key;
   camera.fov = fov;
@@ -41,7 +41,8 @@ export function follow(dt) {
   if (race.state === 'ready') {
     // In the menu the camera walks around your car.
     cam.walk = (cam.walk ?? 0) + dt;
-    const a = r.a + 0.62 + 0.75 * sin(cam.walk * 0.16), far_ = innerWidth < 620 ? 7.6 : 6.4;
+    cam.swish = (cam.swish ?? 0) * exp(-4.5 * dt);
+    const a = r.a + 0.62 + 0.75 * sin(cam.walk * 0.16) - 1.5 * cam.swish, far_ = (innerWidth < 620 ? 7.6 : 6.4) + 2.2 * cam.swish;
     cam.yaw = a + PI;
     camera.position.set(p.x + sin(a) * far_, p.y + 1.55, p.z - cos(a) * far_);
     camera.lookAt(p.x, p.y + 0.62, p.z);

@@ -4,6 +4,8 @@ import { lookOf, online, race, picked, settings } from '../state.js';
 import { setMe, cars, toGrid, me } from '../cars/cars.js';
 import { endFor, endMode, lineUp, setMap, start } from '../race/rules.js';
 import { say, mine } from './cars.js';
+import { crash } from '../race/crash.js';
+import { repair } from '../cars/damage.js';
 import { view, HOME } from '../ui/card.js';
 import { showLobby } from '../ui/friends.js';
 import { showPick } from '../ui/menu.js';
@@ -79,6 +81,8 @@ function hear(m) {
     const c = cars[seat];
     if (!mine(c)) c.far = { d, s, psi, u, w, steer, lift, does, age: 0 };
   }
+  if (m.t === 'hit' && race.state !== 'ready' && !mine(cars[m.seat]) && !cars[m.seat].out) crash(cars[m.seat], m.h);
+  if (m.t === 'mend') repair(cars[m.seat]);
   if (m.t === 'chat') hearChat(m);
   if (m.t === 'slow') tellRoom('Slow down a little.');
   if (m.t === 'voice') { const p = online.room?.players.find((o) => o.seat === m.seat); if (p) p.voice = m.voice; matchVoices(); }

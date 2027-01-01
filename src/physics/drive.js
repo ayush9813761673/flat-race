@@ -7,14 +7,19 @@ import { drive } from './classic.js';
 import { bump } from './bump.js';
 import { hitAll, moveCar, read, simOf } from './world.js';
 import { stepBody, ASSISTS, rescue } from './body.js';
+import { follow } from './slipstream.js';
 import { cruise, roamMove } from './roam.js';
 import { path } from '../maps/course.js';
 
 const LOOSE = { ...ASSISTS, road: false, traction: false, stability: false, steering: false };
+/** The body feels the slipstream. Easy computer cars make less of it. */
+const simTow = (c, share) => { if (c.sim) c.sim.tow = c.tow * share; };
 /** `own`: what the player does, or null when the computer drives. */
 export function moveOne(c, own, dt) {
   // How strong the computer cars are is the choice of whoever computes them. Your own car, after the finish, just drives on.
   const level = c === me ? undefined : LEVELS[settings.level];
+  follow(c, racers(), dt);
+  simTow(c, c === me ? 1 : LEVELS[settings.level].tow);
   const show = !own && c === me && race.state === 'done' ? spinInput(dt) : null;
   if (show) { c.sim.assist = LOOSE; stepBody(c.sim, show, dt); return read(c); }
   if (physics() === 'classic') return drive(c, own ?? pilotClassic(c, racers(), me, level), dt);

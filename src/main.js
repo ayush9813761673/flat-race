@@ -29,6 +29,7 @@ import { view, HOME } from './ui/card.js';
 import { findServer } from './net/room.js';
 import { pick, showPick } from './ui/menu.js';
 import { drawPlan, show } from './ui/hud.js';
+import { openTitle } from './ui/feel.js';
 import { measuring, countPicture } from './ui/stats.js';
 import { photo, photoCamera } from './modes/photo.js';
 import * as modes from './modes/index.js';
@@ -50,19 +51,18 @@ view('home', HOME);
 
 $('go').disabled = false;
 showPick();
-let paused = false, last = performance.now(), slow = 0, seen = 0, late = 0, pauses = 0;
-/** When pictures come slower than about 45 a second: first fewer points, then the two dearest steps go off, one at a time. */
+openTitle();
+let paused = false, last = performance.now(), slow = 0, seen = 0, pauses = 0;
+/** When pictures come slower than about 45 a second: fewer points, and less detail far away. The effects themselves stay on. */
 function keepUp(dt) {
   if (dt >= 0.12) { if (++pauses < 4) return; } else pauses = 0;       // one is a pause, several in a row are a slow picture
   slow += dt;
   if (++seen < 60 && slow < 1.2) return;     // very slow: do not wait for 60 pictures
   const each = slow / seen, behind = each > 0.022;
   slow = seen = 0;
-  if (!behind) late = 0;
-  else if (settings.quality === 'ultra') return;      // asked for everything
-  else if (sharp > 0.9 && reach.near > 40) { reach.near *= 0.6; reach.grass *= 0.6; setSharp(max(0.9, sharp * clamp(sqrt(0.017 / each), 0.55, 0.9))); }
-  else if (sharp > 0.6) { setSharp(max(0.6, sharp * clamp(sqrt(0.017 / each), 0.6, 0.9))); }
-  else if (++late % 2 === 0) { const w = ['Volumetric light', 'Ambient occlusion', 'Planar reflection', 'Motion blur'].map((n) => WORDS.find((x) => x.name === n)).find((x) => x.on && !x.picked); if (w) setWord(w, false); }
+  if (!behind || quality.now === 'ultra') return;      // ultra: asked for everything
+  if (sharp > 0.9 && reach.near > 40) { reach.near *= 0.6; reach.grass *= 0.6; setSharp(max(0.9, sharp * clamp(sqrt(0.017 / each), 0.55, 0.9))); }
+  else if (sharp > 0.6) setSharp(max(0.6, sharp * clamp(sqrt(0.017 / each), 0.6, 0.9)));
 }
 renderer.setAnimationLoop((now) => {
   const dt = clamp((now - last) / 1000, 0, 0.25);

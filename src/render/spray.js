@@ -78,6 +78,17 @@ export function throwSnow(c, dt) {
     f[i + 10] = kind; f[i + 11] = rnd();
   }
 }
+/** Steam from a broken radiator: soft clouds that rise from the front and stay behind. */
+export function letSteam(c, dt) {
+  if (!spray.on || dt <= 0 || c.out || c.gone || !c.root.visible || abs(apart(c.s, me.s)) > 120) return;
+  c.puff = (c.puff ?? 0) + dt * (phone ? 14 : 26) * c.steam;
+  const a = road(c.s).a + c.psi, f = spray.all, rnd = Math.random;
+  for (; c.puff > 1; c.puff--) {
+    const i = spray.next * F; spray.next = (spray.next + 1) % FLAKES;
+    c.root.localToWorld(_spot.set((rnd() - 0.5) * 0.9, 0.75, -(c.spec.form?.nose ?? 2.2) + 0.5));
+    f.set([_spot.x, _spot.y, _spot.z, sin(a) * c.u * 0.9 + rnd() - 0.5, 1 + rnd() * 1.2, -cos(a) * c.u * 0.9 + rnd() - 0.5, spray.time - rnd() * dt, 0.9 + rnd() * 1.1, 0.3 + rnd() * 0.3, 0.3 * c.steam + 0.1, 0, rnd()], i);
+  }
+}
 /** Works out where every flake is now and hands them over from far to near. */
 export function showSnow() {
   const { all: f, key, first, time, mesh } = spray, to = mesh.instanceMatrix.array, e = camera.matrixWorldInverse.elements;

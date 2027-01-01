@@ -6,7 +6,7 @@ import { NAMES, shapeOf } from './shapes.js';
 import { bar, blade, both, box, loft, patch, plate, tube } from './kit.js';
 
 /** Adds the parts of one car. `near` and `far` are groups: far is a lighter copy for cars that are a long way off. */
-export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving: turning, pipes: ends, look }) {
+export function buildClosed(k, near, far, { paint, disc, tail, add, moving: turning, pipes: ends, look }) {
   // With a wing the player picked, the one the car was made with is left out.
   const own = look?.wing, nothing = () => {};
   let moving = own ? () => [nothing, nothing] : turning;
@@ -16,7 +16,7 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
   for (const name of NAMES) for (const [group, set, far_] of [[near, s.near, false], [far, s.far, true]]) {
     if (far_ && (name === 'cabin' || name === 'seats' || name === 'mirror')) continue;
     const m = new THREE.Mesh(set[name], far_ && name === 'glass' ? mat.glass : looks[name]);
-    m.userData.shared = true; m.userData.room = ['seats', 'cabin', 'dark'].includes(name);
+    m.userData.shared = true; m.userData.room = ['seats', 'cabin', 'dark'].includes(name); m.userData.stays = name === 'seats' || name === 'cabin';
     m.castShadow = ['paint', 'second', 'roof', 'dark'].includes(name) || far_ && name === 'glass';
     m.receiveShadow = name !== 'glass';
     group.add(m);
@@ -241,10 +241,7 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
     const wide = h * 1.74, on = wing(wide, f.tail - 0.26, s.top(0, 1.55) + 0.32, 0.32, 0.22, mat.carbon, 0.06);
     if (own === 'double') on(blade(wide, 0.15, 0.6, 0.02, 0.02), mat.accent, 0, 0.105, 0.19);
   }
-  // The driver sits in the middle, with both hands on the wheel.
+  // The driver (driver.js) sits in the middle, with both hands on the wheel.
   const seat = s.warp(0, 0.74, -0.34), hy = Math.min(seat.y + 0.2, f.roof - 0.2);
-  hide(new THREE.SphereGeometry(0.135, 20, 14).scale(1, 1.06, 1.12), mat.helmet, 0, hy, seat.z);
-  hide(new THREE.SphereGeometry(0.138, 20, 8, PI * 1.14, PI * 0.72, PI * 0.38, PI * 0.2).scale(1, 1.06, 1.12), mat.visor, 0, hy, seat.z);
-  hide(loft([[-0.12, 0, 0, 0.17, 0.2], [0.02, 0, 0, 0.23, 0.24], [0.14, 0, 0.02, 0.2, 0.22]], 18, 3).translate(0, hy - 0.38, seat.z + 0.05), mat.suit);
-  return { part, eye: [0, hy + 0.01, seat.z - 0.02], hands: s.warp(0, 0.66, -0.93) };
+  return { part, head: [0, hy, seat.z], eye: [0, hy + 0.01, seat.z - 0.02], hands: s.warp(0, 0.66, -0.93) };
 }

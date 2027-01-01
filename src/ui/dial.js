@@ -3,6 +3,7 @@ import { clamp, cos, PI, sin } from '../util/math.js';
 import { $ } from '../env.js';
 import { race, settings, inUnits } from '../state.js';
 import { me } from '../cars/cars.js';
+import { again } from './feel.js';
 import { TUNING } from '../physics/tuning/index.js';
 
 const FROM = -215, TO = 35, R = 84, X = 100, Y = 96;       // degrees, 0 is to the right
@@ -23,11 +24,15 @@ export function showDial() {
   const full = me.sim ? me.sim.tank.toFixed(2) : '0';
   if (last.tank !== full) $('tank').style.setProperty('--n', last.tank = full);
   $('tank').classList.toggle('on', !!me.sim?.nitro); $('tank').hidden = !me.sim;
+  const tow = race.state === 'go' ? Math.round((me.tow ?? 0) * 20) / 20 : 0;
+  if (last.tow !== tow) { last.tow = tow; $('tow').hidden = tow < 0.1; $('tow').style.setProperty('--n', tow); }
   if (car !== me.spec.id) draw(me.spec.id);
   const { rpm, gear: now_ } = me.ear, turning = race.state === 'count' ? rpm + (me.rev ?? 0) * 3800 * !TUNING[car].engine.electric : rpm, k = clamp(turning / top, 0, 1);
   put(number, 'v', String(Math.round(inUnits(Math.abs(me.u)))));
   put(unit, 'u', settings.units);
+  const was = last.g;
   put(gear, 'g', now_ < 0 ? 'R' : TUNING[car].engine.electric ? 'D' : String(now_));
+  if (was !== last.g) again($('speed'), 'turned');
   const dash = `${(k * 100).toFixed(1)} 200`;
   if (last.dash !== dash) now.style.strokeDasharray = last.dash = dash;
   const late = turning > TUNING[car].engine.redline * 0.93;

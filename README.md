@@ -24,7 +24,10 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 - **Nitro, stunts and shortcuts:** nitro burns for four seconds and fills again, faster when you slide or jump. Wooden ramps
   lift you off the ground, and turns, rolls and long jumps give points. The two mountain maps have dirt shortcuts (dashed on the small map).
 - **Moves:** horn, flashing lights, doors that open (when you stand) and a dance. Friends see and hear them.
-- **Music:** four songs the game makes itself while you drive. Nothing is recorded or borrowed.
+- **Slipstream:** close behind another car you go faster. The bar over the dial shows how much it pulls.
+- **Damage:** crashes leave dents, scratches, cracked glass and sparks, and friends see them too. The car drives as before, and is like new in the next race. Settings can turn it off.
+- **You at the wheel:** the camera inside the car shows your hands at work, in gloves or bare, in four skin colours (Settings, Hands and Skin).
+- **Music:** seven songs the game makes itself while you drive. They open up the faster you go. Nothing is recorded or borrowed.
 - **Scenes:** the camera goes round your car before the start, and the winner gets confetti and a victory spin. Settings can turn them off.
 - **Ways to play:** race, cup over all maps, time trial against the ghost of your best lap, knockout, drift, checkpoint
   rush, and a career with credits, cars and parts. Friends can play race, free drive, knockout, drift and checkpoint rush together.
@@ -45,6 +48,7 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 | N or Shift | nitro |
 | G / F / V / T | horn / lights / doors / dance |
 | J | next song |
+| &larr; &rarr; in the menu | next car |
 | C / R / Esc | camera / start again / menu |
 | B / P | look back / photo mode |
 | M / H | sound / show the picture switches |
@@ -78,15 +82,15 @@ positions and times, so this is made for friends, not for prizes.
 
 The game starts with the best picture (Ultra). If it runs slowly, it takes some of it away by itself; what you pick in Settings stays as you picked it.
 
-Twelve steps make the picture, plus fresh tire marks from every car. Each has a switch in the panel (keys 1 to 9, the
-rest by click; 0 switches all of them). On a slow computer the game first draws fewer points and then switches off the
+Twelve steps make the picture, plus fresh tire marks from every car. All of them are on from the start. Each has a switch
+in the list that H opens; while it is open the keys 1 to 9 work too, and 0 switches all of them. On a slow computer the game first draws fewer points and then switches off the
 dearest steps.
 
 The skies are photographs from [Poly Haven](https://polyhaven.com) (CC0), loaded from their server: Belfast Sunset,
 Kloofendal 43d Clear, Kloofendal 48d Partly Cloudy, Qwantani Night, Autumn Field and Qwantani Dusk 2 (all Pure Sky).
 Without them, painted skies stand in.
 
-The mountains were worn down by computed rain (`tools/mountains.mjs`); trees, grass and rocks are light copies of scanned ones. All of it is listed in [CREDITS.md](CREDITS.md).
+The mountains were worn down by computed rain (`tools/mountains.mjs`); trees, grass and rocks are light copies of scanned ones. The people beside the road and the driver were made with the scripts in `tools/people`. All of it is listed in [CREDITS.md](CREDITS.md).
 
 ### Chat and voice
 

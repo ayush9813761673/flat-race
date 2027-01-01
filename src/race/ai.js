@@ -17,12 +17,12 @@ function laneOf(c, far, all) {
 }
 /**
  * How strong the computer cars are. pace: share of their speed in bends, for the slower and the fast cars.
- * power: the most gas they give. catchUp: how much they speed up when behind you. wait: how far they slow down when ahead.
+ * power: the most gas they give. tow: how much a slipstream helps them. catchUp: how much they speed up when behind you. wait: how far they slow down when ahead.
  */
 export const LEVELS = {
-  easy: { pace: [0.84, 0.81], power: 0.8, catchUp: 1, wait: 0.72 },
-  normal: { pace: [0.95, 0.92], power: 0.93, catchUp: 1.02, wait: 0.86 },
-  hard: { pace: [1, 1], power: 1, catchUp: 1.07, wait: 0.86 },
+  easy: { pace: [0.84, 0.81], power: 0.8, catchUp: 1, wait: 0.72, tow: 0.3 },
+  normal: { pace: [0.95, 0.92], power: 0.93, catchUp: 1.02, wait: 0.86, tow: 0.7 },
+  hard: { pace: [1, 1], power: 1, catchUp: 1.07, wait: 0.86, tow: 1 },
 };
 const paceOf = (c, level) => level.pace[c.spec.level > 1 ? 1 : 0];
 const nearPlayer = (c, you, level) => you && c !== you && !you.out ? clamp(1 - (c.s - you.s - 15) * 0.0012, level.wait, level.catchUp) : 1;       // stay near the player

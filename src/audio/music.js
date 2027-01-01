@@ -1,46 +1,71 @@
 // Music, made in code while you drive: drums, a bass, chords and a melody. Nothing is recorded and nothing is borrowed.
-import { clamp, dice, floor } from '../util/math.js';
+import { clamp, dice, floor, min } from '../util/math.js';
 import { race, settings, store } from '../state.js';
+import { me } from '../cars/cars.js';
 import { sound } from './sound.js';
 import { SONGS } from './songs.js';
 
 const TRIAD = { min: [0, 3, 7], maj: [0, 4, 7] }, SCALE = [0, 3, 5, 7, 10], HUM = [0, 2, 4, 7, 9], hz = (n) => 440 * 2 ** ((n - 69) / 12);
-const VOLUME = { off: 0, quiet: 0.16, loud: 0.36 };
+const VOLUME = { off: 0, quiet: 0.17, loud: 0.4 };
+/** After so many bars comes the next song. */
+const LONG = 64;
 
 /** A player of songs for one audio context. `noise` is a buffer of hiss. */
 export function band(x, out, noise) {
   const level = (v, to) => { const g = x.createGain(); g.gain.value = v; g.connect(to); return g; };
-  const all = level(1, out), duck = level(1, all), echo = x.createDelay(1), back = level(0.34, echo), wet = level(0.3, all); echo.connect(back); echo.connect(wet);
-  const note = (type, f, at, long, loud, to, cut = 0, q = 0.7, bend = 1) => {
+  const side = (v, to) => { const p = x.createStereoPanner(); p.pan.value = v; p.connect(to); return p; };
+  // The lid opens the faster you are: in the menu the music plays as if from the next room.
+  const lid = x.createBiquadFilter(); lid.type = 'lowpass'; lid.frequency.value = 9000; lid.Q.value = 0.5; lid.connect(out);
+  const all = level(1, lid), duck = level(1, all), echo = x.createDelay(1), back = level(0.38, echo), wet = level(0.3, all), left = side(-0.55, all), right = side(0.55, all); echo.connect(back); echo.connect(wet);
+  // A hall around pads, claps and melody.
+  const hall = x.createConvolver(), n_ = x.sampleRate * 1.9 | 0, tail = x.createBuffer(2, n_, x.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = tail.getChannelData(c); let low = 0; for (let i = 0; i < n_; i++) { low += (Math.random() * 2 - 1 - low) * (0.75 - 0.6 * i / n_); d[i] = low * (1 - i / n_) ** 3; } }
+  hall.buffer = tail; hall.connect(level(0.34, all));
+  const note = (type, f, at, long, loud, to, { cut = 0, q = 0.7, bend = 1, hold = 0, off = 0 } = {}) => {
     const o = x.createOscillator(), g = x.createGain();
-    o.type = type; o.frequency.setValueAtTime(f * bend, at); if (bend !== 1) o.frequency.exponentialRampToValueAtTime(f, at + 0.05);
-    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(loud, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0008, at + long);
+    o.type = type; o.detune.value = off; o.frequency.setValueAtTime(f * bend, at); if (bend !== 1) o.frequency.exponentialRampToValueAtTime(f, at + 0.05);
+    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(loud, at + 0.006); if (hold) g.gain.setValueAtTime(loud, at + hold); g.gain.exponentialRampToValueAtTime(0.0008, at + long);
     if (cut) { const b = x.createBiquadFilter(); b.type = 'lowpass'; b.Q.value = q; b.frequency.setValueAtTime(cut, at); b.frequency.exponentialRampToValueAtTime(Math.max(cut * 0.25, 90), at + long); o.connect(b); b.connect(g); } else o.connect(g);
     for (const t of [to].flat()) g.connect(t);
     o.start(at); o.stop(at + long + 0.02);
   };
-  const hiss = (type, f, at, long, loud) => { const n = x.createBufferSource(), b = x.createBiquadFilter(), g = x.createGain(); n.buffer = noise; b.type = type; b.frequency.value = f; g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.0008, at + long); n.connect(b); b.connect(g); g.connect(all); n.start(at, (at * 7.3) % 1); n.stop(at + long + 0.02); };
-  const pad = (f, at, long) => { for (const k of [0.996, 1.004]) { const o = x.createOscillator(), b = x.createBiquadFilter(), g = x.createGain(); o.type = 'sawtooth'; o.frequency.value = f * k; b.type = 'lowpass'; b.frequency.setValueAtTime(500, at); b.frequency.linearRampToValueAtTime(1500, at + long * 0.6); b.frequency.linearRampToValueAtTime(600, at + long); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.034, at + 0.12); g.gain.setValueAtTime(0.034, at + long * 0.85); g.gain.linearRampToValueAtTime(0.0001, at + long + 0.08); o.connect(b); b.connect(g); g.connect(duck); o.start(at); o.stop(at + long + 0.1); } };
+  const hiss = (type, f, at, long, loud, to = all, rise = 0) => {
+    const n = x.createBufferSource(), b = x.createBiquadFilter(), g = x.createGain(); n.buffer = noise; n.loop = true; b.type = type; b.frequency.setValueAtTime(f, at);
+    if (rise) { b.frequency.exponentialRampToValueAtTime(f * rise, at + long); g.gain.setValueAtTime(0.0008, at); g.gain.exponentialRampToValueAtTime(loud, at + long * 0.96); g.gain.linearRampToValueAtTime(0, at + long); }
+    else { g.gain.setValueAtTime(loud, at); g.gain.exponentialRampToValueAtTime(0.0008, at + long); }
+    n.connect(b); b.connect(g); for (const t of [to].flat()) g.connect(t); n.start(at, (at * 7.3) % 1); n.stop(at + long + 0.02);
+  };
+  const pad = (f, at, long, loud) => { for (const k of [0.995, 1.005]) { const o = x.createOscillator(), b = x.createBiquadFilter(), g = x.createGain(); o.type = 'sawtooth'; o.frequency.value = f * k; b.type = 'lowpass'; b.frequency.setValueAtTime(600, at); b.frequency.linearRampToValueAtTime(2100, at + long * 0.6); b.frequency.linearRampToValueAtTime(700, at + long); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(loud, at + 0.12); g.gain.setValueAtTime(loud, at + long * 0.85); g.gain.linearRampToValueAtTime(0.0001, at + long + 0.08); o.connect(b); b.connect(g); g.connect(duck); g.connect(hall); o.start(at); o.stop(at + long + 0.1); } };
   const has = (line, i) => ({ x: 1, o: 0.4 }[line[i]] ?? 0);
-  /** One sixteenth of a bar. `calm`: no drums, for the menu. */
+  /** One sixteenth of a bar. `calm`: a soft beat, for the menu. */
   const step = (song, n, at, calm) => {
     const long = 60 / song.bpm / 4, i = n % 16, bar = floor(n / 16), part = floor(bar / 8) % 4, [up, kind] = song.chords[bar % song.chords.length], root = song.root + up;
     // Four parts of eight bars: it builds up, goes all out, takes a breath, and goes all out again.
-    const drums = !calm && part !== 2 || !calm && bar % 8 > 5, full = !calm && (part === 1 || part === 3), fill = bar % 8 === 7 && i > 11;
-    if (i === 0) { echo.delayTime.setValueAtTime(long * 3, at); for (const k of TRIAD[kind]) pad(hz(root + 12 + k), at, long * 16); }
-    if (drums && has(song.kick, i)) { note('sine', 46, at, 0.3, 0.85, all, 0, 0, 3.4); duck.gain.cancelScheduledValues(at); duck.gain.setValueAtTime(0.35, at); duck.gain.linearRampToValueAtTime(1, at + long * 3); }
-    const clap = has(song.snare, i) || fill && 0.5; if (drums && clap) { hiss('bandpass', 1900, at, 0.16, 0.36 * clap); note('triangle', 185, at, 0.09, 0.22 * clap, all); }
-    if (!calm && has(song.hat, i) && (drums || part === 2)) hiss('highpass', 8200, at, i % 4 === 2 ? 0.09 : 0.035, 0.1);
-    if (!calm && part !== 2 && has(song.bass, i)) note('sawtooth', hz(root - 12 + (i === 14 ? 12 : 0)), at, long * 1.7, 0.24, duck, 620, 4);
+    const last = bar % 8 === 7, next = (part + 1) % 4, drums = !calm && part !== 2 || !calm && bar % 8 > 5, full = !calm && (part === 1 || part === 3), fill = last && i > 11;
+    if (i === 0) { echo.delayTime.setValueAtTime(long * 3, at); for (const k of TRIAD[kind]) pad(hz(root + 12 + k), at, long * 16, full ? 0.03 : 0.036); }
+    if (!calm && bar % 8 === 0 && i === 0 && (full || n === 0)) { hiss('highpass', 5200, at, 1.7, 0.2, [all, hall]); note('sine', 38, at, 0.9, 0.6, all, { bend: 2.6 }); }      // a cymbal where a part begins
+    if (!calm && last && i === 0 && (next === 1 || next === 3)) hiss('bandpass', 420, at, long * 16, 0.16, [all, hall], 14);                                                    // and a wind before it
+    if (drums && has(song.kick, i) && !(fill && full)) { note('sine', 47, at, 0.32, 0.95, all, { bend: 3.6 }); hiss('highpass', 3200, at, 0.012, 0.3); duck.gain.cancelScheduledValues(at); duck.gain.setValueAtTime(0.28, at); duck.gain.linearRampToValueAtTime(1, at + long * 3); }
+    if (calm && i % 8 === 0) note('sine', 46, at, 0.26, 0.42, all, { bend: 2.6 });
+    const clap = has(song.snare, i) || fill && 0.4 + (i - 12) * 0.16; if (drums && clap) { hiss('bandpass', 1900, at, 0.17, 0.4 * clap, [all, hall]); note('triangle', 190, at, 0.1, 0.3 * clap, all, { bend: 1.5 }); }
+    if (fill && full) note('sine', [180, 150, 120, 90][i - 12], at, 0.22, 0.5, [all, hall], { bend: 1.6 });
+    if (has(song.hat, i) && (drums || part === 2 || calm)) hiss('highpass', 8200, at, i % 4 === 2 ? 0.1 : 0.035, calm ? 0.035 : 0.11, i % 4 === 2 ? right : left);
+    if (!calm && full && i % 2) hiss('highpass', 10500, at, 0.02, 0.05, right);
+    if (part !== 2 && has(song.bass, i)) { const f = hz(root - 12 + (i === 14 && !calm ? 12 : 0)), loud = calm ? 0.1 : 0.25; note('sawtooth', f, at, long * 1.7, loud, duck, { cut: calm ? 320 : full ? 950 : 620, q: 5 }); note('sine', f > 52 ? f / 2 : f, at, long * 1.8, loud * 1.25, duck); }
+    // Small notes that run up and down the chord.
+    if (song.run && (full || calm) && (i % (calm ? 4 : 2)) === 0) { const t = TRIAD[kind], j = (floor(i / 2) + bar) % 6, k = j < 3 ? t[j] : t[5 - j] + 12; note(song.run, hz(root + 24 + k), at, long * 1.5, calm ? 0.02 : 0.034, [i % 4 ? left : right, echo], { cut: 3800, q: 3 }); }
     // The melody comes back every two bars, so that one can hum along.
     const luck = dice(song.seed * 1000 + (bar % 2) * 16 + i), plays = luck() < (calm ? song.lead * 0.45 : song.lead) * (i % 2 ? 0.6 : 1.2), tones = kind === 'maj' && song.chords[0][1] === 'maj' ? HUM : SCALE, k = tones[floor(luck() * 5)] + (luck() > 0.72 ? 12 : 0);
     if (plays && (full || calm || part === 2)) {
-      const f = hz(song.root + 24 + k), loud = calm ? 0.05 : 0.075, to = [all, echo];
-      if (song.wave === 'bell') { note('square', f * 1.0, at, 0.16, loud * 0.8, to, 3200); note('square', f * 1.48, at, 0.12, loud * 0.5, to, 3600); } else note(song.wave, f, at, long * 2.2, loud, to, song.wave === 'triangle' ? 0 : 2600, 2);
+      const f = hz(song.root + 24 + k), loud = calm ? 0.045 : 0.07, to = [all, echo, hall];
+      if (song.wave === 'bell') { note('square', f, at, 0.16, loud * 0.8, to, { cut: 3200 }); note('square', f * 1.48, at, 0.12, loud * 0.5, to, { cut: 3600 }); }
+      else for (const off of full ? [-9, 9] : [0]) note(song.wave, f, at, long * 2.4, full ? loud * 0.7 : loud, to, { cut: song.wave === 'triangle' ? 0 : 3000, q: 2, hold: long, off });
     }
     return long;
   };
-  return { step, all };
+  /** How wide the lid is open, 0 to 1. */
+  const heat = (v, t) => lid.frequency.setTargetAtTime(900 * 20 ** clamp(v, 0, 1), t, 0.35);
+  return { step, heat, all };
 }
 
 const now = { n: 0, at: 0, song: null, player: null, volume: null };
@@ -53,11 +78,18 @@ export function nextSong() { store.set('song', (SONGS.indexOf(pickSong()) + 1) %
 export function playMusic() {
   const x = sound.ctx;
   if (!x || x.state !== 'running') return;
-  if (!now.player) { now.volume = x.createGain(); now.volume.gain.value = 0; now.volume.connect(x.destination); now.player = band(x, now.volume, sound.noise); sound.music = now.volume; }
-  const loud = sound.on && !document.hidden ? VOLUME[settings.music] ?? 0 : 0, t = x.currentTime;
-  now.volume.gain.setTargetAtTime(loud, t, 0.15);
+  if (!now.player) {
+    now.volume = x.createGain(); now.volume.gain.value = 0;
+    const soft = x.createDynamicsCompressor(); soft.threshold.value = -16; soft.ratio.value = 5; soft.attack.value = 0.005; soft.release.value = 0.18; soft.connect(now.volume); now.volume.connect(x.destination);
+    now.player = band(x, soft, sound.noise); sound.music = now.volume;
+  }
+  const loud = sound.on && !document.hidden ? VOLUME[settings.music] ?? 0 : 0, t = x.currentTime, calm = race.state === 'ready' || race.state === 'done';
+  now.volume.gain.setTargetAtTime(loud * (calm ? 0.8 : 1), t, 0.15);
   if (!loud) { now.at = 0; return; }
+  now.player.heat(calm ? 0.62 : race.state === 'count' ? 0.45 : me.sim?.nitro ? 1 : 0.66 + 0.3 * min(Math.abs(me.u) / 65, 1), t);
   if (now.at < t - 0.05) now.at = t + 0.06;                   // after a pause
-  const calm = race.state === 'ready' || race.state === 'done';
+  if (now.calm && !calm) now.n = 0;                           // a race begins with the song
+  now.calm = calm;
+  if (now.n >= LONG * 16) nextSong(), now.at = t + 0.06;
   while (now.at < t + 0.25) now.at += now.player.step(pickSong(), now.n++, now.at, calm);
 }

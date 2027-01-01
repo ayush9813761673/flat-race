@@ -217,7 +217,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const goal = (room) => endless(room) ? 1e5 : FINISH[room.map] ?? MAPS[room.map] * room.laps;
   const possible = (room, s) => s <= Math.max(0, Date.now() - room.goAt + 500) / 1000 * TOP_SPEED;
 
-  const chatOne = limiter(6, 6000), linkOne = limiter(120, 10_000), voiceOne = limiter(10, 10_000);
+  const chatOne = limiter(6, 6000), linkOne = limiter(120, 10_000), voiceOne = limiter(10, 10_000), hitOne = limiter(60, 10_000);
   const text = (v, most) => typeof v === 'string' && v.length <= most;
   const talk = {
     /** A line of text for everybody in the room. Nothing is kept. */
@@ -292,6 +292,13 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       for (const c of good) p.room.last.set(c[0], c[2]);
       if (good.length) all(p.room, { t: 'cars', c: good }, p);
     },
+    /** A dent in a car: [x, y, z, nx, ny, nz, how hard], on the model of the car. Everybody sees it. */
+    hit(p, m) {
+      if (p.room?.state !== 'race' || !drives(p, m.seat) || !Array.isArray(m.h) || m.h.length !== 7 || !m.h.every((v, i) => inside(v, i < 6 ? i < 3 ? -4 : -1.01 : 0, i < 6 ? i < 3 ? 4 : 1.01 : 60)) || !hitOne(p.id)) return;
+      all(p.room, { t: 'hit', seat: m.seat, h: m.h }, p);
+    },
+    /** In free drive a car can be repaired on the way. */
+    mend(p, m) { if (p.room?.state === 'race' && free(p.room) && m.seat === p.seat && p.room.racing.has(p.seat) && hitOne(p.id)) all(p.room, { t: 'mend', seat: p.seat }, p); },
     /** Drift: how many points somebody has so far. */
     score(p, m) {
       const room = p.room;

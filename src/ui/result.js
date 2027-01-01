@@ -15,6 +15,7 @@ export function showResult() {
   $('places').replaceChildren(...list.map((c) => {
     const li = document.createElement('li'), note = document.createElement('span');
     li.style.setProperty('--c', c.grid.color);
+    if (c === me) li.className = 'me';
     li.append(`${c === me ? 'You' : c.spec.name}`);
     note.textContent = cup ? `${cup.points[seatOf(c)]} points` : mode().note?.(c) ?? (c.done ? clockText(c.done) : 'on the road');
     li.append(note);

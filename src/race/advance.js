@@ -4,6 +4,7 @@ import { camera } from '../render/renderer.js';
 import { snowUniforms } from '../render/groundShader.js';
 import { watchStunts } from '../modes/stunts.js';
 import { detailPlants } from '../maps/plants.js';
+import { detailPeople } from '../maps/people.js';
 import { reach } from '../maps/reach.js';
 import { seaTime } from '../render/propMaterials.js';
 import { snow } from '../maps/build.js';
@@ -17,12 +18,15 @@ import { M, road } from '../maps/course.js';
 import { followMarks } from '../render/marks.js';
 import { STEP, remember, toShown, toTruth } from '../physics/world.js';
 import { pose } from '../cars/pose.js';
-import { spray, throwSnow } from '../render/spray.js';
+import { letSteam, spray, throwSnow } from '../render/spray.js';
 import { follow } from '../render/camera.js';
 import { aimSun, aimBeams } from '../render/light.js';
 import { view_ } from '../render/passes.js';
 import { step } from './rules.js';
 import { engineOf } from '../audio/voices.js';
+import { crashes } from './crash.js';
+import { moveSparks } from '../render/sparks.js';
+import { moveAir } from '../render/air.js';
 
 let left = 0;
 /** Moves the cars on. The new handling always takes the same small steps, so it drives the same on every screen. */
@@ -44,6 +48,7 @@ export function advance(dt) {
   if (!online.room) dt *= slowed();
   move(dt);
   cars.forEach((c, i) => { if (c.out) { snowUniforms.uCars.value[i].set(9999, 0, 0); return; } pose(c, dt); if (M.open) snowUniforms.uCars.value[i].set(c.root.position.x, -c.root.position.z, road(c.s).a + c.psi); else snowUniforms.uCars.value[i].set(c.d, c.s, c.psi); });
+  crashes(dt); moveSparks(dt); moveAir(dt);
   followMarks(me.root.position.x, me.root.position.z);
   mode().picture?.(dt);
   watchStunts(dt);
@@ -56,9 +61,9 @@ export function advance(dt) {
   }
   spray.time += dt;
   seaTime.value += dt;
-  for (const c of cars) throwSnow(c, dt);
+  for (const c of cars) { throwSnow(c, dt); if (c.steam > 0.3) letSteam(c, dt); }
   follow(dt);
-  snow.detail(camera.position); detailPlants(camera.position); if (M.open) moveMeadow(camera.position, reach.grass > 0);
+  snow.detail(camera.position); detailPlants(camera.position); detailPeople(camera); if (M.open) moveMeadow(camera.position, reach.grass > 0);
   aimSun();
   aimBeams();
   view_.dt += dt;
