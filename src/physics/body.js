@@ -7,6 +7,7 @@ import { tireForce, PEAK_ANGLE } from './tire.js';
 import { drive, fullTorque, shift } from './drivetrain.js';
 import { moveWing, WING } from './wing.js';
 import { burn } from './nitro.js';
+import { onCut } from '../maps/tricks.js';
 import { hitGround, hitLand, hitWalls } from './contact.js';
 
 export const G = 9.81, STEP = 1 / 240;
@@ -129,7 +130,7 @@ function steering(b, input, dt) {
   else {
     const peak = PEAK_ANGLE * (b.wheels[0].surface?.peak ?? 1);
     // Not with the handbrake, not backwards, and not after a spin: then the wheels are all yours.
-    if (b.assist.road && b.speed > 3 && !(input.hand > 0.5) && abs(b.psi) < 1.3) want = alongRoad(b, peak);
+    if (b.assist.road && b.speed > 3 && !(input.hand > 0.5) && abs(b.psi) < 1.3 && !onCut(b)) want = alongRoad(b, peak);
     else if (b.assist.steering && b.speed > 0) {
       // The wheels follow the way the front of the car moves, and steering adds as much slip as the tires can use.
       const side = b.w + b.yawRate * t.axle, follow = Math.atan2(side, max(b.speed, 4)) * (input.hand > 0.5 ? 0.6 : 0.94);

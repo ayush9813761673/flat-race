@@ -8,6 +8,7 @@ import { mat, col, matte } from '../render/materials.js';
 import { shape, cube } from './shapes.js';
 import { world } from './build.js';
 import { clearPlants, growPlants, isPlant, small } from './plants.js';
+import { cutNear, cuts, HALF, ramps } from './tricks.js';
 import { furnishFestival } from './festivalScenery.js';
 
 export const props = [];     // { mesh, list: [{ d, s, up, turn, size: [x, y, z] }] }
@@ -43,9 +44,13 @@ function seat() {
 }
 // Open maps: how many metres away these are still drawn.
 const SEEN = { stick: 260, person: 420, fan: 420, stone: 420, hay: 480, flag: 480, lantern: 480, parked: 520, tires: 480, rampside: 560, stall: 700, tent: 700, board: 700, tower: 800, cabin: 1000, house: 1100 };
+const LOW = new Set(['fence', 'parapet', 'barrier', 'rail', 'drywall', 'stick', 'tower', 'grass']), BIG = new Set(['house', 'adobe', 'gas', 'chapel', 'stonehouse', 'cabin', 'stand', 'tent', 'tank']);
 /** Adds a list of things, in pieces of 250 m so that only the ones in the picture are drawn. */
 export function addProps(name, material, all, quiet) {
   const parts = new Map(), group = new THREE.Group();
+  // Nothing stands on a shortcut: houses and rocks stay further away than fences.
+  if (cuts.length) all = all.filter((o) => { const q = o.on ?? o, r = road(q.s), near = cutNear(q.s, r.x + cos(r.a) * q.d, r.z + sin(r.a) * q.d, 30); return !near || abs(near.e) > HALF + (LOW.has(name) ? 0.6 : 2 + 1.6 * Math.max(q.size[0], q.size[2]) * (isPlant(name) ? 1 : BIG.has(name) ? 4 : 1)); });
+  if (ramps.length && (isPlant(name) || name === 'grass' || name === 'stone')) all = all.filter((o) => { const r = road(o.s), x = r.x + cos(r.a) * o.d, z = r.z + sin(r.a) * o.d; return !ramps.some((q) => { const dx = x - q.x, dz = z - q.z, t = dx * q.fx + dz * q.fz; return t > -5 && t < 17 && abs(dz * q.fx - dx * q.fz) < 3.6; }); });
   if (!all.length) return group;
   if (isPlant(name) || name === 'grass') { growPlants(name, mat.leaf, all, (mesh, list) => { props.push({ mesh, list }); group.add(mesh); }); world.add(group); return group; }
   for (const o of all) { const k = pieceOf(o.on ?? o, 250); if (!parts.has(k)) parts.set(k, []); parts.get(k).push(o); }

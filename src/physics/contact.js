@@ -4,6 +4,7 @@ import { M, road } from '../maps/course.js';
 import { heightAt } from './surface.js';
 import { LIMIT } from '../maps/festival.js';
 import { solidsNear } from '../maps/land.js';
+import { cutNear, HALF } from '../maps/tricks.js';
 import { ease, push } from './body.js';
 
 /** Stops the point r of a car from moving against n. Returns how hard the hit was, in m/s. */
@@ -22,11 +23,23 @@ const corners = (b, f) => { const { half, long } = b.tune, { X, Z } = b; for (co
 export function hitWalls(b) {
   const wall = M.wall + 0.95;
   if (abs(b.d) < wall - b.tune.long - 0.3) return;
-  const r = road(b.s), ca = cos(r.a), sa = sin(r.a), side = sign(b.d);
+  const near = cutNear(b.s, b.x, b.z, HALF + 6), r = road(b.s), ca = cos(r.a), sa = sin(r.a), side = sign(b.d);
   let deep = 0;
   corners(b, (x, z) => {
     const over = (b.d + x * ca + z * sa) * side - wall;
     if (over <= 0) return;
+    if (near) {
+      // Where a shortcut leaves the road the wall is open, and the lane has edges of its own.
+      const { c } = near, e = near.e - x * c.fz + z * c.fx, t = near.t + x * c.fx + z * c.fz, out = abs(e) - HALF;
+      if (t > 0 && t < c.long) {
+        if (out <= 0) return;
+        if (out < over) {
+          const nx = sign(e) * c.fz, nz = -sign(e) * c.fx, k = min(out, 0.4) * 0.5;
+          b.hit = max(b.hit, stop(b, x, 0, z, nx, 0, nz, 0.15, 0.2) / 6); b.x += nx * k; b.z += nz * k;
+          return;
+        }
+      }
+    }
     deep = max(deep, over);
     b.hit = max(b.hit, stop(b, x, 0, z, -side * ca, 0, -side * sa, M.snow ? 0 : 0.18, M.snow ? 0.35 : 0.2) / 6);
   });

@@ -3,6 +3,7 @@ import { hypot, mix, cos, sin, PI, min, sqrt, floor, max, sign, abs, smooth, fbm
 import { MAPS } from './data.js';
 import { LOOPS } from './festival.js';
 import { awayAt, landAt, looseAt, raiseLand } from './land.js';
+import { clearTricks, cutNear, cuts, laneAt, laneHigh, layCuts, layRamps } from './tricks.js';
 
 export let M = MAPS[0];                     // the map we are on
 export let ROAD = M.road;                   // half the road's width
@@ -102,7 +103,10 @@ export function plainly(work) { if (!M.open) return work(); const was = path; us
 /** Goes to another map. Only build.js calls this: the rest of the map has to follow. */
 export function setCourse(m) {
   M = m; ROAD = m.road; LOOP = m.length;
-  if (m.open) { layLines(); use(m.route ? lines[m.route] : null); } else path = layCourse(m);
+  clearTricks();
+  const free = max(ROAD + 1.2, min(ROAD + 2.2, m.wall - 1.6));
+  if (m.open) { layLines(); layRamps(Object.values(lines).map((l) => [l.id, (s) => ({ x: l.X[s], z: l.Z[s], a: l.A[s] })]), free); use(m.route ? lines[m.route] : null); }
+  else { path = layCourse(m); layCuts(m.id, road, flat, LOOP); layRamps([[m.id, road]], free); }
 }
 /** The road's middle at s, its direction a and its bend k (1/radius, right is positive). */
 export function road(s) {
@@ -150,16 +154,20 @@ export function flat(d, s, x, z) {
   if (M.hills) h += away * M.hills * (fbm(x / 90 + 60, z / 90 + 60) * 2 - 0.75);
   if (seaside(d)) h = mix(h, -3, smooth(16, 58, a + 14 * (noise(x / 26 + 80, z / 26 + 80) - 0.5)));
   else h = mix(h, M.sea ? -3 : -1, smooth(70, FIELD - 8, a));
+  const near = cuts.length ? cutNear(s, x, z) : null;
+  if (near) h = mix(h, laneHigh(near), laneAt(near, a - ROAD));
   // The road runs gently down onto the lake and up again.
   return M.lake ? mix(LAKE.y, h, smooth(1, 1.9, lakeAt(d, s))) : h;
 }
+/** How much of a place is a shortcut, from 0 to 1. */
+export const onLane = (d, s, x, z) => cuts.length ? laneAt(cutNear(s, x, z), abs(d) - ROAD) : 0;
 /** What lies on top. Snow: crumbs on the road, a ploughed bank on each side, drifts in the fields. Elsewhere dunes and tufts. */
 export function depth(d, s, x, z) {
   const a = abs(d);
   if (!M.snow) {
     if (a < ROAD + 1) return 0;
     if (M.paved || M.open) return 0;
-    const far = smooth(ROAD + 1, ROAD + 7, a);
+    const far = smooth(ROAD + 1, ROAD + 7, a) * (1 - onLane(d, s, x, z));
     if (M.id === 'city') return 0.14 * smooth(M.wall + 1, M.wall + 1.3, a);
     if (M.id === 'desert') return far * (0.5 * (1 - abs(2 * noise(x / 13 + z / 40 + 70, z / 24 + 70) - 1)) + 0.12 * fbm(x / 3 + 90, z / 3 + 90));
     return far * (0.35 * fbm(x / 6 + 90, z / 6 + 90) + 0.12 * noise(x * 1.3 + 80, z * 1.3 + 80));

@@ -1,6 +1,7 @@
 // The arcade handling: a car is one point with a speed forwards and one to the side. No three.js.
 import { abs, clamp, min, sign, max, cos, sin, exp, mix } from '../util/math.js';
 import { gravel, M, ROAD, road, wallAt } from '../maps/course.js';
+import { cutNear, cuts, HALF } from '../maps/tricks.js';
 
 /** How well this car holds on this ground: 1 is the rally car in the snow. */
 export const gripOf = (c, off) => { const k = c.spec, dirt = M.snow || off && !M.paved || gravel(c.s) > 0.5; return (dirt ? k.dirt * (M.snow ? 1 : 0.95) : k.grip * M.grip) * (1 + (k.air ?? 0) * (c.u / 80) ** 2); };
@@ -27,7 +28,8 @@ export function drive(c, input, dt) {
   c.psi += (turn - k * along) * dt;
   // The snow or the barrier beside the road stops you before the trees do.
   const wall = wallAt();
-  if (abs(c.d) > wall) {
+  const r = cuts.length && abs(c.d) > wall ? road(c.s) : null, lane = r && cutNear(c.s, r.x + cos(r.a) * c.d, r.z + sin(r.a) * c.d, HALF);
+  if (abs(c.d) > wall && !lane) {
     c.d = wall * sign(c.d);
     if (sign(c.psi) === sign(c.d)) c.psi *= exp(-6 * dt);
     c.u *= exp(-1.2 * dt);

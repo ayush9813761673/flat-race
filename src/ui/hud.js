@@ -1,4 +1,5 @@
 // The numbers and the plan of the track during a race.
+import { cuts } from '../maps/tricks.js';
 import { abs, min, max, clamp, floor, cos, sin } from '../util/math.js';
 import { $ } from '../env.js';
 import { lines, path, LOOP, M, road } from '../maps/course.js';
@@ -21,6 +22,7 @@ export function drawPlan() {
   plan.road = new Path2D();
   const trace = (to, l, n) => { for (let i = 0; i < n; i += 8) { const p = plan.at(l.X[i], l.Z[i]); if (i) to.lineTo(...p); else to.moveTo(...p); } to.closePath(); };
   if (!path.plain) trace(plan.road, path, LOOP);
+  plan.cuts = new Path2D(); for (const c of cuts) { plan.cuts.moveTo(...plan.at(c.x, c.z)); plan.cuts.lineTo(...plan.at(c.x + c.fx * c.long, c.z + c.fz * c.long)); }
   plan.rest = null;
   if (M.open) { plan.rest = new Path2D(); for (const l of Object.values(lines)) trace(plan.rest, l, l.L); }
   plan.dpr = dpr;
@@ -54,6 +56,7 @@ function showPlan() {
   if (plan.big) { pen.fillStyle = '#12283ce0'; pen.beginPath(); pen.roundRect(0, 0, w, w, 14 * dpr); pen.fill(); }
   if (plan.rest) { pen.strokeStyle = '#0d2233a0'; pen.lineWidth = 5 * dpr; pen.stroke(plan.rest); pen.strokeStyle = path.plain ? '#ffffff' : '#ffffff80'; pen.lineWidth = (plan.big ? 3 : 2) * dpr; pen.stroke(plan.rest); }
   if (roaming()) showPlaces(pen, at, dpr, plan.big);
+  if (cuts.length) { pen.strokeStyle = '#ffc93c'; pen.lineWidth = 3 * dpr; pen.setLineDash([4 * dpr, 3 * dpr]); pen.stroke(plan.cuts); pen.setLineDash([]); }
   pen.strokeStyle = '#0d2233b0'; pen.lineWidth = 8 * dpr; pen.stroke(plan.road);
   pen.strokeStyle = '#ffffff'; pen.lineWidth = 3.4 * dpr; pen.stroke(plan.road);
   if (!path.plain) {

@@ -1,4 +1,5 @@
 // The physics without a page: how fast, how far, how round, and always the same.
+import { cutNear, cuts, HALF, ramps } from '../src/maps/tricks.js';
 import { judge } from '../src/modes/judge.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -135,7 +136,8 @@ test('no car ever breaks, whatever is pressed', () => {
       stepBody(b, { ...input, shift: i % 90 === 0 ? Math.round(rnd() * 2 - 1) : 0 });
       assert.ok(Math.abs(b.x + b.y + b.z + b.vx + b.wy + b.rpm) < 1e6, `${id} broke at ${i / 240} s`);
       // The festival has no walls: there a car is put back on the road when it is more than 45 m away.
-      assert.ok(Math.abs(b.d) < (M.open ? 46 : M.wall + 1.5), `${id} went through the wall on ${M.id}: ${b.d}`);
+      // Where a shortcut leaves the road the wall is open.
+      assert.ok(Math.abs(b.d) < (M.open ? 46 : M.wall + 1.5) || cutNear(b.s, b.x, b.z, HALF + 1.5), `${id} went through the wall on ${M.id}: ${b.d}`);
       assert.ok(b.height > -0.6 && b.height < 12, `${id} is ${b.height} m above ${M.id}`);
     }
   });
@@ -231,6 +233,62 @@ test('the rally stage has gravel, tarmac and jumps that lift a car off the groun
     assert.ok(high > 0 && air > 0.15 && air < 2, `jump at ${at}: ${air.toFixed(2)} s in the air`);
     assert.ok(b.s >= at + 120 && Math.abs(b.d) < m.wall && b.n !== null && !b.flipped, `jump at ${at}: goes on`);
   }
+});
+
+test('ramps lift every car into the air and it lands on its wheels', () => {
+  let seen = 0;
+  for (const m of MAPS) {
+    setCourse(m);
+    for (const r of ramps.filter((o) => o.id === m.id)) for (const id in TUNING) {
+      const b = createBody(TUNING[id]);
+      placeBody(b, r.d, r.s - 6, 0, 25);
+      let air = 0;
+      for (let t = 0; t < 2.5; t += STEP) { stepBody(b, { gas: 0.3, brake: 0, hand: 0, steer: 0, angle: -b.psi * 0.8 }); air = Math.max(air, b.air); }
+      assert.ok(air > 0.3 && b.Y[1] > 0.9 && !b.flipped, `${id} at ${m.id} ${r.s}: ${air} s in the air, up ${b.Y[1]}`);
+      seen++;
+    }
+  }
+  assert.ok(seen > 200);
+});
+
+/** The line through a stretch of road, with or without its shortcut: a point every metre, with the corners rounded. */
+function lineOver(c, lane) {
+  let P = [];
+  const add = (s) => { const r = road(s); P.push([r.x, r.z]); };
+  for (let s = c.a - 150; s < c.a - (lane ? 14 : 0); s++) add(s);
+  if (lane) for (let t = 8; t < c.long - 8; t++) P.push([c.x + c.fx * t, c.z + c.fz * t]);
+  for (let s = lane ? c.b + 14 : c.a; s < c.b + 110; s++) add(s);
+  P = P.flatMap((p, k) => { if (!k) return [p]; const o = P[k - 1], n = Math.max(1, Math.round(Math.hypot(p[0] - o[0], p[1] - o[1]))); return Array.from({ length: n }, (_, q) => [0, 1].map((e) => o[e] + (p[e] - o[e]) * (q + 1) / n)); });
+  for (let r = 0; r < (lane ? 60 : 25); r++) P = P.map((p, k) => k && k < P.length - 1 ? [0, 1].map((e) => (P[k - 1][e] + 2 * p[e] + P[k + 1][e]) / 4) : p);
+  return P;
+}
+test('a shortcut is open, wide enough, and quicker than the road', () => {
+  const turned = (a) => Math.atan2(Math.sin(a), Math.cos(a)), way = (p, q) => Math.atan2(q[0] - p[0], p[1] - q[1]);
+  let seen = 0;
+  for (const m of MAPS.filter((o) => !o.open)) {
+    setCourse(m);
+    for (const c of cuts) for (const id of ['rally', 'kaido', 'colosse']) {
+      const t = TUNING[id], drive = (lane) => {
+        const P = lineOver(c, lane), last = P.length - 1, b = createBody(t);
+        const V = P.map((p, k) => Math.min(75, Math.sqrt((m.loose || lane && cutNear(c.a + (c.b - c.a) * 0.5, p[0], p[1], 9) ? 6 : 10) * 7 / Math.max(Math.abs(turned(way(p, P[Math.min(last, k + 7)]) - way(P[Math.max(0, k - 7)], p))), 1e-3))));
+        V[last] = 30; for (let k = last - 1; k >= 0; k--) V[k] = Math.min(V[k], Math.sqrt(V[k + 1] ** 2 + 12));
+        placeBody(b, 0, c.a - 140, 0, 20);
+        let time = 0, hit = 0, k = 10;
+        const far = (q) => (P[q][0] - b.x) ** 2 + (P[q][1] - b.z) ** 2;
+        for (; b.s < c.b + 60 && time < 50; time += STEP) {
+          while (k < last - 1 && far(k + 1) <= far(k)) k++;
+          const ahead = Math.round(5 + b.speed * 0.35), e = turned(way([b.x, b.z], P[Math.min(last, k + ahead)]) - Math.atan2(-b.Z[0], b.Z[2])), v = V[Math.min(last, k + Math.round(b.speed * 0.1))] * 0.93;
+          stepBody(b, { gas: b.speed < v ? 1 : 0, brake: b.speed > v + 1 ? Math.min(1, (b.speed - v) / 4) : 0, hand: 0, steer: 0, angle: Math.max(-t.lock, Math.min(t.lock, Math.atan(4 * t.axle * Math.sin(e) / ahead) + Math.atan2(b.w, Math.max(b.speed, 5)) * 0.5)) });
+          hit = Math.max(hit, b.hit);
+        }
+        return { time, hit };
+      };
+      const plain = drive(false), cut = drive(true);
+      assert.ok(cut.time < plain.time - 0.5 && cut.hit < 0.4, `${m.id} ${c.a} ${id}: ${cut.time.toFixed(1)} s on the lane, ${plain.time.toFixed(1)} s on the road, hit ${cut.hit}`);
+      seen++;
+    }
+  }
+  assert.equal(seen, 12);
 });
 
 test('beside the road of the dock is still concrete', () => {
