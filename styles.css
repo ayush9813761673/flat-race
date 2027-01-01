@@ -137,3 +137,20 @@ button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 /* Seven buttons have to fit between the map and the place, and on an upright phone they take two rows. */
 @media (max-width: 800px) and (min-width: 620px) { #tools { gap: 5px; } #tools button { min-width: 38px; padding: 0 7px; font-size: 12px; } }
 @media (max-width: 619px) { #tools { flex-wrap: wrap; max-width: calc(100vw - 24px); } }
+/* Chat and voice in a room. */
+#t-chat, #t-mic { display: none; } .room #t-chat, .room #t-mic { display: block; }
+#said { position: fixed; left: calc(24px + env(safe-area-inset-left)); bottom: calc(232px + env(safe-area-inset-bottom)); width: min(320px, calc(100vw - 48px)); display: none; pointer-events: none; }
+.room.racing #said { display: block; } .replay #said, .photo #said { display: none !important; }
+#lines, #log { list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+#lines { display: grid; gap: 4px; justify-items: start; } #lines li { padding: 3px 9px; border-radius: 4px; background: #0d2233a8; color: #fff; }
+#lines b::before, #log b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--c); } .word { opacity: .75; }
+#talks { margin: 6px 0 0; color: #fff; font-size: 13px; font-weight: 700; text-shadow: 0 1px 4px #0d2233; } #talks:empty { display: none; }
+#log { max-height: 132px; overflow: auto; margin: 4px 0 8px; } #log:empty { display: none; }
+.quick { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; } #card .quick button, #chat .quick button { padding: 5px 9px; border: 0; border-radius: 3px; background: #dfe8ef; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+#chat { margin-top: 8px; pointer-events: auto; } #chat input { box-sizing: border-box; width: 100%; padding: 9px 11px; border: 2px solid var(--ink); border-radius: 3px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+#card form.write { display: block; } #voices { min-height: 0; } #card #voices button { padding: 8px 6px; }
+#card #seats .hush { padding: 2px 6px; background: none; color: var(--soft); font-size: 13px; font-weight: 500; text-decoration: underline; }
+#seats li[data-voice="on"]::before, #seats li[data-voice="speaks"]::before { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #7fb8dc; } #seats li[data-voice="speaks"]::before { box-shadow: 0 0 0 2px #fff, 0 0 0 5px #1fae5b; } #seats li[data-voice="mute"]::before { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #b9c8d6; }
+.tag.speaks { background: #1fae5b; color: #fff; }
+.phone #said { left: 50%; transform: translateX(-50%); top: calc(64px + env(safe-area-inset-top)); bottom: auto; } .phone #lines { justify-items: center; }
+@media (max-width: 619px) { .room #tools { flex-wrap: wrap; right: 12px; } .phone #said { top: calc(226px + env(safe-area-inset-top)); } }

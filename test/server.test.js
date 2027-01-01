@@ -349,3 +349,63 @@ test('a race on the festival roads lets cars off the road, but no further than t
   a.say({ t: 'cars', c: [[0, 40, 51, 0, 20, 0, 0]] });
   assert.equal((await b.next((m) => m.t === 'cars')).c[0][1], 40);
 });
+
+/** Two friends in one room. */
+async function pair(t) {
+  const { login, connect } = await setup(t), a = await connect(await login('ana')), b = await connect(await login('bob'));
+  a.say({ t: 'create' });
+  const { code } = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code });
+  await b.next((m) => m.t === 'room'); await a.next((m) => m.t === 'room' && m.players.length === 2);
+  return { a, b, login, connect, code };
+}
+
+test('a line of chat reaches everybody in the room, clean and short', async (t) => {
+  const { a, b, login, connect } = await pair(t), c = await connect(await login('cat'));
+  c.say({ t: 'chat', text: 'nobody hears me' });
+  a.say({ t: 'chat', text: '  hi\n\u202e <b>Bob</b>\u0007  ' });
+  for (const p of [a, b]) assert.deepEqual(await p.next((m) => m.t === 'chat'), { t: 'chat', seat: 0, text: 'hi <b>Bob</b>' });
+  b.say({ t: 'chat', text: 'x'.repeat(500) });
+  assert.equal((await a.next((m) => m.t === 'chat')).text.length, 120);
+  for (const text of ['', '   ', 7, null, { a: 1 }]) b.say({ t: 'chat', text });
+  await quiet();
+  assert.ok(![...a.got, ...c.got].some((m) => m.t === 'chat'));
+});
+
+test('who writes too fast is slowed down', async (t) => {
+  const { a, b } = await pair(t);
+  for (let i = 0; i < 20; i++) a.say({ t: 'chat', text: `line ${i}` });
+  await a.next((m) => m.t === 'slow'); await quiet();
+  assert.equal(b.got.filter((m) => m.t === 'chat').length, 6);
+});
+
+test('the server helps two voices find each other, and nobody else', async (t) => {
+  const { a, b, login, connect, code } = await pair(t), c = await connect(await login('cat')), sdp = 'v=0\r\n'.repeat(900);
+  c.say({ t: 'join', code }); await c.next((m) => m.t === 'room');
+  a.say({ t: 'voice', on: true });
+  const first = (await b.next((m) => m.t === 'voice')).voice;
+  assert.ok(first > 0);
+  b.say({ t: 'link', to: 0, voice: first, type: 'offer', sdp });           // Bob is not in the voice chat yet
+  b.say({ t: 'voice', on: true });
+  const second = (await a.next((m) => m.t === 'voice' && m.seat === 1)).voice;
+  await quiet();
+  assert.ok(!a.got.some((m) => m.t === 'link'));
+  a.say({ t: 'link', to: 1, voice: second, type: 'offer', sdp, more: 'dropped' });
+  assert.deepEqual(await b.next((m) => m.t === 'link'), { t: 'link', seat: 0, voice: first, type: 'offer', sdp });
+  b.say({ t: 'link', to: 0, voice: first, ice: { candidate: 'candidate:1', sdpMid: '0', sdpMLineIndex: 0 } });
+  assert.deepEqual((await a.next((m) => m.t === 'link')).ice, { candidate: 'candidate:1', sdpMid: '0', sdpMLineIndex: 0 });
+  for (const bad of [{ to: 2, voice: second }, { to: 1, voice: 999 }, { to: 1, voice: second, sdp: 'x'.repeat(7500) }, { to: 1, voice: second, type: 'other' }, { to: 0, voice: first }]) a.say({ t: 'link', type: 'offer', sdp: 'x', ...bad });
+  await quiet();
+  assert.ok(![...a.got, ...b.got, ...c.got].some((m) => m.t === 'link'));
+  // A new visit has a new number, and the lobby tells who is talking.
+  a.say({ t: 'voice', on: false }); a.say({ t: 'voice', on: true });
+  assert.ok((await b.next((m) => m.t === 'voice' && m.seat === 0 && m.voice)).voice > second);
+  a.say({ t: 'leave' });
+  assert.deepEqual((await b.next((m) => m.t === 'room')).players.map((p) => [p.name, !!p.voice]), [['bob', true], ['cat', false]]);
+});
+
+test('only messages that connect voices may be long', async (t) => {
+  const { a } = await pair(t), closed = new Promise((r) => a.ws.on('close', r));
+  a.say({ t: 'chat', text: 'x'.repeat(4000) });
+  assert.equal(await closed, 1009);
+});

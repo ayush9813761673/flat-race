@@ -13,8 +13,9 @@ import http from 'node:http';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from 'ws';
-import { cleanLook, MAPS, OPEN, FINISH, CARS, LAPS, HANDLING, TIMES, WEATHERS, ROOM_MODES, ENDLESS } from './shared/catalog.js';
+import { cleanChat, cleanLook, MAPS, OPEN, FINISH, CARS, LAPS, HANDLING, TIMES, WEATHERS, ROOM_MODES, ENDLESS } from './shared/catalog.js';
 
+const LONGEST = 8192;      // a message that connects two voices is long, all others stay under 2048
 const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
 /** The files of the game. Only plain names in these folders are handed out, so nobody can walk to another one. */
 const FILE = /^\/(?:styles\.css|(?:src|shared)\/(?:[\w-]+\/)*[\w-]+\.js|assets\/(?:[\w-]+\/)*[\w-]+\.(?:glb|bin|jpg|webp|png|hdr))$/;
@@ -147,7 +148,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
 
   // ── Rooms ─────────────────────────────────────────────────────────────────
   // Every player drives their own car and tells the others where it is. The host also drives the empty seats.
-  const rooms = new Map(), wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
+  const rooms = new Map(), wss = new WebSocketServer({ noServer: true, maxPayload: LONGEST });
   const joinIp = limiter(60, 600_000);
   server.on('upgrade', (req, socket, head) => {
     const user = userOf(req);
@@ -161,7 +162,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const all = (room, msg, except) => { for (const p of room.players.values()) if (p !== except) tell(p.ws, msg); };
   const news = (room) => { for (const p of room.players.values()) tell(p.ws, {
     t: 'room', code: room.code, seat: p.seat, host: room.host, state: room.state, racing: [...room.racing], map: room.map, laps: room.laps, physics: room.physics, weather: room.weather, time: room.time, mode: room.mode,
-    players: [...room.players.values()].map((o) => ({ seat: o.seat, name: o.name, car: o.car, look: o.look })),
+    players: [...room.players.values()].map((o) => ({ seat: o.seat, id: o.id, name: o.name, car: o.car, look: o.look, voice: o.voice })),
   }); };
 
   function open() {
@@ -189,7 +190,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   function leave(p) {
     const room = p.room;
     if (!room) return;
-    p.room = null;
+    p.room = null; p.voice = 0;
     room.players.delete(p.seat);
     room.racing.delete(p.seat);
     if (!room.players.size) { clearTimeout(room.timer); rooms.delete(room.code); return; }
@@ -216,7 +217,29 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
   const goal = (room) => endless(room) ? 1e5 : FINISH[room.map] ?? MAPS[room.map] * room.laps;
   const possible = (room, s) => s <= Math.max(0, Date.now() - room.goAt + 500) / 1000 * TOP_SPEED;
 
+  const chatOne = limiter(6, 6000), linkOne = limiter(120, 10_000), voiceOne = limiter(10, 10_000);
+  const text = (v, most) => typeof v === 'string' && v.length <= most;
   const talk = {
+    /** A line of text for everybody in the room. Nothing is kept. */
+    chat(p, m) {
+      const line = cleanChat(m.text);
+      if (!p.room || !line) return;
+      if (!chatOne(p.id)) return tell(p.ws, { t: 'slow' });
+      all(p.room, { t: 'chat', seat: p.seat, text: line });
+    },
+    /** Joins or leaves the voice chat. Every visit gets a new number, so that old connections are not mistaken for new ones. */
+    voice(p, m) {
+      if (!p.room || !voiceOne(p.id) || !!p.voice === !!m.on) return;
+      p.voice = m.on ? ++count : 0;
+      all(p.room, { t: 'voice', seat: p.seat, voice: p.voice });
+    },
+    /** Passes on what two browsers need to find each other. The voices themselves never come by here. */
+    link(p, m) {
+      const to = p.room?.players.get(m.to);
+      if (!p.voice || !to?.voice || to === p || to.voice !== m.voice || !linkOne(p.id)) return;
+      const way = (m.type === 'offer' || m.type === 'answer') && text(m.sdp, 7000) ? { type: m.type, sdp: m.sdp } : m.ice && text(m.ice.candidate, 600) && text(m.ice.sdpMid ?? '', 32) ? { ice: { candidate: m.ice.candidate, sdpMid: m.ice.sdpMid ?? null, sdpMLineIndex: Number.isInteger(m.ice.sdpMLineIndex) ? m.ice.sdpMLineIndex : null } } : null;
+      if (way) tell(to.ws, { t: 'link', seat: p.seat, voice: p.voice, ...way });
+    },
     create(p, m) { leave(p); if (CARS.includes(m.car)) p.car = m.car; p.look = cleanLook(m.look); enter(p, open()); },
     join(p, m) {
       if (!joinIp(p.ip)) return tell(p.ws, { t: 'error', text: 'Too many tries. Wait a few minutes.' });
@@ -290,8 +313,9 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       settle(room);
     },
   };
+  let count = 0;
   function welcome(ws, user, ip) {
-    const p = { ws, ip, name: user.name, car: 'rally', look: null, seat: 0, room: null };
+    const p = { ws, ip, id: ++count, voice: 0, name: user.name, car: 'rally', look: null, seat: 0, room: null };
     let budget = 80, at = Date.now();
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
@@ -303,6 +327,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
       if (binary || --budget < 0) return ws.close(1008, 'too much');
       let m;
       try { m = JSON.parse(data); } catch { return; }
+      if (data.length > 2048 && m?.t !== 'link') return ws.close(1009, 'too long');
       if (m && typeof m.t === 'string' && Object.hasOwn(talk, m.t)) talk[m.t](p, m);
     });
     tell(ws, { t: 'hello', name: user.name });

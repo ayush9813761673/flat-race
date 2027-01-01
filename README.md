@@ -88,6 +88,13 @@ Without them, painted skies stand in.
 
 The mountains were worn down by computed rain (`tools/mountains.mjs`); trees, grass and rocks are light copies of scanned ones. All of it is listed in [CREDITS.md](CREDITS.md).
 
+### Chat and voice
+
+In a room there is a chat (`Y` while driving, or the quick lines) and a voice chat (`K` joins, then mutes). Nothing that is
+said or written is kept. The voices go straight from browser to browser, so friends in the voice chat can see each other's
+internet address; the server only introduces them. Two public servers (Google and Cloudflare STUN) tell each browser its own
+address. Some strict or mobile networks do not let two browsers meet; the lobby then shows "no voice".
+
 ## Code
 
 No build step: the browser loads the modules as they are.
