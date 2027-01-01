@@ -8,7 +8,8 @@ import { wheelOf } from './shapes.js';
 import { PAINT_SHINE, numberOf, paintOf } from './paint.js';
 import { buildFormula } from './formula.js';
 import { buildClosed } from './closed.js';
-import { bar, box, loft } from './kit.js';
+import { bar } from './kit.js';
+import { seatDriver } from './driver.js';
 
 /** Joins the meshes of a group that share a material, so that a car is a handful of draws and not a hundred. */
 function join(group) {
@@ -33,8 +34,8 @@ export function buildCar(k, color, number, look = null) {
   wing.lift.add(wing.tilt); extra.add(wing.lift);
   const moving = (y, z, rise, turn) => { Object.assign(wing, { y, rise, turn }); wing.lift.position.set(0, y, z); return [put(wing.tilt), put(wing.lift)]; };
   const pipes = [], looks = { look, pipes, moving, paint, disc, tail, add: put(extra), hide: put(shell) };
-  let eye = k.eye, hands = new THREE.Vector3(0, k.open ? 0.76 : 0.66, k.open ? -0.32 : -0.9), part = {};
-  if (k.open) buildFormula(k, looks.add, looks.hide, looks); else ({ part, eye, hands } = buildClosed(k, near, far, looks));
+  let eye = k.eye, hands = new THREE.Vector3(0, k.open ? 0.76 : 0.66, k.open ? -0.32 : -0.9), part = {}, head = [0, 0.86, 0.08];
+  if (k.open) buildFormula(k, looks.add, looks.hide, looks); else ({ part, head, eye, hands } = buildClosed(k, near, far, looks));
   join(extra); join(shell); join(wing.tilt); join(wing.lift);
   // Wheels: tire, rim, disc and pads. The pads do not turn.
   const wheels = [], dish = look?.rims ? rimOf(look.rims) : k.rims ? mat[k.rims] : k.id === 'electric' || k.id === 'vespera' ? mat.trim : k.id === 'hyper' || k.id === 'zefiro' ? mat.accent : k.id === 'rally' ? mat.white : k.id === 'formula' ? mat.trim : mat.hub;
@@ -55,23 +56,22 @@ export function buildCar(k, color, number, look = null) {
   const flame = new THREE.Group(), ends = pipes.length ? pipes : [[-0.34, k.tire, k.form?.tail ?? 2.2], [0.34, k.tire, k.form?.tail ?? 2.2]];
   for (const [x, y, z] of ends) for (const [m, r, l] of [[fire, 0.06, 0.95], [core, 0.03, 0.42]]) { const o = new THREE.Mesh(new THREE.ConeGeometry(r, l, 12, 1, true).rotateX(PI / 2).translate(0, 0, l / 2), m); o.position.set(x, y, z + 0.06); flame.add(o); }
   flame.visible = false; body.add(flame);
-  // What only the driver sees: the steering wheel with two gloves, and a screen behind it.
+  // What only the driver sees: the steering wheel, held by two hands (driver.js).
   const wheelAt = new THREE.Group(), rim = new THREE.Group(), grip = put(rim), r = k.open ? 0.12 : 0.15;
   wheelAt.position.copy(hands); wheelAt.rotation.x = -0.3;
-  grip(new THREE.TorusGeometry(r, 0.016, 10, 32), mat.leather); grip(box(r * 1.9, 0.045, 0.02), mat.trim); grip(box(0.11, 0.075, 0.025), mat.trim); grip(new THREE.PlaneGeometry(0.085, 0.045), mat.gauge, 0, 0.004, 0.014);
-  for (const e of [-1, 1]) grip(new THREE.SphereGeometry(0.042, 12, 8).scale(0.8, 1.25, 0.9), mat.glove, e * r, 0.005, 0.005);
+  grip(new THREE.PlaneGeometry(0.05, 0.022), mat.gauge, 0, 0.017, 0.0195);
   wheelAt.add(rim); inside.add(wheelAt);
-  for (const e of [-1, 1]) put(inside)(loft([[0, e * r, 0, 0.038, 0.038], [0.2, e * (r + 0.07), -0.1, 0.048, 0.048], [0.42, e * (r + 0.09), -0.16, 0.06, 0.06]], 12, 4).translate(0, hands.y - 0.03, hands.z + 0.02), mat.suit);
   if (k.open) put(inside)(bar([-0.2, 0.7, -0.5], [0.2, 0.7, -0.5], 0.02), mat.carbon);
   near.add(shell, inside);
   body.add(near, far, extra);
   root.add(body);
+  const arms = seatDriver({ shell, inside, rim, wheelAt, head, r });
   inside.visible = false;
   scene.add(root);
   if (k.open) far.visible = false;
   let light = null;
   return {
-    root, body, wheels, paint, shell, inside, rim, tail, wing, flame, glass: part.glass, near, skin: [near, shell, extra], doorBox: part.door, lampAt: part.lamp, lamps: null, doorSet: null, moves: null, eye, spec: k,
+    root, body, wheels, paint, shell, inside, rim, arms, tail, wing, flame, glass: part.glass, near, skin: [near, shell, extra], doorBox: part.door, lampAt: part.lamp, lamps: null, doorSet: null, moves: null, eye, spec: k,
     /** Shows the light copy when the camera is far away. */
     detail(camera) {
       const away = camera.position.distanceToSquared(root.position) > FAR * FAR;

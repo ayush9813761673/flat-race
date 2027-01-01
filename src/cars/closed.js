@@ -241,10 +241,7 @@ export function buildClosed(k, near, far, { paint, disc, tail, add, hide, moving
     const wide = h * 1.74, on = wing(wide, f.tail - 0.26, s.top(0, 1.55) + 0.32, 0.32, 0.22, mat.carbon, 0.06);
     if (own === 'double') on(blade(wide, 0.15, 0.6, 0.02, 0.02), mat.accent, 0, 0.105, 0.19);
   }
-  // The driver sits in the middle, with both hands on the wheel.
+  // The driver (driver.js) sits in the middle, with both hands on the wheel.
   const seat = s.warp(0, 0.74, -0.34), hy = Math.min(seat.y + 0.2, f.roof - 0.2);
-  hide(new THREE.SphereGeometry(0.135, 20, 14).scale(1, 1.06, 1.12), mat.helmet, 0, hy, seat.z);
-  hide(new THREE.SphereGeometry(0.138, 20, 8, PI * 1.14, PI * 0.72, PI * 0.38, PI * 0.2).scale(1, 1.06, 1.12), mat.visor, 0, hy, seat.z);
-  hide(loft([[-0.12, 0, 0, 0.17, 0.2], [0.02, 0, 0, 0.23, 0.24], [0.14, 0, 0.02, 0.2, 0.22]], 18, 3).translate(0, hy - 0.38, seat.z + 0.05), mat.suit);
-  return { part, eye: [0, hy + 0.01, seat.z - 0.02], hands: s.warp(0, 0.66, -0.93) };
+  return { part, head: [0, hy, seat.z], eye: [0, hy + 0.01, seat.z - 0.02], hands: s.warp(0, 0.66, -0.93) };
 }

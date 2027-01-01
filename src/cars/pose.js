@@ -34,7 +34,7 @@ function poseFlat(c, dt) {
   c.root.position.set(r.x + cos(r.a) * c.d, (h[0] + h[1] + h[2] + h[3]) / 4 + (c.lift > 0.03 ? c.lift : 0), r.z + sin(r.a) * c.d);
   const soft_ = c.spec.open ? 0.35 : c.spec.level > 1 ? 0.6 : 1;
   c.body.rotation.set(c.dip * soft_, 0, c.roll * soft_);
-  c.rim.rotation.z = -c.steer * 1.6;
+  c.rim.rotation.z = -c.steer * 1.6; c.arms();
   for (const w of c.wheels) {
     if (w.front) w.turn.rotation.y = -clamp(c.steer * 0.5 / (1 + abs(c.u) * 0.03) - c.w * 0.02, -0.5, 0.5);
     w.spin.rotation.x -= (c.u / tire) * dt;
@@ -61,7 +61,7 @@ function poseBody(c, dt) {
   // The springs lean the car a little; the picture shows a bit more of it, so it can be felt.
   const lean = t.cg > 0.35 ? 1.1 : 0.4;
   c.body.rotation.set(-(travel[0] + travel[1] - travel[2] - travel[3]) / (4 * t.axle) * lean, 0, -(travel[1] + travel[3] - travel[0] - travel[2]) / (4 * t.track) * lean);
-  c.rim.rotation.z = -b.angle * 2.6;
+  c.rim.rotation.z = -b.angle * 2.6; c.arms();
   const sp = sin(c.psi), cp = cos(c.psi);
   c.trail ??= c.wheels.map(() => null);
   c.wheels.forEach((w, i) => {

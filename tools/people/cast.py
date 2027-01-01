@@ -22,3 +22,6 @@ CAST = {
  'raj': dict(face={'mouth-corner-puller': .5}, body=m('asian', 'male', 'young', 'average', 'max', .45), top=TEE, bottom=BERMUDA, hair='short', haircol=(.02, .014, .011), skin=(.34, .18, .11), pose=P(down(1, 2.8, .9), down(-1, 2.7, .7), head=[(Y, 9)], spine02=[(Z, 2)]), move=P(down(1, 2.9, 1.2), down(-1, 2.8, .4), head=[(Y, -16)], spine02=[(Z, -2), (Y, 4)])),
  'lena': dict(body=m('caucasian', 'female', 'old'), top=HOOD, bottom=CHINO, hair='cap', haircol=(.35, .22, .12), skin=(.58, .36, .27), pose=P({'hand': (2.6, 1.6, 4.3), 'elbow': (1, -.5, 0), 'dir': (.15, .25, 1), 'palm': (-.3, -1, 0), 'curl': ((3, 5, 4), (55, 70, 30), (60, 75, 30), (60, 75, 30))}, hip(-1), head=[(Y, 16)]), move=P({'hand': (3.1, 1.2, 4.0), 'elbow': (1, -.5, 0), 'dir': (.25, .2, 1), 'palm': (-.3, -1, 0), 'curl': ((3, 5, 4), (55, 70, 30), (60, 75, 30), (60, 75, 30))}, hip(-1), head=[(Y, 22)])),
 }
+
+grip = lambda e: {'hand': (e * 1.72, -1.05, 4.75), 'elbow': (e * .75, -1, -.1), 'dir': (e * -.12, .24, 1), 'palm': (-e, 0, -.12), 'curl': (52, 86, 50), 'thumb': (8, 22, 30)}
+CAST['driver'] = dict(body=m('caucasian', 'male', 'young'), top=dict(to=1.97, wide=[1.06, 1.1, 1.06, 1.0], sleeve=[1.0, 1.05, 1.12, 1.16], gap=.09, hem=-.5, stiff=3), bottom=CHINO, hair='none', haircol=(.1, .06, .03), skin=(.5, .3, .22), pose=P(grip(1), grip(-1)), move=P(grip(1), grip(-1)), settle=20)

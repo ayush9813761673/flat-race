@@ -3,6 +3,7 @@ import { $ } from '../env.js';
 import { online, physics, race, saveSettings, settings } from '../state.js';
 import { cars, toGrid } from '../cars/cars.js';
 import { repair } from '../cars/damage.js';
+import { dressHands } from '../cars/driver.js';
 import { say } from '../net/cars.js';
 import { view, HOME } from './card.js';
 import { QUALITY, quality, setQuality } from './effects.js';
@@ -21,6 +22,8 @@ const ROWS = [
   ['stability', 'Stability help', ON, 'Catches the car when it starts to turn round.'],
   ['steering', 'Steering help', ON, 'With road help off: turns the wheels only as far as the tires can use.'],
   ['damage', 'Damage', ON, 'Crashes leave dents, scratches and cracked glass. The car still drives as before, and is like new in the next race.'],
+  ['hands', 'Hands', [['gloves', 'Gloves'], ['bare', 'Bare']], 'What you see of yourself with the camera inside the car. C changes the camera.'],
+  ['skin', 'Skin', [['light', 'Light'], ['tan', 'Tan'], ['brown', 'Brown'], ['dark', 'Dark']]],
   ['music', 'Music', [['off', 'Off'], ['quiet', 'Quiet'], ['loud', 'Loud']], 'Four songs, made by the game. J plays the next one.'],
   ['scenes', 'Short scenes', ON, 'The camera goes round your car before the start and after the finish.'],
   ['units', 'Speed in', [['km/h', 'km/h'], ['mph', 'mph']]],
@@ -44,6 +47,7 @@ function change(key, value) {
   else {
     saveSettings({ [key]: value });
     if (key === 'quality') setQuality(value);
+    if (key === 'hands' || key === 'skin') dressHands();
     if (key === 'damage' && !value) cars.forEach(repair);
     if (key === 'physics') { if (race.state === 'done') race.state = 'ready'; toGrid(); }
   }

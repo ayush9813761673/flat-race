@@ -23,7 +23,7 @@ export function giveCar(c, id, look = null) {
   c.renew = c.clear = null;
   if (c.root) {
     repair(c);
-    scene.remove(c.root);
+    scene.remove(c.root); c.arms.forget();
     c.root.traverse((o) => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); });
     c.paint.dispose(); c.tail.dispose();
     shiny.splice(shiny.findIndex((r) => r[0] === c.paint), 1);
