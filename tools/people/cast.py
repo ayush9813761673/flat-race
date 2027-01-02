@@ -23,5 +23,13 @@ CAST = {
  'lena': dict(body=m('caucasian', 'female', 'old'), top=HOOD, bottom=CHINO, hair='cap', haircol=(.35, .22, .12), skin=(.58, .36, .27), pose=P({'hand': (2.6, 1.6, 4.3), 'elbow': (1, -.5, 0), 'dir': (.15, .25, 1), 'palm': (-.3, -1, 0), 'curl': ((3, 5, 4), (55, 70, 30), (60, 75, 30), (60, 75, 30))}, hip(-1), head=[(Y, 16)]), move=P({'hand': (3.1, 1.2, 4.0), 'elbow': (1, -.5, 0), 'dir': (.25, .2, 1), 'palm': (-.3, -1, 0), 'curl': ((3, 5, 4), (55, 70, 30), (60, 75, 30), (60, 75, 30))}, hip(-1), head=[(Y, 22)])),
 }
 
+# A third pose: what the cheering ones do while no car is near, and what the calm ones do when one comes.
+fist = lambda e, x, y, z: up(e, x, y, z, **FIST); hug = lambda e, x=.55, y=-2.5: {'hand': (e * x, y, 2.6), 'elbow': (e * 1, -.9, -.2), 'dir': (e * -.75, .35, .5), 'palm': (e * -.5, -.2, -.8), 'curl': (30, 40, 20)}
+THIRD = {
+ 'ben': P(hug(1), hug(-1, .5, -2.3), head=[(Y, 6)]), 'ama': P(hug(1, .4, -1.6), hug(-1, .4, -1.7), head=[(Y, -7)]), 'aya': P(down(1, 2.0, .9), down(-1, 2.0, .8), head=[(Y, 5)]), 'kofi': P(down(1), down(-1, 2.6, .5), head=[(Y, 8)]),
+ 'sepp': P(fist(1, 2.9, 3.6, 1.2), up(-1, 2.9, 3.2, 1.2), head=[(X, -8)]), 'mia': P(fist(1, 2.6, 4.2, .8), phone(-1, .5), head=[(X, -6)]), 'raj': P(up(1, 2.7, 4.3, .6), fist(-1, 2.6, 4.5, .7), head=[(X, -10)], spine02=[(X, -4)]), 'lena': P(up(1, 2.7, 3.9, .9), up(-1, 2.6, 4.1, .8), head=[(X, -8)]),
+}
+for n, p in THIRD.items(): CAST[n]['third'] = p
+
 grip = lambda e: {'hand': (e * 1.72, -1.05, 4.75), 'elbow': (e * .75, -1, -.1), 'dir': (e * -.12, .24, 1), 'palm': (-e, 0, -.12), 'curl': (52, 86, 50), 'thumb': (8, 22, 30)}
 CAST['driver'] = dict(body=m('caucasian', 'male', 'young'), top=dict(to=1.97, wide=[1.06, 1.1, 1.06, 1.0], sleeve=[1.0, 1.05, 1.12, 1.16], gap=.09, hem=-.5, stiff=3), bottom=CHINO, hair='none', haircol=(.1, .06, .03), skin=(.5, .3, .22), pose=P(grip(1), grip(-1)), move=P(grip(1), grip(-1)), settle=20)

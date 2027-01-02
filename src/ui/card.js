@@ -40,7 +40,7 @@ export function view(name, text) {
   if (fresh) enter($('pick'), document.querySelector(`[data-view="${name}"]`));
   if (['name', 'email', 'verify', 'online'].includes(name)) document.querySelector(`[data-view="${name}"] input`).focus();
 }
-export const HOME = 'Pick a place and a car.';
+export const HOME = 'Pick a place and a car. Drag the car to turn it, click it to try things.';
 /** Runs what a form or button does, keeps it from being pressed twice and shows what went wrong. */
 export async function act(from, work) {
   const buttons = from.querySelectorAll('button');

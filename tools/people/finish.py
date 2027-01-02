@@ -1,6 +1,6 @@
 """Takes a simulated person: adds skin colours, eyes, hair, shoes; makes three light meshes and bakes their pictures. Writes out_<name>.npz and bake_<name>_*.png."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy, numpy as np, human as H
+import bpy, numpy as np, human as H, pose
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.noise import noise as N3
@@ -11,7 +11,8 @@ for k_, a_ in C.get('face', {'mouth-corner-puller': .75, 'mouth-part-later': .25
 J = H.joints(v0); bone = lambda n: J[H.S['bones'][n]['head']]; WM = H.WM
 w_of = lambda *names: sum(WM[:, H.IDX[n]] for n in H.ORDER if any(n.startswith(x) for x in names))
 arm, foot = w_of('upperarm', 'lowerarm', 'wrist', 'metacarpal', 'finger'), w_of('foot', 'toe'); leg = w_of('upperleg', 'lowerleg', 'foot', 'toe')
-REL = np.array([b @ np.linalg.inv(a) for a, b in zip(T1, T2)])
+T3 = pose.solve(H.body(C['body']), C['third']) if 'third' in C else T1
+REL, REL3 = (np.array([b @ np.linalg.inv(a) for a, b in zip(T1, T)]) for T in (T2, T3))
 def along(a, b, c):
     out = np.zeros(len(v0))
     for s in 'LR':
@@ -170,10 +171,10 @@ for p, o in lows:
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for _, o in lows]; bpy.context.view_layer.objects.active = lows[0][1]; bpy.ops.object.join(); near = bpy.context.view_layer.objects.active
 from scipy.spatial import cKDTree
 def export(o):
-    m = o.data; m.calc_loop_triangles(); tri = np.array([t.loops[:] for t in m.loop_triangles]); lv = np.array([l.vertex_index for l in m.loops]); co = np.array([v.co[:] for v in m.vertices]); uv = np.array([u.uv[:] for u in m.uv_layers.active.data]); no = np.array([q.vector[:] for q in m.corner_normals]); pc = np.array([q.value for q in m.attributes['piece'].data]); P0 = np.c_[co[:, 0], co[:, 2], -co[:, 1]]; B = np.zeros_like(P0)
+    m = o.data; m.calc_loop_triangles(); tri = np.array([t.loops[:] for t in m.loop_triangles]); lv = np.array([l.vertex_index for l in m.loops]); co = np.array([v.co[:] for v in m.vertices]); uv = np.array([u.uv[:] for u in m.uv_layers.active.data]); no = np.array([q.vector[:] for q in m.corner_normals]); pc = np.array([q.value for q in m.attributes['piece'].data]); P0 = np.c_[co[:, 0], co[:, 2], -co[:, 1]]; B = np.zeros_like(P0); D3 = np.zeros_like(P0)
     for i in np.unique(pc):
-        p = parts[int(i)]; q = pc == i; hv = np.c_[p['v'][:, 0], p['v'][:, 1] - ground, p['v'][:, 2]] / 10; j = cKDTree(hv).query(P0[q])[1]; Mx = np.einsum('vb,bij->vij', p['w'][j], REL); W_ = P0[q] * 10 + [0, ground, 0]; B[q] = (np.einsum('vij,vj->vi', Mx[:, :3], np.c_[W_, np.ones(len(W_))]) - [0, ground, 0]) / 10
-    key = np.c_[lv, np.round(uv * 4096), np.round(no * 40)].astype(int); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); N_ = np.c_[no[:, 0], no[:, 2], -no[:, 1]]; kind = np.array([[255 * (q['name'] in ('top', 'cap', 'visor')), 255 * (q['name'] == 'bottom'), 255 * (q['name'] in ('head', 'arms', 'legs')), 255 * (q['name'] == 'hair')] for q in parts], 'u1')[pc[lv[first]].astype(int)]; return dict(k=kind, p=P0[lv[first]], b=B[lv[first]], n=N_[first], uv=uv[first], i=inv.reshape(-1)[tri])
+        p = parts[int(i)]; q = pc == i; hv = np.c_[p['v'][:, 0], p['v'][:, 1] - ground, p['v'][:, 2]] / 10; j = cKDTree(hv).query(P0[q])[1]; Mx = np.einsum('vb,bij->vij', p['w'][j], REL); W_ = P0[q] * 10 + [0, ground, 0]; M3 = np.einsum('vb,bij->vij', p['w'][j], REL3); D3[q] = (np.einsum('vij,vj->vi', M3[:, :3], np.c_[W_, np.ones(len(W_))]) - [0, ground, 0]) / 10; B[q] = (np.einsum('vij,vj->vi', Mx[:, :3], np.c_[W_, np.ones(len(W_))]) - [0, ground, 0]) / 10
+    key = np.c_[lv, np.round(uv * 4096), np.round(no * 40)].astype(int); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); N_ = np.c_[no[:, 0], no[:, 2], -no[:, 1]]; kind = np.array([[255 * (q['name'] in ('top', 'cap', 'visor')), 255 * (q['name'] == 'bottom'), 255 * (q['name'] in ('head', 'arms', 'legs')), 255 * (q['name'] == 'hair')] for q in parts], 'u1')[pc[lv[first]].astype(int)]; return dict(k=kind, p=P0[lv[first]], b=B[lv[first]], t=D3[lv[first]], n=N_[first], uv=uv[first], i=inv.reshape(-1)[tri])
 out = {f'near_{k}': a for k, a in export(near).items()}; total = len(out['near_i'])
 for lod, k in (('mid', .3), ('far', .085)):
     o = near.copy(); o.data = near.data.copy(); sc.collection.objects.link(o); decimate(o, int(total * k)); out.update({f'{lod}_{q}': a for q, a in export(o).items()})

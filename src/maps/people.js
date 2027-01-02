@@ -1,9 +1,11 @@
 // Who stands where beside the road, and which of their three shapes is drawn. The shapes are in render/people.js.
 import * as THREE from 'three';
-import { floor, hypot } from '../util/math.js';
+import { clamp, exp, floor, hypot, max, smooth } from '../util/math.js';
 import { phone } from '../env.js';
 import { M } from './course.js';
-import { CALM, CHEER, LODS, WARM, fetchPeople } from '../render/people.js';
+import { CALM, CHEER, LODS, WARM, fetchPeople, sight } from '../render/people.js';
+import { racers } from '../cars/cars.js';
+import { race } from '../state.js';
 
 const NEAR = phone ? 6 : 11, MID = phone ? 22 : 44, FAR = phone ? 260 : 420, CELL = 40;
 let crowd = [], cells = new Map(), meshes = {}, group = null, stale = true, turn = 0;
@@ -26,6 +28,8 @@ export function addPeople(name, list) {
     },
   };
 }
+/** Everybody on this map, for tests. */
+export const everybody = () => crowd;
 /** Brings the meshes once everybody has been counted. They come a little later than the map, like the plants. */
 export function buildPeople(world) {
   if (!crowd.length) return;
@@ -44,6 +48,25 @@ export function buildPeople(world) {
     }
     stale = true;
   }).catch(() => {});
+}
+/** Tells everybody where the cars are, and whether there is something for all of them to cheer at: the start and the end of a race. */
+export function showCars() {
+  const list = racers();
+  sight.cars.value.forEach((v, i) => { const c = list[i], m = c?.root.matrixWorld.elements; if (m) v.set(m[12], m[14], -m[8] * c.u, -m[10] * c.u); else v.set(1e4, 1e4, 0, 0); });
+  sight.joy.value = race.state === 'count' ? (race.count < 1.2 ? 1 : 0.45) : race.state === 'done' || race.state === 'go' && race.clock < 5 ? 1 : 0;
+  sight.wave.value = +(M.id === 'gp');
+}
+/** What one hears of the crowd at a place: how loud it is, how much it cheers, and its direction as x and z. */
+export function hearPeople(x, z) {
+  let loud = 0, joy = 0, dx = 0, dz = 0;
+  for (const c of cells.values()) {
+    const cx = c.x - x, cz = c.z - z, d = hypot(cx, cz); if (d > 220) continue;
+    const n = c.list.length / (1 + (d / 20) ** 2);
+    let mine = sight.joy.value;
+    for (const v of sight.cars.value) { const fast = hypot(v.z, v.w), ax = c.x - v.x, az = c.z - v.y, t = clamp((ax * v.z + az * v.w) / max(fast * fast, 1), -2.4, 1.6); mine = max(mine, smooth(75, 22, hypot(ax - v.z * t, az - v.w * t)) * smooth(2, 14, fast)); }
+    loud += n; joy += n * mine; dx += n * cx / (d + 6); dz += n * cz / (d + 6);
+  }
+  return loud ? { loud: 1 - exp(-loud / 30), joy: joy / loud, x: dx / loud, z: dz / loud } : { loud: 0, joy: 0, x: 0, z: 0 };
 }
 const look = new THREE.Vector3();
 /** Gives each person near the camera the shape for its distance. Nobody is drawn far behind the camera. */

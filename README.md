@@ -24,6 +24,9 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 - **Nitro, stunts and shortcuts:** nitro burns for four seconds and fills again, faster when you slide or jump. Wooden ramps
   lift you off the ground, and turns, rolls and long jumps give points. The two mountain maps have dirt shortcuts (dashed on the small map).
 - **Moves:** horn, flashing lights, doors that open (when you stand) and a dance. Friends see and hear them.
+- **The people:** they wait, look after the cars, and cheer when one comes. You hear them from the side they stand on.
+- **The sound of each place:** birds and crows in the autumn woods, waves and gulls at the coast, bells in the high pass, ravens in the snow, sirens in the city, a harbour at the docks. Crickets and owls at night, and thunder in the rain.
+- **Roads with a history:** cracks, tar seams, patches, worn paint and dusty edges, different on every map.
 - **Slipstream:** close behind another car you go faster. The bar over the dial shows how much it pulls.
 - **Damage:** crashes leave dents, scratches, cracked glass and sparks, and friends see them too. The car drives as before, and is like new in the next race. Settings can turn it off.
 - **You at the wheel:** the camera inside the car shows your hands at work, in gloves or bare, in four skin colours (Settings, Hands and Skin).
@@ -51,6 +54,8 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 | &larr; &rarr; in the menu | next car |
 | C / R / Esc | camera / start again / menu |
 | B / P | look back / photo mode |
+| Mouse in a race | hold the left button: drive to where the cursor is; right: brake; wheel button: nitro |
+| Mouse in the menu | drag: turn the car; wheel: closer; click the nose, a door or the back: lights, doors, dance |
 | M / H | sound / show the picture switches |
 | Tab / Enter / R | in free drive: big map / start the race you stand at / back to the road |
 | F3 | driving data |

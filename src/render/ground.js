@@ -17,3 +17,12 @@ export function photograph(name, colour, bump) {
   })));
   known[name].then(([a, b]) => { if (colour.wants === name) { colour.value = a; bump.value = b; } }).catch(() => { delete known[name]; });
 }
+
+let worn = null;
+/** Cracks, bitumen and patches (tools/road/wear.py). Until it is here the road is new. */
+const NEW = flat(0, 0, 128);
+export function wearPic(wanted) {
+  if (!wanted) return NEW;
+  if (!worn) { worn = loader.load('/assets/ground/wear.webp'); worn.wrapS = worn.wrapT = THREE.RepeatWrapping; worn.flipY = false; worn.anisotropy = phone ? 4 : 12; }
+  return worn;
+}

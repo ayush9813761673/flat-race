@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { WebSocket } from 'ws';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { createServer } from '../server.js';
 import { MAPS, CARS } from '../shared/catalog.js';
@@ -123,10 +124,17 @@ test('every map and car in the catalog exists in the game, and no other', () => 
   assert.deepEqual(SPECS.map((c) => c.id), CARS);
 });
 
+test('every sound that a place asks for is there', () => {
+  const text = readFileSync(new URL('../src/audio/places.js', import.meta.url), 'utf8'), places = text.slice(text.indexOf('const PLACES'), text.indexOf('/** What is heard'));
+  const names = new Set([...places.matchAll(/(\w+): (?:[\d.]+|\[)/g)].map((m) => m[1]).concat('crowd', 'roar', 'rain', 'thunder', 'shout1', 'shout2', 'shout3', 'shout4'));
+  assert.ok(names.size > 18);
+  for (const name of names) assert.ok(existsSync(new URL(`../assets/sound/${name}.mp3`, import.meta.url)), name);
+});
+
 test('the server hands out the game and nothing else', async (t) => {
   const { host } = await setup(t), get = (path, headers) => fetch(`http://${host}${path}`, { headers });
   for (const [, path] of (await (await get('/')).text()).matchAll(/modulepreload" href="(\/[^"]+)"/g)) assert.equal((await get(path)).status, 200, path);
-  for (const [path, type] of [['/', 'text/html'], ['/styles.css', 'text/css'], ['/src/main.js', 'text/javascript'], ['/shared/catalog.js', 'text/javascript']]) {
+  for (const [path, type] of [['/', 'text/html'], ['/styles.css', 'text/css'], ['/src/main.js', 'text/javascript'], ['/shared/catalog.js', 'text/javascript'], ['/assets/sound/roar.mp3', 'audio/mpeg']]) {
     const res = await get(path);
     assert.equal(res.status, 200, path);
     assert.ok(res.headers.get('content-type').startsWith(type), path);
