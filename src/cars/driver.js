@@ -5,7 +5,7 @@ import { settings } from '../state.js';
 import { sunUniform } from '../render/sky.js';
 
 const loader = new THREE.TextureLoader();
-const picture = (file, colour) => loader.loadAsync(`/assets/people/${file}.webp`).then((t) => { t.flipY = false; t.anisotropy = phone ? 2 : 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; });
+const picture = (file, colour) => loader.loadAsync(`assets/people/${file}.webp`).then((t) => { t.flipY = false; t.anisotropy = phone ? 2 : 8; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; });
 /** Cloth, leather and metal are in one picture. Each corner says how rough and how metallic it is. */
 function look(map, normalMap) {
   const m = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 1, metalness: 1, normalScale: new THREE.Vector2(1.2, 1.2) });
@@ -56,7 +56,7 @@ let bare;
 /** Only fetched by who wants to see them. */
 const fetchBare = (d) => bare ??= Promise.all([picture('bare', true), picture('bare_bump')]).then(([map, bump]) => ({ material: skin(map, bump), shapes: [d.shapes.handL, mirrored(d.shapes.handL)] })).catch((e) => { bare = null; throw e; });
 let asked;
-const fetchDriver = () => asked ??= Promise.all([fetch('/assets/people/driver.bin').then((r) => { if (!r.ok) throw new Error('driver'); return r.arrayBuffer(); }), picture('cab', true), picture('cab_bump'), picture('man', true), picture('man_bump')]).then(([data, cab, cabBump, man, manBump]) => {
+const fetchDriver = () => asked ??= Promise.all([fetch('assets/people/driver.bin').then((r) => { if (!r.ok) throw new Error('driver'); return r.arrayBuffer(); }), picture('cab', true), picture('cab_bump'), picture('man', true), picture('man_bump')]).then(([data, cab, cabBump, man, manBump]) => {
   const size = new DataView(data).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size))), base = 4 + size, shapes = {};
   for (const [name, h] of Object.entries(head.shapes)) {
     const g = shapes[name] = new THREE.BufferGeometry(), put = (key, Kind, n) => g.setAttribute(key, new THREE.BufferAttribute(new Kind(data, base + h[key], h.points * n), n, true));

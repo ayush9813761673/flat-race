@@ -8,7 +8,7 @@ import { snowUniforms } from './groundShader.js';
 import { reach } from '../maps/reach.js';
 
 const loader = new THREE.TextureLoader(), sharp = phone ? 2 : 8;
-const picture = (file, colour) => loader.loadAsync(`/assets/plants/${file}.webp`).then((t) => { t.flipY = false; t.anisotropy = sharp; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; });
+const picture = (file, colour) => loader.loadAsync(`assets/plants/${file}.webp`).then((t) => { t.flipY = false; t.anisotropy = sharp; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; });
 /** Stands in until a plant has arrived, and draws nothing. */
 const NOTHING = new THREE.BufferGeometry(); NOTHING.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
 const WAITING = new THREE.MeshBasicMaterial({ visible: false, fog: false });
@@ -140,7 +140,7 @@ function rockLook(sheet) {
     return m;
   }).catch((e) => { delete rockLooks[sheet]; throw e; });
 }
-const file = (name) => fetch(`/assets/plants/${name}.bin`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); });
+const file = (name) => fetch(`assets/plants/${name}.bin`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); });
 const fetchRock = (kind) => Promise.all([file(kind), file(`${kind}_far`), rockLook(SHEET[kind] ?? kind)]).then(([near, far, material]) => ({ near: { geometry: shapeOf(near).g, material }, far: { geometry: shapeOf(far).g, material } }));
 const fetchKind = (kind) => kinds[kind] ??= (kind.startsWith('rock') ? fetchRock(kind) : fetchPlant(kind)).catch((e) => { delete kinds[kind]; throw e; });
 const fetchPlant = (kind) => Promise.all([

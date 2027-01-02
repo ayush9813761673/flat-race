@@ -55,7 +55,7 @@ const PRINT = /* glsl */`
         }`;
 
 const loader = new THREE.TextureLoader();
-const picture = (file, colour) => loader.loadAsync(`/assets/people/${file}.webp`).then((t) => { t.flipY = false; t.anisotropy = phone ? 2 : 4; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; });
+const picture = (file, colour) => loader.loadAsync(`assets/people/${file}.webp`).then((t) => { t.flipY = false; t.anisotropy = phone ? 2 : 4; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; });
 
 function shapes(data) {
   const size = new DataView(data).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size))), base = 4 + size, out = {};
@@ -86,7 +86,7 @@ function looks(name, map, normalMap) {
 
 let asked;
 /** Everybody's shapes and materials: { ben: { near, mid, far, material, depth }, … }. */
-export const fetchPeople = () => asked ??= Promise.all([fetch('/assets/people/people.bin').then((r) => { if (!r.ok) throw new Error('people'); return r.arrayBuffer(); }), picture('people', true), picture('people_bump')]).then(([data, map, bump]) => {
+export const fetchPeople = () => asked ??= Promise.all([fetch('assets/people/people.bin').then((r) => { if (!r.ok) throw new Error('people'); return r.arrayBuffer(); }), picture('people', true), picture('people_bump')]).then(([data, map, bump]) => {
   const all = shapes(data);
   return Object.fromEntries(Object.keys(WAYS).map((n) => [n, { near: all[`${n} near`], mid: all[`${n} mid`], far: all[`${n} far`], ...looks(n, map, bump) }]));
 }).catch((e) => { asked = null; throw e; });
