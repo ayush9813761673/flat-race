@@ -19,7 +19,7 @@ const NAMES = { look: 'Your car', settings: 'Settings', career: 'Career', name: 
 /** What stands over a page. After a race, how it went. */
 function headline(name) {
   const over = race.state === 'done' && (name === 'result' || name === 'lobby'), place = over && racers().length > 1 && !mode().verdict && !race.cup ? placeOf(me) : 0, h = $('card').querySelector('h1');
-  h.textContent = place === 1 ? 'You won' : place ? `${nth(place)} place` : over ? 'Finish' : NAMES[name] ?? 'Flat race';
+  h.textContent = place === 1 ? 'You won' : place ? `${nth(place)} place` : over ? 'Finish' : NAMES[name] ?? 'Turbo Yeti';
   h.classList.toggle('won', place === 1);
 }
 let page = '';

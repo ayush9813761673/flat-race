@@ -40,5 +40,5 @@ $('p-zoom').oninput = (e) => { photo.fov = 80 - +e.target.value; };
 $('p-close').onclick = () => openPhoto(false);
 $('p-save').onclick = () => {
   photoCamera(); draw();
-  stage.toBlob((blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'flat-race.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
+  stage.toBlob((blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'turbo-yeti.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }, 'image/png');
 };
