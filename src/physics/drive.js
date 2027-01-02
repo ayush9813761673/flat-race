@@ -32,7 +32,10 @@ export function moveOne(c, own, dt) {
     simOf(c);
     if (c.think-- <= 0) { c.think = 3; c.input = pilot(c, racers(), me, level); }         // 60 times a second is enough
     if (c.stuck > STUCK) { rescue(c.sim); c.stuck = 0; }
-  } else if ((race.assist ?? settings).braking) own = brakeHelp(c, own);
+  } else {
+    const { braking } = race.assist ?? settings;
+    if (braking) own = brakeHelp(c, own, braking);
+  }
   moveCar(c, own ?? c.input, !!own);
 }
 export function hits() { if (physics() === 'classic') bump(); else hitAll(); }

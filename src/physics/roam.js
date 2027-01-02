@@ -36,7 +36,7 @@ export function roamMove(c, own, assist, dt) {
   if (!c.on) { b.assist = { ...assist, road: false }; return stepBody(b, own, dt); }
   b.assist = { ...assist, road: FREE[assist.road] ?? assist.road };
   onRoad(c, () => {
-    const input = assist.braking ? brakeHelp({ spec: c.spec, sim: b, u: b.u, s: b.s }, own, helpOf(b.assist)) : own;
+    const input = assist.braking ? brakeHelp({ spec: c.spec, sim: b, u: b.u, s: b.s }, own, assist.braking, helpOf(b.assist)) : own;
     stepBody(b, input, dt);
   });
 }
