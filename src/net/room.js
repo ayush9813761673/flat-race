@@ -104,10 +104,17 @@ export async function toFriends() {
   else view('email', 'Sign in to race friends. We email you a code, no password needed.');
 }
 export function whenOpen(m) { if (online.ws.readyState === 1) say(m); else online.ws.addEventListener('open', () => say(m), { once: true }); }
+const ONLINE = 'https://flat-race.onrender.com/', HOSTED = /(^|\.)itch\.(zone|io)$/;
+/** A site that only hands out files, such as itch.io, has no rooms: there the button opens the page that has them. */
+function sendAway() {
+  const b = $('friends');
+  b.hidden = false; b.title = 'Opens the online version in a new tab';
+  b.onclick = () => window.open(ONLINE, '_blank', 'noopener');
+}
 /** Is there a server behind this page? Only then friends can play. */
 export async function findServer() {
   if (!location.protocol.startsWith('http')) return;
-  try { online.name = (await ask('/api/me')).name; } catch { return; }
+  try { if (HOSTED.test(location.hostname)) throw 0; online.name = (await ask('/api/me')).name; } catch { return sendAway(); }
   $('friends').hidden = false;
   if (online.invite) toFriends().catch(() => {});
 }

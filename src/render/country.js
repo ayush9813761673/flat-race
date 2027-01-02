@@ -14,7 +14,7 @@ import { seaTime } from './propMaterials.js';
 /** How wide the country is, in metres, and how many squares it has to a side. */
 export const WIDE = 7200;
 const N = phone ? 128 : 256, CELL = WIDE / N, PARTS = 4, loader = new THREE.TextureLoader();
-const picture = (file, repeat) => loader.loadAsync(`/assets/land/${file}.webp`).then((t) => { t.flipY = false; t.anisotropy = phone ? 2 : 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
+const picture = (file, repeat) => loader.loadAsync(`assets/land/${file}.webp`).then((t) => { t.flipY = false; t.anisotropy = phone ? 2 : 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; });
 const GREY = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1), UPRIGHT = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1), LOW = new THREE.DataTexture(new Uint8Array([0, 0, 255, 255]), 1, 1);
 for (const t of [GREY, UPRIGHT, LOW]) t.needsUpdate = true;
 

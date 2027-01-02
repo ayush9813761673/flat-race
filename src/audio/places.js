@@ -29,7 +29,7 @@ export function soundsOf(m) {
 }
 export const places = { look: null, loops: {}, gain: null, ready: new Set(), loud: 0, joy: 0, shouts: 0, calls: 0 };
 const files = new Map(), next = {};
-const fetched = (x, name) => { if (!files.has(name)) files.set(name, fetch(`/assets/sound/${name}.mp3`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }).then((b) => x.decodeAudioData(b)).then((b) => { places.ready.add(name); return b; }).catch(() => { files.delete(name); return null; })); return files.get(name); };
+const fetched = (x, name) => { if (!files.has(name)) files.set(name, fetch(`assets/sound/${name}.mp3`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }).then((b) => x.decodeAudioData(b)).then((b) => { places.ready.add(name); return b; }).catch(() => { files.delete(name); return null; })); return files.get(name); };
 /** A loop that is quiet until somebody turns it up. */
 function loop(x, name) {
   const g = x.createGain(), side = x.createStereoPanner(), l = { gain: g.gain, pan: side.pan, want: 0, node: null, gone: false };

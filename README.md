@@ -83,6 +83,10 @@ To have players sign in with a code sent by email instead, also set:
 Email addresses are not stored. Every player's own computer drives their car, and the server only refuses impossible
 positions and times, so this is made for friends, not for prizes.
 
+## On itch.io
+
+`node tools/itch.mjs` makes `dist/flat-race-itch.zip`, the whole game without the server, ready to upload as an HTML game. *Race friends* opens the online version there.
+
 ## The picture
 
 The picture is on Automatic: it starts with a guess from the name of the graphics chip, and then goes up or down through seven steps until the game runs smoothly

@@ -11,7 +11,7 @@ export function photograph(name, colour, bump) {
   colour.value = PLAIN; bump.value = EVEN;
   colour.wants = name;
   if (!name) return;
-  known[name] ??= Promise.all([`${name}.webp`, `${name}_bump.webp`].map((file) => loader.loadAsync(`/assets/ground/${file}`).then((t) => {
+  known[name] ??= Promise.all([`${name}.webp`, `${name}_bump.webp`].map((file) => loader.loadAsync(`assets/ground/${file}`).then((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = phone ? 4 : 12;
     return t;
   })));
@@ -23,6 +23,6 @@ let worn = null;
 const NEW = flat(0, 0, 128);
 export function wearPic(wanted) {
   if (!wanted) return NEW;
-  if (!worn) { worn = loader.load('/assets/ground/wear.webp'); worn.wrapS = worn.wrapT = THREE.RepeatWrapping; worn.flipY = false; worn.anisotropy = phone ? 4 : 12; }
+  if (!worn) { worn = loader.load('assets/ground/wear.webp'); worn.wrapS = worn.wrapT = THREE.RepeatWrapping; worn.flipY = false; worn.anisotropy = phone ? 4 : 12; }
   return worn;
 }

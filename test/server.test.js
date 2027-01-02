@@ -133,7 +133,7 @@ test('every sound that a place asks for is there', () => {
 
 test('the server hands out the game and nothing else', async (t) => {
   const { host } = await setup(t), get = (path, headers) => fetch(`http://${host}${path}`, { headers });
-  for (const [, path] of (await (await get('/')).text()).matchAll(/modulepreload" href="(\/[^"]+)"/g)) assert.equal((await get(path)).status, 200, path);
+  for (const [, path] of (await (await get('/')).text()).matchAll(/modulepreload" href="([^"]+)"/g)) assert.equal((await get('/' + path)).status, 200, path);
   for (const [path, type] of [['/', 'text/html'], ['/styles.css', 'text/css'], ['/src/main.js', 'text/javascript'], ['/shared/catalog.js', 'text/javascript'], ['/assets/sound/roar.mp3', 'audio/mpeg']]) {
     const res = await get(path);
     assert.equal(res.status, 200, path);
@@ -147,10 +147,14 @@ test('the server hands out the game and nothing else', async (t) => {
     assert.equal(await raw(path), 404, path);
 });
 
+test('the game runs from any folder, as on itch.io: no path starts at the top of the site', async () => {
+  const files = (await readdir(new URL('../src', import.meta.url), { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => `src/${f}`);
+  for (const file of ['index.html', 'styles.css', ...files]) assert.doesNotMatch(await readFile(new URL(`../${file}`, import.meta.url), 'utf8'), /["'`(]\/(assets|src|shared|styles)\b/, file);
+});
 test('the page fetches every module ahead of time', async () => {
   const page = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const files = (await Promise.all(['src', 'shared'].map(async (d) => (await readdir(new URL('../' + d, import.meta.url), { recursive: true })).filter((f) => f.endsWith('.js')).map((f) => `/${d}/${f}`)))).flat();
-  assert.deepEqual([...page.matchAll(/modulepreload" href="(\/[^"]+)"/g)].map((m) => m[1]).sort(), files.sort());
+  assert.deepEqual([...page.matchAll(/modulepreload" href="([^"]+)"/g)].map((m) => '/' + m[1]).sort(), files.sort());
 });
 
 test('the host picks the map and laps, everyone their own car', async (t) => {
