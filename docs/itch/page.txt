@@ -1,0 +1,31 @@
+TITLE
+Turbo Yeti
+
+SHORT DESCRIPTION
+Race 16 cars through snow, desert, city and mountains, right in your browser.
+
+DESCRIPTION
+Pick a car, pick a place, and go.
+
+- 16 cars, from a rally car to a formula racer, each with its own feel
+- 9 places to race: a frozen lake, a red canyon, a palm coast, a neon city, autumn woods, a Grand Prix track, a mountain rally, docks and a festival
+- Free drive over two by two kilometres of open country
+- Nitro, ramps, stunts, drifting, slipstream and damage you can see
+- Career, cup, time trials and more ways to play
+- Replays, photo mode, and your own paint for every car
+- It finds the best picture for your computer by itself
+
+Race friends: the button in the menu opens the online version, with rooms for up to 4 players, chat and voice.
+
+CONTROLS
+Arrows or WASD: gas, brake, steer
+Space: handbrake
+N or Shift: nitro
+C: camera, R: start again, Esc: menu, B: look back, P: photo mode
+Mouse: hold the left button to drive to the cursor, right button to brake
+Gamepads work too. On a phone: left thumb steers, pedals on the right.
+
+CREDITS
+Car model: "Car Concept", based on "Free Concept Car 004" by Unity Fan, (c) 2024 Darmstadt Graphics Group GmbH, model by Eric Chadwick, published by the Khronos Group, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), changed for this game.
+Skies, ground and plants: Poly Haven and others (CC0). People: MakeHuman (CC0). Sounds: Freesound (CC0).
+Full list: https://github.com/ayush9813761673/flat-race/blob/main/CREDITS.md
