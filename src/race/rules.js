@@ -17,7 +17,8 @@ import { advance } from './advance.js';
 import { mine, ghost, report, say, seatOf } from '../net/cars.js';
 import { view } from '../ui/card.js';
 import { drawPlan } from '../ui/hud.js';
-import { WORDS } from '../ui/effects.js';
+import { WORDS, pace } from '../ui/effects.js';
+import { warmUp } from '../render/passes.js';
 import { showSong } from '../ui/feel.js';
 import { click } from '../audio/clicks.js';
 import { mode, MODES } from '../modes/index.js';
@@ -80,6 +81,7 @@ export async function setMap(id, now) {
   }
   buildMap(dressed(mapOf(id), ...look));
   for (const w of WORDS) w.set(w.on);
+  warmUp(); pace.wait(1.5);
   drawPlan();
   toGrid();
   race.state = 'ready';
@@ -105,6 +107,7 @@ export function start() {
   newFilm();
   document.body.classList.remove('replay');
   Object.assign(race, { state: 'count', clock: 0, count: free ? 0.05 : 3, zero: performance.now() + (free ? 50 : 3000), news: null });
+  warmUp(); pace.wait(1.5);                        // everything has arrived by now
   $('card').hidden = true;
   document.body.classList.add('racing');
   document.activeElement?.blur();

@@ -32,7 +32,7 @@ export function buildLake() {
 }
 // The mirror: the scene once more, from a camera as far below the ice as ours is above it.
 export const mirror = {
-  on: false, eye: new THREE.PerspectiveCamera(), map: new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }),
+  on: false, size: 0.5, eye: new THREE.PerspectiveCamera(), map: new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }),
   uniforms: { uMirror: { value: 0 }, uMirrorMap: { value: null }, uMirrorAt: { value: new THREE.Matrix4() }, uGrain: { value: grainPic } },
 };
 mat.ice.onBeforeCompile = (sh) => {

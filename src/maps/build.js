@@ -35,6 +35,7 @@ export function buildMap(m) {
   setWeather(m);
   scene.add(world = new THREE.Group());
   world.add(snow = M.open ? buildOpenGround() : buildGround());
+  snow.traverse((o) => { o.renderOrder = 1; });                                   // last, so that its costly shader only runs where nothing stands in front
   lake = m.lake ? buildLake() : null;
   if (lake) world.add(lake);
   furnish();

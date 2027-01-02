@@ -1,11 +1,17 @@
 // The renderer, the scene, the camera and the lamps.
 import * as THREE from 'three';
-import { min } from '../util/math.js';
+import { max, min, sqrt } from '../util/math.js';
 import { phone } from '../env.js';
 
-export const renderer = new THREE.WebGLRenderer({ antialias: false });
-export let sharp = min(devicePixelRatio, phone ? 1.25 : 1.5);      // points drawn for each point of the page
-export function setSharp(v) { sharp = v; resize(); }
+export const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });     // laptops with two graphics chips should use the strong one
+const tells = renderer.getContext().getExtension('WEBGL_debug_renderer_info');
+/** The name of the graphics chip, as far as the browser tells it. */
+export const chip = renderer.getContext().getParameter(tells ? tells.UNMASKED_RENDERER_WEBGL : renderer.getContext().RENDERER) ?? '';
+let finest = phone ? 1.25 : 1.5, most = Infinity;
+const fit = () => min(devicePixelRatio, finest, sqrt(most * 1e6 / max(1, innerWidth * innerHeight)));
+export let sharp = fit();                         // points drawn for each point of the page
+/** At most `v` points for each point of the page, and at most `millions` of points in all, however large the window is. */
+export function setSharp(v, millions = Infinity) { finest = v; most = millions; resize(); }
 renderer.setPixelRatio(sharp);
 renderer.localClippingEnabled = true;             // for doors that open, see cars/moves.js
 renderer.shadowMap.enabled = true;
@@ -28,6 +34,7 @@ export const cam_ = { wide: 0 };                     // makes the camera set its
 export let composer = null;                         // everything after the 3D picture, see passes.js
 export function setComposer(c) { composer = c; }
 export function resize() {
+  sharp = fit();
   renderer.setPixelRatio(sharp);
   renderer.setSize(innerWidth, innerHeight);
   composer?.setPixelRatio(sharp);

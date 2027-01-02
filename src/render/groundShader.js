@@ -34,7 +34,7 @@ export function dressGround() {
 }
 
 export const snowUniforms = {
-  uNoise: { value: 0 }, uBump: { value: 0 }, uShine: { value: 0 }, uHeavy: { value: 0 }, uGlow: { value: 0 }, uMarks: { value: 0 },
+  uNoise: { value: 0 }, uBump: { value: 0 }, uShine: { value: 0 }, uHeavy: { value: 0 }, uGlow: { value: 0 }, uMarks: { value: 0 }, uFine: { value: 1 },
   uMap: { value: marks.map.texture }, uGrain: { value: grainPic }, uSnowPic: { value: snowPic }, uRoadPic: { value: roadPic }, uIcePic: { value: icePic },
   uCars: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },   // d, s and angle of every car
   uSnow: { value: new THREE.Color() }, uField: { value: new THREE.Color() }, uPacked: { value: new THREE.Color() }, uBeach: { value: new THREE.Color() }, uSun: sunUniform,
@@ -51,7 +51,7 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', /* glsl */`#include <common>
       ${SUN_GLSL}
-      uniform float uNoise, uBump, uShine, uHeavy, uGlow, uMarks;
+      uniform float uNoise, uBump, uShine, uHeavy, uGlow, uMarks, uFine;
       uniform sampler2D uMap, uGrain, uSnowPic, uRoadPic, uIcePic;
       uniform vec3 uCars[4], uSnow, uField, uPacked, uBeach; uniform vec2 uRough; uniform sampler2D uMirrorMap;
       uniform float uLaneLen, uFinish, uLoose, uPaved; uniform vec3 uEarth; uniform float uSnowy, uRoad, uLoop, uLaneW, uRipple, uKerb, uSea, uWalk, uLamps, uSoftLight, uWet, uRain, uCover, uTime, uFieldSize; uniform sampler2D uTarPic, uTarBump, uFieldPic, uFieldBump, uSoilPic, uSoilBump; uniform float uBare; uniform vec3 uSoil, uWear, uVerge; uniform sampler2D uWearPic;
@@ -132,16 +132,19 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
         tar *= mix(vec3(1.0), 0.15 + 0.85 * 4.0 * t1 * t1, uNoise);
         // Close by one sees the single stones.
         float close_ = uNoise * (1.0 - smoothstep(0.003, 0.014, max(foot, long_ * 0.35)));
-        tar *= mix(1.0, 0.45 + 1.1 * texture2D(uTarPic, tarAt * 3.7).g, close_);
+        if (uFine > 0.5) tar *= mix(1.0, 0.45 + 1.1 * texture2D(uTarPic, tarAt * 3.7).g, close_);
         // What the years did: cracks, bitumen in them, and patches. Two layers of other sizes come and go along the road, so that no stretch looks like another.
         float still = (1.0 - noLine) * uNoise, lane = uRoad * 0.5;
+        float streak = 0.5, streak2 = 0.5;
+        if (uFine > 0.5) {                                      // slow computers leave this out
         vec4 come = smoothstep(0.42, 0.58, vec4(texture2D(uGrain, vec2(vDs.y / 210.0, 0.13)).b, texture2D(uGrain, vec2(vDs.y / 150.0, 0.57)).b, texture2D(uGrain, vec2(vDs.y / 260.0, 0.81)).b, grainB));
         vec3 w1 = texture2D(uWearPic, vec2(vDs.x / 8.0 + 0.48, vDs.y / 16.0)).rgb, w2 = texture2D(uWearPic, vec2(0.33 - vDs.x / 10.3, vDs.y / 21.7 + 0.4)).rgb;
         crack = max(w1.g * (0.35 + 0.65 * come.x), w2.g * come.y) * uWear.x * still;
         seal = max(w1.r * come.z, w2.r * come.y * 0.9) * uWear.y * still;
         mend = ((w1.b - 0.5) * come.z + (w2.b - 0.5) * come.y * 0.8) * uWear.z * still;
+        streak = texture2D(uGrain, vec2(vDs.x / 1.3, vDs.y / 70.0)).b; streak2 = texture2D(uGrain, vec2(vDs.x / 3.1 + 0.4, vDs.y / 31.0)).b;
+        }
         // Where the wheels roll it is darker and smooth, with streaks of rubber; oil drips between them.
-        float streak = texture2D(uGrain, vec2(vDs.x / 1.3, vDs.y / 70.0)).b, streak2 = texture2D(uGrain, vec2(vDs.x / 3.1 + 0.4, vDs.y / 31.0)).b;
         rolled = (exp(-pow((abs(side - lane) - 0.78) / 0.34, 2.0)) * (0.4 + 1.2 * streak) + uKerb * 0.9 * exp(-pow((side - 1.2) / 2.2, 2.0)) * smoothstep(0.3, 0.7, streak)) * still;
         tar *= (1.0 - 0.3 * min(rolled, 1.3)) * (1.0 - 0.24 * exp(-pow((side - lane) / 0.36, 2.0)) * smoothstep(0.3, 0.75, streak2) * still) * (1.0 + 0.22 * (streak - 0.5) * still);
         tar *= 1.0 + 1.15 * mend;
@@ -240,9 +243,11 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
           }
         }
         float e = max(0.03, spot); vec3 Rm = uOpen > 0.5 ? vec3(1.0, 0.0, 0.0) : R, Fm = uOpen > 0.5 ? vec3(0.0, 0.0, -1.0) : F;
+        if (uFine > 0.5) {
         float across = (heightOf(markAt(here + vec2(e, 0.0))) - heightOf(markAt(here - vec2(e, 0.0)))) / (2.0 * e);
         float along = (heightOf(markAt(here + vec2(0.0, 0.12))) - heightOf(markAt(here - vec2(0.0, 0.12)))) / 0.24;
         nW -= (Rm * across + Fm * (along + (block - 0.5) * mark.x * 0.35)) * uMarks * fine_ * 1.1 * (1.0 - 0.8 * ice) * mix(1.0 - onRoad, 1.0, uSnowy);
+        }
         normal = normalize((viewMatrix * vec4(normalize(nW), 0.0)).xyz);
         if (uWear.x + uWear.y > 0.0 && foot < 0.03) {
           // Cracks go down, bitumen and patches stand up a little.

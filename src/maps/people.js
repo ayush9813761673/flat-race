@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, exp, floor, hypot, max, smooth } from '../util/math.js';
 import { phone } from '../env.js';
 import { M } from './course.js';
+import { reach } from './reach.js';
 import { CALM, CHEER, LODS, WARM, fetchPeople, sight } from '../render/people.js';
 import { racers } from '../cars/cars.js';
 import { race } from '../state.js';
@@ -76,6 +77,7 @@ export function detailPeople(camera) {
   const l = hypot(look.x, look.z) || 1, fx = look.x / l, fz = look.z / l;
   if (!stale && hypot(x - last.x, z - last.z) < 2.5 && fx * last.fx + fz * last.fz > 0.995 && ++turn % 20) return;
   stale = false; Object.assign(last, { x, z, fx, fz });
+  const close = NEAR * reach.people, middle = MID * reach.people;
   const level = hypot(look.x, look.z) > 0.5;      // looking steeply down one sees to all sides
   for (const byLod of Object.values(meshes)) for (const m of Object.values(byLod)) m.count = 0;
   for (const c of cells.values()) {
@@ -84,7 +86,7 @@ export function detailPeople(camera) {
     for (const p of c.list) {
       const a = p.matrix, dx = a[12] - x, dz = a[14] - z, d = hypot(dx, a[13] - y, dz);
       if (d > FAR || (level && d > 28 && dx * fx + dz * fz < d * 0.3)) continue;
-      const of = meshes[p.kind]; let m = d < NEAR ? of.near : d < MID ? of.mid : of.far;
+      const of = meshes[p.kind]; let m = d < close ? of.near : d < middle ? of.mid : of.far;
       if (m.count >= m.instanceMatrix.count) m = m === of.near && of.mid.count < of.mid.instanceMatrix.count ? of.mid : of.far;
       if (m.count >= m.instanceMatrix.count) continue;
       m.instanceMatrix.array.set(a, m.count * 16); p.color.toArray(m.instanceColor.array, m.count * 3); m.count++;

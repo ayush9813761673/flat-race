@@ -9,8 +9,14 @@ import { skies, sky } from './sky.js';
 import { me } from '../cars/cars.js';
 
 Object.assign(lamp.shadow.camera, { left: -75, right: 75, top: 28, bottom: -28, near: 5, far: 620 });
-const SHADE_N = phone ? 2048 : 4096;
+let SHADE_N = phone ? 2048 : 4096;
 lamp.shadow.mapSize.set(SHADE_N, SHADE_N);
+/** How fine the shadow picture is, in points along a side. */
+export function setShadowSize(n) {
+  if (n === SHADE_N) return;
+  SHADE_N = n; lamp.shadow.mapSize.set(n, n);
+  lamp.shadow.map?.dispose(); lamp.shadow.map = null;                // three makes a new one for the next picture
+}
 lamp.shadow.radius = 2;
 lamp.shadow.bias = -0.0004;
 lamp.shadow.normalBias = 0.04;

@@ -85,7 +85,9 @@ positions and times, so this is made for friends, not for prizes.
 
 ## The picture
 
-The game starts with the best picture (Ultra). If it runs slowly, it takes some of it away by itself; what you pick in Settings stays as you picked it.
+The picture is on Automatic: it starts with a guess from the name of the graphics chip, and then goes up or down through seven steps until the game runs smoothly
+(`src/render/pace.js`, the steps are in `src/ui/effects.js`). The first steps draw fewer points and let each effect do less work; only the last three switch effects off.
+It goes up only in the menu, never in a race. Low, Medium, High and Ultra in Settings stay as you picked them. Settings also shows the step and the graphics chip in use.
 
 Twelve steps make the picture, plus fresh tire marks from every car. All of them are on from the start. Each has a switch
 in the list that H opens; while it is open the keys 1 to 9 work too, and 0 switches all of them. On a slow computer the game first draws fewer points and then switches off the

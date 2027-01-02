@@ -68,6 +68,13 @@ function addOpen(d0, s0, d1, s1, half, press) {
   for (const a of u < 8 ? [0, SQUARE] : u > SQUARE - 8 ? [0, -SQUARE] : [0]) for (const b of v < 8 ? [0, SQUARE] : v > SQUARE - 8 ? [0, -SQUARE] : [0]) marks.todo.push([-1, u + a, v + b, u + a + x1 - x0, v + b + y1 - y0, nx, ny, w, half, press]);
   return true;
 }
+/** Makes the shader of the marks before the first one is needed. */
+export function warmMarks() {
+  const auto = renderer.autoClear, target = renderer.getRenderTarget();
+  renderer.autoClear = false; renderer.setRenderTarget(marks.map); marks.mesh.geometry.setDrawRange(0, 0);
+  renderer.render(marks.scene, marks.eye);
+  renderer.setRenderTarget(target); renderer.autoClear = auto;
+}
 /** Draws the new marks into the picture. */
 export function pressMarks() {
   if (!marks.wipe && !marks.todo.length && !marks.empty.length) return;

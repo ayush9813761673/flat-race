@@ -12,7 +12,7 @@ import { place } from '../maps/place.js';
 import { composer, scene, camera, lamp, light, setComposer, renderer, resize } from './renderer.js';
 import { sunUniform, SUN_GLSL } from './sky.js';
 import { grainPic } from './textures.js';
-import { pressMarks } from './marks.js';
+import { pressMarks, warmMarks } from './marks.js';
 import { drawMirror, mirror } from './lake.js';
 import { me, cars } from '../cars/cars.js';
 import { showSnow, spray } from './spray.js';
@@ -55,7 +55,7 @@ class Step extends Pass {
 /** The 3D picture, with its depth. */
 class ScenePass extends Pass {
   constructor() { super(); this.needsSwap = false; }
-  setSize(w, h) { pic.setSize(w, h); mirror.map.setSize(max(1, w >> 1), max(1, h >> 1)); }
+  setSize(w, h) { pic.setSize(w, h); mirror.map.setSize(max(1, floor(w * mirror.size)), max(1, floor(h * mirror.size))); }
   render(renderer) {
     renderer.setRenderTarget(pic);
     renderer.render(scene, camera);
@@ -67,27 +67,28 @@ class ScenePass extends Pass {
 class ShadePass extends GTAOPass {
   constructor() {
     super(scene, camera, 4, 4);
+    this.part = 2;
     this.setGBuffer(pic.depthTexture);
     this.output = GTAOPass.OUTPUT.Off;
     this.needsSwap = false;
     this.updateGtaoMaterial({ radius: 1.5, distanceExponent: 1.2, thickness: 1.5, scale: 1.9, samples: 12, distanceFallOff: 1 });
     this.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
   }
-  setSize(w, h) { super.setSize(max(1, w >> 1), max(1, h >> 1)); }
+  setSize(w, h) { super.setSize(max(1, floor(w / this.part)), max(1, floor(h / this.part))); }
 }
 export const shadePass = new ShadePass();
 
-/** Light in thin fog: walks from the camera to every point in 30 steps. */
+/** Light in thin fog: walks from the camera to every point in up to 30 steps. */
 export const beamPass = new Step({
   tDepth: { value: pic.depthTexture }, uGrain: { value: grainPic }, uInv: view_.inv, uEye: { value: camera.position },
   uSunMap: { value: null }, uSunAt: { value: lamp.shadow.matrix }, uSunny: { value: 0 }, uSunColor: { value: new THREE.Color() },
   uLamp: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) }, uFloor: { value: 0 }, uTime: { value: 0 },
-  uWood: { value: Array.from({ length: 3 }, () => new THREE.Vector3()) }, uSun: sunUniform, uFog: { value: 0.3 }, uCone: { value: 1 },
+  uWood: { value: Array.from({ length: 3 }, () => new THREE.Vector3()) }, uSun: sunUniform, uFog: { value: 0.3 }, uCone: { value: 1 }, uSteps: { value: 30 },
 }, /* glsl */`
   ${SUN_GLSL}
   precision highp sampler2DShadow;
   uniform highp sampler2D tDepth; uniform sampler2D uGrain; uniform sampler2DShadow uSunMap;
-  uniform mat4 uInv, uSunAt, uLamp[4]; uniform vec3 uEye, uSunColor, uWood[3]; uniform float uSunny, uFloor, uTime, uFog, uCone; varying vec2 vUv;
+  uniform mat4 uInv, uSunAt, uLamp[4]; uniform vec3 uEye, uSunColor, uWood[3]; uniform float uSunny, uFloor, uTime, uFog, uCone, uSteps; varying vec2 vUv;
   void main() {
     vec4 far = uInv * vec4(vUv * 2.0 - 1.0, texture2D(tDepth, vUv).r * 2.0 - 1.0, 1.0);
     vec3 way = far.xyz / far.w - uEye; float len = length(way), reach = min(len, 150.0); way /= len;
@@ -98,7 +99,8 @@ export const beamPass = new Step({
     float glow = 0.12 + 0.95 * pow(max(dot(way, uSun), 0.0), 8.0);
     vec3 sum = vec3(0.0); float last = 0.0;
     for (int i = 0; i < 30; i++) {
-      float t = reach * pow((float(i) + start) / 30.0, 1.6), step_ = t - last; last = t;
+      if (float(i) >= uSteps) break;
+      float t = reach * pow((float(i) + start) / uSteps, 1.6), step_ = t - last; last = t;
       vec3 p = uEye + way * t;
       if (way.y > 0.0 && p.y - uFloor > 14.0) break;          // above the fog
       float wood = 0.0; for (int k = 0; k < 3; k++) wood = max(wood, 1.0 - smoothstep(30.0, 70.0, length(p.xz - uWood[k].xz)));
@@ -170,10 +172,10 @@ export const join = new Step({
 
 /** Motion blur: where was this point one picture ago? The cars are followed on their own. */
 export const blurPass = new Step({
-  tDiffuse: { value: null }, tDepth: { value: pic.depthTexture }, uInv: view_.inv, uBefore: view_.before, uMuch: { value: 0 },
+  tDiffuse: { value: null }, tDepth: { value: pic.depthTexture }, uInv: view_.inv, uBefore: view_.before, uMuch: { value: 0 }, uSteps: { value: 16 },
   uCar: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) }, uCarBefore: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) },
 }, /* glsl */`
-  uniform sampler2D tDiffuse; uniform highp sampler2D tDepth; uniform mat4 uInv, uBefore, uCar[4], uCarBefore[4]; uniform float uMuch; varying vec2 vUv;
+  uniform sampler2D tDiffuse; uniform highp sampler2D tDepth; uniform mat4 uInv, uBefore, uCar[4], uCarBefore[4]; uniform float uMuch, uSteps; varying vec2 vUv;
   void main() {
     vec4 me = texture2D(tDiffuse, vUv); bool car = me.a < 0.5;
     vec4 p = uInv * vec4(vUv * 2.0 - 1.0, texture2D(tDepth, vUv).r * 2.0 - 1.0, 1.0); p /= p.w;
@@ -187,7 +189,8 @@ export const blurPass = new Step({
     float start = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 sum = me.rgb; float n = 1.0;
     for (int i = 0; i < 16; i++) {
-      vec4 c = texture2D(tDiffuse, vUv + move * ((float(i) + start) / 16.0 - 0.5));
+      if (float(i) >= uSteps) break;
+      vec4 c = texture2D(tDiffuse, vUv + move * ((float(i) + start) / uSteps - 0.5));
       if ((c.a < 0.5) != car) continue;                   // the road never smears over a car
       sum += c.rgb; n += 1.0;
     }
@@ -226,6 +229,24 @@ grade.before = () => { grade.uniforms.uTime.value = spray.time; };
 setComposer(new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false })));
 for (const p of [new ScenePass(), shadePass, beamPass, join, blurPass, glow, grade]) composer.addPass(p);
 shadePass.enabled = beamPass.enabled = blurPass.enabled = glow.enabled = false;
+/** How much work each part of the picture is: points at the edges, steps through the fog and along the blur, and the size of the small pictures. */
+export function setWork({ edges, fog, fogSize, blur, shade, mirrored }) {
+  if (pic.samples !== edges) { pic.samples = edges; pic.dispose(); }
+  beamPass.uniforms.uSteps.value = fog; beamPass.size = fogSize; blurPass.uniforms.uSteps.value = blur; shadePass.part = shade; mirror.size = mirrored;
+}
+/** Makes every shader that this map can need, while nobody is driving yet. Otherwise each new one stops the picture for a moment, and on Windows for a long one. Of everything it draws one piece, into one point. */
+export function warmUp() {
+  const hidden = [], culled = [], many = [];
+  scene.traverse((o) => { if (o.isLight) return; if (!o.visible) { hidden.push(o); o.visible = true; } if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } if (o.isInstancedMesh && o.instanceMatrix.count) { many.push([o, o.count]); o.count = 1; } });
+  const target = renderer.getRenderTarget();
+  renderer.setRenderTarget(pic); pic.scissorTest = true; pic.scissor.set(0, 0, 1, 1);
+  renderer.render(scene, camera);
+  pic.scissorTest = false; renderer.setRenderTarget(target);
+  for (const o of hidden) o.visible = false;
+  for (const o of culled) o.frustumCulled = true;
+  for (const [o, n] of many) o.count = n;
+  warmMarks();
+}
 /** Keeps this picture's places for the next one. */
 function remember() {
   view_.before.value.copy(view_.now);
