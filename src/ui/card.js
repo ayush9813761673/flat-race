@@ -5,7 +5,7 @@ import { stopPlay } from '../modes/replay.js';
 import { openCareer } from '../modes/career.js';
 import { showResult } from './result.js';
 import { say } from '../net/cars.js';
-import { toMenu } from '../net/room.js';
+import { toLobby, toMenu } from '../net/room.js';
 import { showLobby } from './friends.js';
 import { showPick } from './menu.js';
 import { openPhoto, photo } from '../modes/photo.js';
@@ -21,6 +21,7 @@ function headline(name) {
   const over = race.state === 'done' && (name === 'result' || name === 'lobby'), place = over && racers().length > 1 && !mode().verdict && !race.cup ? placeOf(me) : 0, h = $('card').querySelector('h1');
   h.textContent = place === 1 ? 'You won' : place ? `${nth(place)} place` : over ? 'Finish' : NAMES[name] ?? 'Turbo Yeti';
   h.classList.toggle('won', place === 1);
+  $('card').classList.toggle('over', over && name === 'lobby');
 }
 let page = '';
 /** Shows one page of the card, with a line of text above it. */
@@ -53,7 +54,7 @@ export async function act(from, work) {
 export function quit() {
   if (photo.on) return openPhoto(false);
   if (race.state === 'replay') return stopPlay();
-  if (online.room) return say({ t: roaming() && online.room.host === online.room.seat ? 'end' : 'leave' });
+  if (online.room) return roaming() && online.room.host === online.room.seat && !online.lost ? say({ t: 'end' }) : toLobby();         // still in the room
   if (race.visit) { race.visit = null; return start(); }     // back to where the race was found
   const back = race.event;
   wipe(() => { toMenu(); if (back) openCareer(); else view('home', HOME); });

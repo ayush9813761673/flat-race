@@ -9,9 +9,9 @@ import { MAPS, CARS } from '../shared/catalog.js';
 import { MAPS as PLACES } from '../src/maps/data.js';
 import { CARS as SPECS } from '../src/cars/specs.js';
 
-async function setup(t, { email = true } = {}) {
+async function setup(t, { email = true, ...more } = {}) {
   const mails = [];
-  const server = createServer({ secret: 'test-secret', sendCode: email ? async (to, code) => { if (to.startsWith('broken')) throw new Error('no mail'); mails.push([to, code]); } : null });
+  const server = createServer({ secret: 'test-secret', sendCode: email ? async (to, code) => { if (to.startsWith('broken')) throw new Error('no mail'); mails.push([to, code]); } : null, ...more });
   await new Promise((r) => server.listen(0, r));
   t.after(() => server.stop());
   const host = `localhost:${server.address().port}`;
@@ -90,7 +90,7 @@ test('only signed in players on our own page get a connection', async (t) => {
 });
 
 test('friends share a room, race and see each other', async (t) => {
-  const { login, connect, server } = await setup(t);
+  const { login, connect, server } = await setup(t, { grace: 60, hold: 200 });
   const a = await connect(await login('ana')), b = await connect(await login('bo'));
   a.say({ t: 'create' });
   const { code } = await a.next((m) => m.t === 'room');
@@ -111,11 +111,13 @@ test('friends share a room, race and see each other', async (t) => {
   b.say({ t: 'done', seat: 1, time: 1 });
   await quiet();
   assert.ok(!a.got.some((m) => m.t === 'cars' || m.t === 'done'));
-  a.ws.close();                                                     // the host leaves: the other one takes over
+  a.ws.close();                                                     // the host is gone: the other one takes over
+  assert.deepEqual((await b.next((m) => m.t === 'room' && m.players[0].away)).players.map((p) => p.away), [true, false]);
   assert.equal((await b.next((m) => m.t === 'room' && m.host === 1)).state, 'race');
   b.say({ t: 'cars', c: [at(0)] });
   b.say({ t: 'leave' });
   await b.next((m) => m.t === 'left');
+  await new Promise((r) => setTimeout(r, 300));                     // Ana's seat was kept for a moment
   assert.equal(server.rooms.size, 0);
 });
 
@@ -218,6 +220,112 @@ test('finishing counts, ends the race and opens the lobby', async (t) => {
   for (const [p, seat] of [[a, 0], [b, 1]]) { p.say({ t: 'cars', c: [[seat, 0, 5999, 0, 50, 0, 0]] }); p.say({ t: 'done', seat, time: 99 + seat }); }
   assert.equal((await b.next((m) => m.t === 'done')).time, 99);
   assert.deepEqual((await b.next((m) => m.t === 'room' && m.state === 'lobby')).racing, []);
+});
+
+/** Two friends in a room. */
+async function two(t, more) {
+  const all = await setup(t, more), cookie = await all.login('ana'), a = await all.connect(cookie), b = await all.connect(await all.login('bo'));
+  a.say({ t: 'create' });
+  const mine = await a.next((m) => m.t === 'room');
+  b.say({ t: 'join', code: mine.code });
+  const his = await b.next((m) => m.t === 'room');
+  await a.next((m) => m.t === 'room');
+  return { ...all, cookie, a, b, mine, his, room: all.server.rooms.get(mine.code) };
+}
+
+test('a room stays open from race to race, and who stops early is still in it', async (t) => {
+  const { a, b, room } = await two(t);
+  for (let n = 1; n <= 3; n++) {
+    a.say({ t: 'set', map: n % 2 ? 'coast' : 'winter', laps: 1 });
+    a.say({ t: 'start' });
+    assert.equal((await b.next((m) => m.t === 'room' && m.state === 'race')).round, n);
+    await b.next((m) => m.t === 'go');
+    a.say({ t: 'rest' });                                           // the host has had enough of this race: Bo drives on, and leads
+    const now = await b.next((m) => m.t === 'room' && m.racing.length === 1);
+    assert.deepEqual([now.state, now.host, now.racing, now.players.length], ['race', 1, [1], 2]);
+    b.say({ t: 'rest' });
+    const then = await b.next((m) => m.t === 'room' && m.state === 'lobby');
+    assert.deepEqual([then.host, then.players.length], [0, 2]);    // and then Ana is the host again
+  }
+  assert.equal(room.players.size, 2);
+});
+
+test('a lost connection keeps the seat, the race and the lead of the room', async (t) => {
+  const { connect, cookie, a, b, mine, his, room, server } = await two(t, { grace: 300 });
+  assert.ok(mine.key && his.key && mine.key !== his.key);
+  assert.ok(!JSON.stringify(his.players).includes(mine.key) && !JSON.stringify(mine.players).includes('key'));       // nobody is told the key of somebody else
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  a.ws.terminate();
+  await b.next((m) => m.t === 'room' && m.players[0].away);
+  const thief = await connect(cookie);
+  thief.say({ t: 'back', code: mine.code, key: his.key.slice(1), seat: 0 });               // a wrong key is only a new friend
+  assert.equal((await thief.next((m) => m.t === 'room')).seat, 2);
+  thief.say({ t: 'leave' });
+  const back = await connect(cookie);
+  back.say({ t: 'back', code: mine.code, key: mine.key, round: 1 });
+  const now = await back.next((m) => m.t === 'room');
+  assert.deepEqual([now.seat, now.host, now.state, now.racing, now.players.length, now.players.find((p) => p.seat === 0).id], [0, 0, 'race', [0, 1], 2, mine.players[0].id]);
+  back.say({ t: 'cars', c: [[0, 1, -20, 0, 10, 0, 0], [3, 1, -20, 0, 10, 0, 0]] });
+  assert.deepEqual((await b.next((m) => m.t === 'cars')).c.map((c) => c[0]), [0, 3]);
+  // Away for longer than a race waits: Bo leads, and Ana still finds her seat and her race.
+  back.ws.terminate();
+  await b.next((m) => m.t === 'room' && m.host === 1 && m.racing.length === 1);
+  const later = await connect(cookie);
+  later.say({ t: 'back', code: mine.code, key: mine.key, round: 1 });
+  assert.deepEqual((await later.next((m) => m.t === 'room')).racing.sort(), [0, 1]);
+  // The page was loaded again: she is not driving any more, but she is in the room.
+  const loaded = await connect(cookie), shut = new Promise((r) => later.ws.on('close', r));
+  loaded.say({ t: 'back', code: mine.code, key: mine.key });
+  assert.deepEqual((await loaded.next((m) => m.t === 'room')).racing, [1]);
+  assert.equal(await shut, 4001);                                   // the other tab is told why
+  b.say({ t: 'rest' });
+  assert.equal((await loaded.next((m) => m.t === 'room' && m.state === 'lobby')).host, 0);
+  assert.equal(server.rooms.size, 1); assert.equal(room.players.size, 2);
+});
+
+test('a room nobody comes back to is closed, and a seat of somebody long gone goes to a friend at the door', async (t) => {
+  const { login, connect, a, b, mine, server } = await two(t, { grace: 30, hold: 400 });
+  const c = await connect(await login('cy')), d = await connect(await login('di')), e = await connect(await login('ed'));
+  for (const p of [c, d]) { p.say({ t: 'join', code: mine.code }); await p.next((m) => m.t === 'room'); }
+  e.say({ t: 'join', code: mine.code });
+  assert.equal((await e.next((m) => m.t === 'error')).text, 'This room is full.');
+  b.ws.terminate();
+  await a.next((m) => m.t === 'room' && m.players.some((p) => p.away));
+  await quiet();
+  e.say({ t: 'join', code: mine.code });
+  assert.deepEqual((await e.next((m) => m.t === 'room')).players.map((p) => p.name).sort(), ['ana', 'cy', 'di', 'ed']);
+  for (const p of [a, c, d, e]) p.ws.terminate();
+  await quiet();
+  assert.equal(server.rooms.size, 1);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(server.rooms.size, 0);
+});
+
+test('after a restart of the server the same friends find the same room again', async (t) => {
+  const { login, connect, server } = await setup(t), a = await connect(await login('ana')), b = await connect(await login('bo')), old = { t: 'back', code: 'KMPRT', map: 'coast', laps: 3, weather: 'rain', mode: 'race', round: 4 };
+  b.say({ ...old, key: 'of bo', seat: 1, host: false });                                    // the guest is faster
+  const first = await b.next((m) => m.t === 'room' && m.map === 'coast');
+  assert.deepEqual([first.code, first.seat, first.laps, first.weather, first.state], ['KMPRT', 1, 3, 'rain', 'lobby']);
+  a.say({ ...old, key: 'of ana', seat: 0, host: true });
+  const now = await a.next((m) => m.t === 'room' && m.host === 0);
+  assert.deepEqual([now.seat, now.players.length], [0, 2]);
+  const c = await connect(await login('cy'));
+  for (const code of ['nope', '', 'KMPR1', null]) { c.say({ ...old, code, key: 'x' }); assert.equal((await c.next((m) => m.t === 'left')).text, 'This room is no longer open.'); }
+  c.say({ ...old, key: 5 }); await c.next((m) => m.t === 'left');
+  assert.equal(server.rooms.size, 1);
+});
+
+test('many messages at once after a hiccup are fine, a flood is not', async (t) => {
+  const { a, b } = await two(t), car = (s) => ({ t: 'cars', c: [[0, 0, s, 0, 1, 0, 0]] });
+  a.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  for (let i = 0; i < 300; i++) a.say(car(-i / 10));                // 15 seconds of news that were stuck somewhere
+  await b.next((m) => m.t === 'cars' && m.c[0][2] === -29.9);
+  assert.equal(a.ws.readyState, 1);
+  const closed = new Promise((r) => a.ws.on('close', r));
+  for (let i = 0; i < 1500; i++) a.say(car(0));
+  assert.equal(await closed, 1008);
 });
 
 test('a fifth player finds the room full', async (t) => {
@@ -349,6 +457,11 @@ test('free drive: a car can be anywhere on the map, friends drop in, and only th
   await b.next((m) => m.t === 'go');
   const room = server.rooms.get(code);
   assert.deepEqual([...room.racing], [0, 1]);
+  b.say({ t: 'rest' });                                             // a look at the lobby, and back into the drive
+  await a.next((m) => m.t === 'room' && m.racing.length === 1);
+  b.say({ t: 'start' });
+  await b.next((m) => m.t === 'go');
+  assert.deepEqual([room.state, [...room.racing]], ['race', [0, 1]]);
   a.say({ t: 'cars', c: [[0, 5000, 0, 0, 20, 0, 0]] });             // off the map
   a.say({ t: 'cars', c: [[1, 0, 0, 0, 20, 0, 0]] });                // not Ana's car
   a.say({ t: 'cars', c: [[0, -800, -900, 0, 20, 0, 0]] });

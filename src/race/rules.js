@@ -57,7 +57,7 @@ function pickCars() {
   if (r) {
     race.laps = r.laps;
     const lead = r.players.find((p) => p.seat === r.host)?.car ?? 'rally', others = rivals(lead);
-    cars.forEach((c, seat) => { const p = r.players.find((o) => o.seat === seat); c.out = !p && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, p?.car ?? others[(seat - r.host + 4) % 4 - 1] ?? lead, p?.look ?? null); });
+    cars.forEach((c, seat) => { const p = r.players.find((o) => o.seat === seat && !o.away); c.out = !p && !!mode().alone; c.tune = c.skill = null; if (!c.out || !c.root) giveCar(c, p?.car ?? others[(seat - r.host + 4) % 4 - 1] ?? lead, p?.look ?? null); });
   } else if (race.event) {
     const e = race.event, { car, tune, others, skill } = lineOf(e);
     race.laps = e.laps;
