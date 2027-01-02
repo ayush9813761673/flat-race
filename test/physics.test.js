@@ -367,22 +367,25 @@ test('easy computer cars take longer round than hard ones', () => {
 });
 
 // A person who is not good at this: keys only, half a second late, three looks a second, forgets one press in five, never brakes.
-function clumsy(m, spec, steers = true) {
-  const b = createBody(TUNING[spec.id], { ...ASSISTS, road: 'strong' }), c = { spec, sim: b }, late = [];
-  let seed = 7, steer = 0, t = 0, n = 0, off = 0, turned = 0;
+const CLUMSY = { late: 0.55, each: 72, forgets: 0.2, blind: 1.6 }, NORMAL = { late: 0.28, each: 36, forgets: 0.04, blind: 1.1 };
+function clumsy(m, spec, steers = CLUMSY, help = 'strong', until = Infinity) {
+  const b = createBody(TUNING[spec.id], { ...ASSISTS, road: help, braking: help }), c = { spec, sim: b }, late = [];
+  let seed = 7, steer = 0, t = 0, n = 0, off = 0, turned = 0, first = Infinity;
   const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   placeBody(b, 1.7, -20);
-  for (; b.s < (m.finish ?? m.length) && t < 300; n++, t += STEP) {
-    if (steers && n % 72 === 0) {
+  for (; b.s < Math.min(until, m.finish ?? m.length) && t < 300; n++, t += STEP) {
+    if (steers && n % steers.each === 0) {
       const v = Math.max(b.speed, 4), r = road(b.s), q = road(b.s + 5 + v * 0.8), dx = q.x - r.x - Math.cos(r.a) * b.d, dz = q.z - r.z - Math.sin(r.a) * b.d, yaw = r.a + b.psi + Math.atan2(b.w, v);
       const miss = dx * Math.cos(yaw) + dz * Math.sin(yaw) - b.yawRate * v * 0.32;
-      late.push([t + 0.55, Math.abs(miss) < 1.6 || chance() < 0.2 ? 0 : Math.sign(miss)]);
+      late.push([t + steers.late, Math.abs(miss) < steers.blind || chance() < steers.forgets ? 0 : Math.sign(miss)]);
     }
     while (late.length && late[0][0] <= t) steer = late.shift()[1];
     stepBody(b, brakeHelp(Object.assign(c, { u: b.u, s: b.s }), { gas: 1, brake: 0, hand: 0, steer }));
-    off += Math.abs(b.d) > m.road + 0.4; turned += Math.cos(b.psi) < 0;
+    const out = Math.abs(b.d) > m.road + 0.4;
+    if (out && !off) first = b.s;
+    off += out; turned += Math.cos(b.psi) < 0;
   }
-  return { t, off: off / n, turned };
+  return { t, off: off / n, turned, first };
 }
 test('with the help a new player has, a clumsy driver stays on the road and beats an easy car', () => {
   for (const [id, car, sky] of [['coast', 'electric'], ['himal', 'super'], ['winter', 'rally'], ['gp', 'coupe', 'rain']]) {
@@ -399,6 +402,30 @@ test('with the help a new player has, a clumsy driver stays on the road and beat
     assert.ok(me.t < t * 0.98, `${car} on ${id}: ${me.t.toFixed(0)} s, the easy car ${t.toFixed(0)} s`);
   }
   setCourse(mapOf('winter')); setWeather(dressed(mapOf('winter')));
+});
+
+test('light help, which everybody starts with: you have to steer, but who steers stays on the road and is faster than with strong help', () => {
+  for (const [id, car] of [['coast', 'super'], ['himal', 'rally'], ['winter', 'rally'], ['gp', 'coupe']]) {
+    const m = dressed(mapOf(id)), spec = CARS.find((c) => c.id === car);
+    setCourse(m); setWeather(m); setDeep(id === 'winter');          // with the banks of snow, as in the game
+    assert.ok(clumsy(m, spec, null, 'light', 2000).first < 2000, `${car} on ${id} drives by itself, like a train`);
+    const light = clumsy(m, spec, NORMAL, 'light'), strong = clumsy(m, spec, NORMAL, 'strong');
+    assert.ok(light.off < 0.03 && !light.turned, `${car} on ${id}: ${(light.off * 100).toFixed(1)} % off the road`);
+    assert.ok(light.t < strong.t, `${car} on ${id}: ${light.t.toFixed(1)} s, with strong help ${strong.t.toFixed(1)} s`);
+  }
+  setDeep(0); setCourse(mapOf('winter')); setWeather(dressed(mapOf('winter')));
+});
+
+test('light brake help takes the gas back first, and leaves the brake alone when you are not too fast', () => {
+  setCourse(mapOf('gp')); setWeather(dressed(mapOf('gp')));
+  const b = createBody(TUNING.super, { ...ASSISTS, road: 'light', braking: 'light' }), c = { spec: CARS.find((x) => x.id === 'super'), sim: b, s: 0 }, gas = { gas: 1, brake: 0, hand: 0, steer: 0 };
+  const at = (u) => { placeBody(b, 0, c.s, 0, u); return brakeHelp(Object.assign(c, { u }), gas); };
+  let limit = 10; while (at(limit).gas === 1 && limit < 110) limit += 0.1;
+  if (limit >= 110) { c.s = 400; limit = 10; while (at(limit).gas === 1 && limit < 110) limit += 0.1; }
+  assert.ok(limit < 110);
+  const little = at(limit + 0.5), much = at(limit + 6), strong = brakeHelp(c, gas, 'strong');
+  assert.ok(little.gas > 0 && little.gas < 1 && !little.brake, 'a little too fast: only less gas');
+  assert.ok(!much.gas && much.brake > 0.5 && much.brake < strong.brake, 'much too fast: it brakes, but softer than strong help');
 });
 
 test('every computer driver gets away from the line on snow and ice, and does not roll back', () => {

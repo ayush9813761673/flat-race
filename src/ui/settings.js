@@ -14,8 +14,8 @@ const ON = [[true, 'On'], [false, 'Off']];
 // key, name, choices, what it does.
 const ROWS = [
   ['level', 'Bots', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], 'How fast the cars of the computer are. With friends, the host picks.'],
-  ['road', 'Road help', [['strong', 'Strong'], ['light', 'Light'], [false, 'Off']], 'Strong: the car goes round bends by itself and stays on the road, you steer across it. Light: you do part of the turning.'],
-  ['braking', 'Brake help', ON, 'Brakes for you before a bend.'],
+  ['road', 'Road help', [['strong', 'Strong'], ['light', 'Light'], [false, 'Off']], 'Light: you steer, and the car helps a little in bends. Strong: the car goes round bends by itself and stays on the road.'],
+  ['braking', 'Brake help', [['strong', 'Strong'], ['light', 'Light'], [false, 'Off']], 'Light: takes the gas back and brakes softly when you are too fast for a bend. Strong: brakes early and hard for you.'],
   ['quality', 'Picture', Object.entries(QUALITY).map(([id, q]) => [id, q.name]), 'Automatic gives the best picture that still runs smoothly here. H shows a switch for every effect.'],
   ['physics', 'Handling', [['new', 'New'], ['classic', 'Classic']], 'New has tires, springs and gears. Classic is the first, simple handling, without road or brake help.'],
   ['gears', 'Gears', [['auto', 'Automatic'], ['manual', 'Manual']], 'Manual: E and Q, or B and X on a gamepad.'],
@@ -66,7 +66,7 @@ export function showSettings() {
   const r = online.room;
   showChip();
   for (const row of box.querySelectorAll('[data-key]')) {
-    const { key } = row.dataset, now = key === 'physics' ? physics() : key === 'quality' ? quality.now : key === 'road' && settings.road === true ? 'strong' : settings[key];
+    const { key } = row.dataset, now = key === 'physics' ? physics() : key === 'quality' ? quality.now : settings[key];
     for (const b of row.querySelectorAll('button')) { b.setAttribute('aria-pressed', b.value === String(now)); b.disabled = !!r && (key === 'physics' && (r.host !== r.seat || r.state !== 'lobby') || key === 'level' && r.host !== r.seat); }
   }
 }

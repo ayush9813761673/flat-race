@@ -28,10 +28,18 @@ export const LEVELS = {
 };
 const paceOf = (c, level) => level.pace[c.spec.level > 1 ? 1 : 0];
 const nearPlayer = (c, you, level) => you && c !== you && !you.out ? clamp(1 - (c.s - you.s - 15) * 0.0012, level.wait, level.catchUp) : 1;       // stay near the player
-/** Brake help: slows a person's car in time for the next bend. */
-export function brakeHelp(c, input, help = helpOf(c.sim.assist)) {
+/** Light brake help: as HELP, but it lets you take more speed into a bend, and is softer. */
+const LIGHT = { brake: 0.98, fastBrake: 0.93, look: 0.3 };
+/** Brake help: slows a person's car in time for the next bend. `how`: 'strong' or 'light'; true was saved before there were two. */
+export function brakeHelp(c, input, how = c.sim.assist.braking, road = helpOf(c.sim.assist)) {
   if (input.hand > 0.5 || c.u < 8 || onCut(c.sim)) return input;
+  const light = how === 'light', help = light ? LIGHT : road;
   const plan = speedPlan(c.spec.id), over = c.u - min(plan[Math.floor(wrap(c.s + c.u * 0.1))], plan[Math.floor(wrap(c.s + c.u * help.look))]) * (c.spec.level > 1 ? help.fastBrake : help.brake);
+  // First it takes the gas back bit by bit, and only then it brakes.
+  if (light) {
+    const early = surfaceAt(c.sim.d, c.s, c.sim.x, c.sim.z).loose ? 1 : 0, much = over + early;         // gravel and snow need more room
+    return much > 0 ? { ...input, gas: input.gas * max(0, 1 - much / 1.5), brake: max(input.brake, clamp((much - 1) / 6, 0, 0.9)) } : input;
+  }
   // Strong help also slows a car that is about to run wide.
   const wide = help.ahead && c.u > 14 ? abs(c.sim.d + sideways(c.sim) * help.ahead) - (M.road - 0.9) : 0;
   if (wide > 0 && M.open) {
