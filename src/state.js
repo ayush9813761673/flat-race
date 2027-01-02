@@ -37,6 +37,6 @@ export const physics = () => M.open ? 'new' : online.room?.physics ?? (race.even
 
 // Needs the server (server.js). Everyone drives their own car and sends it 20 times a second;
 // the host also drives the empty seats. Opened as a plain file, the game is for one player.
-export const online = { ws: null, room: null, name: null, login: 'name', email: '', since: 0, invite: asked.get('room') };
+export const online = { ws: null, room: null, name: null, login: 'name', email: '', since: 0, lost: false, invite: asked.get('room') };
 /** The weather and the time of day of this race. */
 export const sky_ = () => { const { weather = 'usual', time = 'usual' } = online.room ?? race.event ?? picked; return [weather, time]; };

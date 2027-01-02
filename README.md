@@ -11,7 +11,7 @@ npm install
 npm start        # http://localhost:3000
 ```
 
-Open a room and send the link: friends pick a name and they're in. To try it alone, open the link in a private window.
+Open a room and send the link: friends pick a name and they're in. The room stays open from race to race: the host picks the next map and starts again. *Menu* during a race brings you back to the room, and only *Leave the room* leaves it. Who loses the connection or loads the page again comes back to the same seat. To try it alone, open the link in a private window.
 
 ## The game
 

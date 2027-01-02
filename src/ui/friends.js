@@ -11,7 +11,7 @@ import { clockText, placeOf } from '../race/rules.js';
 import { mode } from '../modes/index.js';
 import { say } from '../net/cars.js';
 import { view, HOME, act } from './card.js';
-import { toFriends, ask, connect, whenOpen } from '../net/room.js';
+import { toFriends, ask, connect, leaveRoom, whenOpen } from '../net/room.js';
 import { goWide } from './menu.js';
 import { hush, isHushed, voiceOf } from '../net/voice.js';
 
@@ -28,16 +28,16 @@ export function showLobby() {
     if (!p) li.className = 'empty';
     li.dataset.voice = p ? voiceOf(seat) : '';
     if (voiceOf(seat) === 'lost') { const k = document.createElement('small'); k.textContent = 'no voice'; k.title = 'Your networks do not let each other in.'; li.append(k); }
-    note.textContent = over ? mode().note?.(c) ?? (c.done ? clockText(c.done) : 'on the road') : seat === r.host ? 'host' : p ? '' : mode().alone ? '' : 'the computer drives';
+    note.textContent = over ? mode().note?.(c) ?? (c.done ? clockText(c.done) : 'on the road') : p?.away ? 'lost the connection' : seat === r.host ? 'host' : p ? '' : mode().alone ? '' : 'the computer drives';
     li.append(note);
     if (p && seat !== r.seat) { const b = document.createElement('button'); b.type = 'button'; b.className = 'hush'; b.textContent = isHushed(seat) ? 'Unmute' : 'Mute'; b.setAttribute('aria-label', `${b.textContent} ${p.name}`); b.onclick = () => hush(seat); li.append(b); }
     if (over && c.out) return;
     list.push([over ? placeOf(c) : seat, li]);
   });
   $('seats').replaceChildren(...list.sort((a, b) => a[0] - b[0]).map((x) => x[1]));
-  const ready = r.host === r.seat && r.state === 'lobby';
+  const again = r.state === 'race' && mode().free && race.state === 'ready', ready = !online.lost && (again || r.host === r.seat && r.state === 'lobby');
   $('begin').disabled = !ready;
-  $('begin').textContent = r.state === 'race' ? 'Race is running' : ready ? (mode().free ? 'Drive' : over ? 'Race again' : 'Start the race') : `Waiting for ${host?.name ?? 'the host'}`;
+  $('begin').textContent = online.lost ? 'Connecting again\u2026' : r.state === 'race' && !again ? 'Race is running' : ready ? (mode().free ? 'Drive' : over ? 'Race again' : 'Start the race') : `Waiting for ${host?.name ?? 'the host'}`;
 }
 /** Name tags above the cars of friends. */
 const tags = cars.map(() => { const e = document.createElement('div'); e.className = 'tag'; e.hidden = true; document.body.append(e); return e; });
@@ -72,7 +72,7 @@ $('join').onsubmit = (e) => { e.preventDefault(); $('oops').textContent = ''; co
 $('create').onclick = () => { $('oops').textContent = ''; connect(); whenOpen({ t: 'create', car: picked.car, look: lookOf(picked.car) }); };
 $('out').onclick = () => act($('join'), async () => { await ask('/api/logout', {}); online.name = null; const ws = online.ws; online.ws = online.room = null; ws?.close(); if (online.login === 'name') await toFriends(); else view('home', HOME); });
 $('begin').onclick = () => { wakeSound(); goWide(); say({ t: 'start' }); };
-$('quit').onclick = () => say({ t: 'leave' });
+$('quit').onclick = leaveRoom;
 $('copy').onclick = async () => {
   const link = `${location.origin}/?room=${online.room.code}`;
   try { await navigator.clipboard.writeText(link); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy link'; }, 1500); }

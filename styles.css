@@ -210,6 +210,12 @@ input[type="range"] { accent-color: var(--red); }
 #log { max-height: 132px; overflow: auto; margin: 6px 0 10px; } #log:empty { display: none; }
 .quick { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 4px 9px; } #card .quick button { padding: 6px 12px; font-size: 13px; font-weight: 600; } #chat .quick button { padding: 6px 11px; border: 0; background: var(--plate); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
 #chat { margin-top: 8px; pointer-events: auto; } #chat input { width: 100%; padding: 10px 12px; border: 0; border-bottom: 3px solid var(--red); background: var(--plate); color: #fff; font: inherit; font-size: 16px; }
+/* In the room, what comes next is always in sight, and after a race the result comes first. */
+[data-view="lobby"]:not([hidden]) { display: contents; }
+#card #next { order: 2; position: sticky; bottom: -26px; z-index: 2; margin: auto -10px 0; padding: 16px 10px 26px; background: linear-gradient(#0b182500, #0b1825 22%); }
+.phone #card #next { flex-wrap: nowrap; gap: 8px; bottom: -12px; padding: 12px 10px 14px; } .phone #card #next button { white-space: nowrap; } .phone #card #next button.plain { padding: 9px 11px; font-size: 13px; }
+@media (max-width: 619px) { #card #next, .phone #card #next { flex-wrap: wrap; bottom: calc(-20px - env(safe-area-inset-bottom)); padding-bottom: calc(20px + env(safe-area-inset-bottom)); } #card #next #begin { flex: 1 0 100%; } #card #next button.plain { flex: 1; } }
+#card.over > h1, #card.over > #say, #card.over > #oops { order: -2; } #card.over #seats { order: -1; }
 #card form.write { display: block; } #voices { min-height: 0; margin-top: 14px; } #card #voices button { padding: 8px 16px; }
 #card #seats .hush { padding: 2px 9px; color: var(--soft); font-size: 13px; font-weight: 500; }
 #seats li[data-voice]:not([data-voice=""])::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--c); } #seats li[data-voice="on"]::before { box-shadow: 0 0 0 4px #7fb8dc80; } #seats li[data-voice="speaks"]::before { box-shadow: 0 0 0 5px #1fae5b; } #seats li[data-voice="mute"]::before { box-shadow: 0 0 0 4px #ffffff40; }
