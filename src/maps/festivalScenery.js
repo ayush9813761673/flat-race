@@ -28,7 +28,7 @@ export function furnishFestival() {
   const clear = (x, z) => hypot(x - SITE.x, z - SITE.z) < SITE.r + 12 || land.spurs.some((o) => { const dx = x - o.x, dz = z - o.z, t = dx * sin(o.a) - dz * cos(o.a), e = abs(dx * cos(o.a) + dz * sin(o.a)); return t > -45 && t < o.L + 45 && e < 24; });
   const taken = [], room = (x, z, r) => !taken.some((t) => hypot(t[0] - x, t[1] - z) < t[2] + r), take = (x, z, r) => { taken.push([x, z, r]); };
   const people = [], fans = [], glowing = [];
-  const someone = (x, z, turn, o = {}) => { (rnd() < 0.5 ? fans : people).push(at(x, z, { turn, ...o, size: Array(3).fill(mix(0.9, 1.08, rnd())), color: pick(SHIRTS) })); };
+  const someone = (x, z, turn, o = {}) => { (rnd() < 0.5 ? fans : people).push(at(x, z, { turn: turn + PI, ...o, size: Array(3).fill(mix(0.9, 1.08, rnd())), color: pick(SHIRTS) })); };
   const lit = (o, place, size, hex) => glowing.push({ s: o.s, on: o, at: place, turn: 0, size, color: col(hex) });
 
   // ── Villages: houses in loose rows along some stretches of road ──

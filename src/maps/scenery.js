@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { floor, dice, mix, noise, abs, sin, cos, sign, PI } from '../util/math.js';
 import { phone } from '../env.js';
-import { ground, road, wrap, LOOP, ROAD, roomAt, lakeAt, pieceOf, plainly, seaside, TILE, M, path } from './course.js';
+import { ground, road, wrap, LOOP, ROAD, roomAt, lakeAt, LAKE, pieceOf, plainly, seaside, TILE, M, path } from './course.js';
 import { place } from './place.js';
 import { mat, col, matte } from '../render/materials.js';
 import { shape, cube } from './shapes.js';
@@ -162,7 +162,7 @@ export function furnish() {
   const people = [], fans = [], glowing = [], out_ = M.wall + 2;
   const someone = (o) => { (rnd() < 0.42 ? fans : people).push({ up: 0, turn: 0, along: true, ...o, size: Array(3).fill(mix(0.9, 1.08, rnd())), color: pick(SHIRTS) }); };
   /** People in loose rows along the road, looking at it. */
-  const crowd = (from, to, sides, thick) => { for (const e of sides) for (let s = from; s < to; s += 0.62 / (thick * many)) if (rnd() < 0.86) someone({ d: e * (out_ + 0.4 + rnd() * 2.8), s, turn: (rnd() - 0.5) * 0.8 + PI / 2 * -e }); };
+  const crowd = (from, to, sides, thick) => { for (const e of sides) for (let s = from; s < to; s += 0.62 / (thick * many)) if (rnd() < 0.86) someone({ d: e * (out_ + 0.4 + rnd() * 2.8), s, turn: (rnd() - 0.5) * 0.8 + PI / 2 * e }); };
   /** Something that shines, fixed to another thing: `at` is measured from that thing. */
   const lit = (o, at, size, hex) => glowing.push({ s: o.s, on: o, at, turn: 0, size, color: col(hex) });
   const flags = (from, to, step) => addProps('flag', mat.tree, Array.from({ length: floor((to - from) / step) * 2 }, (_, i) => ({ d: (i % 2 ? 1 : -1) * (out_ + 4.2), s: from + (i >> 1) * step, up: 0, turn: 0.4, along: true, size: [1, 1, 1], color: pick(SHIRTS) })));
@@ -302,7 +302,11 @@ export function furnish() {
     for (const o of screens) lit(o, [-0.16, 4.75, 0], [0.06, 2.1, 7.2], '#4a7dc8');
     flags(-50, 330, 14); flags(1500, 1640, 12);
   }
-  // Marshals with a flag stand at every map's corners.
+  // Groups on the outside of the corners, where there is something to see.
+  if (M.id !== 'city') for (let from = 170; from < LOOP - 200; from += 230) {
+    let s = from; for (let k = from; k < from + 200; k += 4) if (abs(path.K[k]) > abs(path.K[s])) s = k;
+    if (abs(path.K[s]) > 1 / 150 && !(M.lake && abs(s - LAKE.s) < LAKE.rs + 25) && !(M.jumps ?? []).some(([at]) => abs(at - s) < 60)) crowd(s - 13, s + 13, [-sign(path.K[s])], 0.8);
+  }
   crowdOf(people, fans);
   addProps('tower', mat.neon, glowing, true);
   if (!M.snow) addProps('stick', mat.pole, even(50, M.wall + 0.95, () => ({ up: 0.5 })));

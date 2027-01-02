@@ -4,7 +4,7 @@ import { camera } from '../render/renderer.js';
 import { snowUniforms } from '../render/groundShader.js';
 import { watchStunts } from '../modes/stunts.js';
 import { detailPlants } from '../maps/plants.js';
-import { detailPeople } from '../maps/people.js';
+import { detailPeople, showCars } from '../maps/people.js';
 import { reach } from '../maps/reach.js';
 import { seaTime } from '../render/propMaterials.js';
 import { snow } from '../maps/build.js';
@@ -63,7 +63,7 @@ export function advance(dt) {
   seaTime.value += dt;
   for (const c of cars) { throwSnow(c, dt); if (c.steam > 0.3) letSteam(c, dt); }
   follow(dt);
-  snow.detail(camera.position); detailPlants(camera.position); detailPeople(camera); if (M.open) moveMeadow(camera.position, reach.grass > 0);
+  snow.detail(camera.position); detailPlants(camera.position); showCars(); detailPeople(camera); if (M.open) moveMeadow(camera.position, reach.grass > 0);
   aimSun();
   aimBeams();
   view_.dt += dt;

@@ -1,12 +1,13 @@
-// All sound, made in code: engines (engine.js), tires, wind, the ground, hits and the crowd. M turns it off.
-import { abs, clamp, exp, hypot, max, min, mix, sin, smooth } from '../util/math.js';
-import { M, apart, ROAD } from '../maps/course.js';
+// The sound of driving, made in code: engines (engine.js), tires, wind, the ground and hits. Places and people are in places.js. M turns it all off.
+import { abs, clamp, exp, hypot, max, min, mix } from '../util/math.js';
+import { M, ROAD } from '../maps/course.js';
 import { race, cam } from '../state.js';
 import { me, racers } from '../cars/cars.js';
 import { camera } from '../render/renderer.js';
 import { SURFACES, surfaceAt } from '../physics/surface.js';
 import { VOICES } from './voices.js';
 import { click } from './clicks.js';
+import { playPlaces } from './places.js';
 
 export const sound = { on: true, ctx: null, hit: 0 };
 const gain = (v, to) => { const g = sound.ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
@@ -15,7 +16,7 @@ export function wakeSound() {
   if (!window.AudioContext) return;
   const x = sound.ctx = new AudioContext({ latencyHint: 'interactive' });
   // A limiter at the end: many loud things at once stay clean.
-  const out = x.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 8; out.attack.value = 0.004; out.release.value = 0.16; out.connect(x.destination);
+  const out = x.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 8; out.attack.value = 0.004; out.release.value = 0.16; out.connect(x.destination); sound.out = out;
   sound.master = gain(0, out);
   const buf = sound.noise = x.createBuffer(1, x.sampleRate * 2, x.sampleRate), data = buf.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -23,7 +24,6 @@ export function wakeSound() {
   sound.wind = hiss('bandpass', 520, 0.4);
   sound.road = hiss('lowpass', 180, 0.6);
   sound.loose = hiss('bandpass', 2600, 0.35);
-  sound.crowd = hiss('bandpass', 950, 0.9);
   sound.rough = hiss('bandpass', 900, 6);
   sound.jet = hiss('bandpass', 1500, 0.5);
   // The horn: two notes, a third apart.
@@ -64,6 +64,7 @@ export function playSound(dt = 1 / 60, gas = 0) {
   if (!x) return;
   const t = x.currentTime, to = (p, v, slow = 0.05) => p.setTargetAtTime(v, t, slow), v = abs(me.u), b = me.sim, running = race.state === 'count' || race.state === 'go', loud = sound.on && running && !document.hidden;
   to(sound.master.gain, loud ? 0.75 : 0);
+  playPlaces(x, sound.out, sound.on && !document.hidden, dt);
   if (!loud) return;
   const inside = cam.view === 3, p = camera.position, m = camera.matrixWorld.elements;
   if (dt > 0) { const k = 1 - exp(-8 * dt); ears.vx = mix(ears.vx, clamp((p.x - ears.x) / dt, -130, 130), k); ears.vz = mix(ears.vz, clamp((p.z - ears.z) / dt, -130, 130), k); ears.x = p.x; ears.z = p.z; }
@@ -88,8 +89,6 @@ export function playSound(dt = 1 / 60, gas = 0) {
   to(sound.loose.gain, touch ? hard ? (ground === SURFACES.wet || ground === SURFACES.puddle ? min(v / 40, 1) * 0.12 : 0) : min(v / 45, 1) * 0.07 + clamp(slide / 9, 0, 1) * 0.16 : 0);
   to(sound.loose.at, M.snow ? 2900 : hard ? 4200 : 1700);
   to(sound.wind.gain, min((v / 62) ** 2, 2) * (inside ? 0.12 : 0.24) * (1 - 0.6 * (me.tow ?? 0))); to(sound.wind.at, 380 + 7 * v);
-  const fans = M.id === 'gp' ? smooth(420, 300, abs(apart(me.s, 120))) : smooth(120, 20, abs(apart(me.s, 25)));
-  to(sound.crowd.gain, 0.02 * (M.id === 'gp') + 0.16 * fans * (0.75 + 0.25 * sin(t * 1.7)));
   to(sound.jet.gain, b?.nitro ? 0.2 : 0, 0.06);
   to(sound.horn.gain, racers().reduce((v, c) => c.horn ? max(v, c === me ? 0.16 : 0.2 / (1 + (hypot(c.root.position.x - p.x, c.root.position.z - p.z) / 14) ** 1.3)) : v, 0), 0.015);
   // Hits and landings.
