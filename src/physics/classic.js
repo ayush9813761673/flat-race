@@ -28,7 +28,7 @@ export function drive(c, input, dt) {
   c.d += (c.u * sin(c.psi) + c.w * cos(c.psi)) * dt;
   c.psi += (turn - k * along) * dt;
   // The snow or the barrier beside the road stops you before the trees do.
-  const wall = wallAt();
+  const wall = wallAt(c.d, c.s, c.psi);
   const r = cuts.length && abs(c.d) > wall ? road(c.s) : null, lane = r && cutNear(c.s, r.x + cos(r.a) * c.d, r.z + sin(r.a) * c.d, HALF);
   const into = (c.u * sin(c.psi) + c.w * cos(c.psi)) * sign(c.d);
   if (abs(c.d) > wall && !lane) {

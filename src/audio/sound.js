@@ -1,4 +1,4 @@
-// The sound of driving, made in code: engines (engine.js), tires, wind, the ground and hits. Places and people are in places.js. M turns it all off.
+// The sound of driving, made in code, all but the engines, which were recorded (engine.js, tapes.js): tires, wind, the ground and hits. Places and people are in places.js. M turns it all off.
 import { abs, clamp, exp, hypot, max, min, mix } from '../util/math.js';
 import { M, ROAD } from '../maps/course.js';
 import { race, cam } from '../state.js';
@@ -6,6 +6,7 @@ import { me, racers } from '../cars/cars.js';
 import { camera } from '../render/renderer.js';
 import { SURFACES, surfaceAt } from '../physics/surface.js';
 import { VOICES } from './voices.js';
+import { TAPES } from './tapes.js';
 import { click } from './clicks.js';
 import { playPlaces } from './places.js';
 
@@ -32,19 +33,32 @@ export function wakeSound() {
   // The squeal of a tire: rubber that sticks and lets go, a rough tone and not a clean one.
   sound.squeal = gain(0, sound.master);
   sound.tones = [1, 1.013, 1.52].map((k) => { const o = x.createOscillator(), b = x.createBiquadFilter(); o.type = 'triangle'; b.type = 'bandpass'; b.frequency.value = 900 * k; b.Q.value = 3; o.connect(b); b.connect(gain(0.5, sound.squeal)); o.start(); return [o, k]; });
-  sound.engines = [];
+  sound.engines = []; sound.tapes = {};
   x.audioWorklet?.addModule(new URL('./engine.js', import.meta.url)).then(() => { sound.ready = true; }).catch(() => {});
+}
+/** Fetches the recording of an engine and hands it to the sound thread, which keeps it for every car. */
+function bring(name, node) {
+  if (!name || sound.tapes[name]) return;
+  sound.tapes[name] = 'coming';
+  fetch(new URL(`../../assets/sound/engine_${name}.mp3`, import.meta.url)).then((r) => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then((b) => sound.ctx.decodeAudioData(b)).then((b) => {
+    const data = b.getChannelData(0).slice(), { sampleRate: rate } = b;
+    let click = 0;                                             // every decoder begins with its own short silence
+    for (let i = 1; i < 0.12 * rate; i++) if (abs(data[i]) > abs(data[click])) click = i;
+    node.port.postMessage({ tape: name, data, rate, loops: TAPES[name].map(([rpm, at, cycles]) => [rpm, click + at * rate, cycles]) }, [data.buffer]);
+    sound.tapes[name] = 'here';
+  }).catch(() => { sound.tapes[name] = null; });
 }
 /** One engine: its own voice, how far away it is, and on which side. */
 function engine(i, id) {
   const x = sound.ctx, e = sound.engines[i] ??= {};
   if (e.id === id) return e;
   e.id = id;
-  if (e.node) { e.node.port.postMessage(VOICES[id]); return e; }
+  if (e.node) { e.node.port.postMessage(VOICES[id]); bring(VOICES[id].tape, e.node); return e; }
   e.node = new AudioWorkletNode(x, 'engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: VOICES[id] });
   e.dull = x.createBiquadFilter(); e.dull.type = 'lowpass'; e.dull.frequency.value = 9000;
   e.side = x.createStereoPanner(); e.gain = gain(0, sound.master);
   e.node.connect(e.dull); e.dull.connect(e.side); e.side.connect(e.gain);
+  bring(VOICES[id].tape, e.node);
   e.rpm = e.node.parameters.get('rpm'); e.load = e.node.parameters.get('load');
   return e;
 }
@@ -76,7 +90,7 @@ export function playSound(dt = 1 / 60, gas = 0) {
     let shift = 1;
     if (!mine) { const cx = c.wasAt ? (q.x - c.wasAt[0]) / max(dt, 1e-3) : 0, cz = c.wasAt ? (q.z - c.wasAt[1]) / max(dt, 1e-3) : 0; c.wasAt = [q.x, q.z]; const apart_ = ((cx - ears.vx) * dx + (cz - ears.vz) * dz) / far; if (abs(apart_) < 140) c.shiftTo = 343 / (343 + apart_); shift = c.shift = mix(c.shift ?? 1, c.shiftTo ?? 1, 0.25); }
     to(e.rpm, max(rpm, 1) * shift, 0.02); to(e.load, load, 0.04);
-    to(e.gain.gain, mine ? (inside ? 0.5 : 0.42) : far > 220 ? 0 : 0.62 / (1 + (far / 9) ** 1.35), 0.06);
+    to(e.gain.gain, mine ? (inside ? 0.7 : 0.58) : far > 220 ? 0 : 0.8 / (1 + (far / 9) ** 1.35), 0.06);
     to(e.dull.frequency, mine ? (inside ? 1500 : 7000) : 9000 / (1 + far / 45));
     to(e.side.pan, mine ? 0 : clamp((dx * m[0] + dz * m[2]) / far, -1, 1) * 0.8);
   });

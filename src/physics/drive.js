@@ -2,7 +2,7 @@
 import { spinInput } from '../modes/scenes.js';
 import { physics, race, settings } from '../state.js';
 import { me, racers } from '../cars/cars.js';
-import { brakeHelp, LEVELS, pilot, pilotClassic } from '../race/ai.js';
+import { brakeHelp, LEVELS, STUCK, pilot, pilotClassic } from '../race/ai.js';
 import { drive } from './classic.js';
 import { bump } from './bump.js';
 import { hitAll, moveCar, read, simOf } from './world.js';
@@ -31,7 +31,7 @@ export function moveOne(c, own, dt) {
   if (!own) {
     simOf(c);
     if (c.think-- <= 0) { c.think = 3; c.input = pilot(c, racers(), me, level); }         // 60 times a second is enough
-    if (c.stuck > 5) { rescue(c.sim); c.stuck = 0; }
+    if (c.stuck > STUCK) { rescue(c.sim); c.stuck = 0; }
   } else if ((race.assist ?? settings).braking) own = brakeHelp(c, own);
   moveCar(c, own ?? c.input, !!own);
 }

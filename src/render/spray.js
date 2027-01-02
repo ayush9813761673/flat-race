@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { abs, hypot, min, sin, cos, floor, sign, exp, smooth } from '../util/math.js';
 import { phone } from '../env.js';
-import { beside as isBeside, gravelAt, apart, M, deep, ROAD, lakeAt, icy, road } from '../maps/course.js';
+import { beside as isBeside, gravelAt, apart, BANK, M, deep, ROAD, lakeAt, icy, road } from '../maps/course.js';
 import { scene, camera, light } from './renderer.js';
 import { sunUniform, SUN_GLSL } from './sky.js';
 import { snowUniforms } from './groundShader.js';
@@ -54,7 +54,7 @@ const _spot = new THREE.Vector3();
 /** Throws the snow of one car, from every wheel. */
 export function throwSnow(c, dt) {
   if (!spray.on || dt <= 0 || c.out || abs(apart(c.s, me.s)) > 160) return;
-  const v = hypot(c.u, c.w), inBank = M.snow && deep && abs(c.d) > ROAD + 0.35 && lakeAt(c.d, c.s) > 1.1;
+  const v = hypot(c.u, c.w), inBank = M.snow && deep && abs(c.d) + 0.95 * abs(cos(c.psi)) + 2.1 * abs(sin(c.psi)) > BANK + 0.05 && lakeAt(c.d, c.s) > 1.1;
   const wild = min(abs(c.w) / 5, 1) + min(abs(c.steer), 1) * 0.5 + (abs(c.d) > ROAD ? 1 : 0);
   const hit = inBank && !c.inBank ? 420 * min(v / 25, 1) : 0;                      // a burst when it runs into the bank
   c.inBank = inBank;

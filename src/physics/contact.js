@@ -1,6 +1,6 @@
 // Hits: against the walls beside the road, against the ground, and against other cars. No three.js.
 import { abs, clamp, cos, hypot, max, min, sign, sin } from '../util/math.js';
-import { M, road } from '../maps/course.js';
+import { M, road, sideAt } from '../maps/course.js';
 import { heightAt } from './surface.js';
 import { LIMIT } from '../maps/festival.js';
 import { solidsNear } from '../maps/land.js';
@@ -30,7 +30,7 @@ function stop(b, rx, ry, rz, nx, ny, nz, bounce, rub) {
 const corners = (b, f) => { const { half, long } = b.tune, { X, Z } = b; for (const e of [-1, 1]) for (const g of [-1, 1]) f(X[0] * e * half + Z[0] * g * long, X[2] * e * half + Z[2] * g * long, X[1] * e * half + Z[1] * g * long); };
 /** The wall beside the road stops the corners of the car. */
 export function hitWalls(b) {
-  const wall = M.wall + 0.95;
+  const wall = sideAt(b.d, b.s);
   if (abs(b.d) < wall - b.tune.long - 0.3) return;
   const near = cutNear(b.s, b.x, b.z, HALF + 6), r = road(b.s), ca = cos(r.a), sa = sin(r.a), side = sign(b.d);
   let deep = 0;
@@ -50,7 +50,7 @@ export function hitWalls(b) {
       }
     }
     deep = max(deep, over);
-    b.hit = max(b.hit, stop(b, x, 0, z, -side * ca, 0, -side * sa, M.snow ? 0 : 0.18, M.snow ? 0.35 : 0.2) / 6);
+    b.hit = max(b.hit, stop(b, x, 0, z, -side * ca, 0, -side * sa, M.snow ? 0 : 0.18, M.snow ? 0.12 : 0.2) / 6);
   });
   if (deep) { const k = side * min(deep, 0.4) * 0.5; b.x -= ca * k; b.z -= sa * k; b.d -= k; }
 }

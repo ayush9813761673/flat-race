@@ -3,7 +3,7 @@
 import { abs, cos, floor, hypot, min, sin } from '../util/math.js';
 import { use } from '../maps/course.js';
 import { findRoad, toCrossing } from '../maps/roads.js';
-import { brakeHelp, LEVELS, pilot } from '../race/ai.js';
+import { brakeHelp, LEVELS, STUCK, pilot } from '../race/ai.js';
 import { helpOf, locate, placeBody, stepBody } from './body.js';
 
 /** Does something with the car measured along the road it is on. */
@@ -60,7 +60,7 @@ export function cruise(c, all, dt) {
       c.input = pilot(c, [c, ...others], null, LEVELS.easy);
       [c.d, c.s, c.psi, c.u, c.w] = was;
     }
-    if (c.stuck > 5 || abs(b.d) > 40) { placeBody(b, 2.8, b.s, 0, 0); c.stuck = 0; }
+    if (c.stuck > STUCK || abs(b.d) > 40) { placeBody(b, 2.8, b.s, 0, 0); c.stuck = 0; }
     stepBody(b, c.input, dt);
   });
 }

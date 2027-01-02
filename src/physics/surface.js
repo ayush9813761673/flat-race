@@ -1,6 +1,6 @@
 // What is under a wheel: how high the ground is, how it holds and how much it brakes. No three.js.
 import { abs, cos, sin, min, smooth, fbm } from '../util/math.js';
-import { M, ROAD, flat, gravel, icy, lakeAt, onLane, road } from '../maps/course.js';
+import { BANK, M, ROAD, flat, gravel, icy, lakeAt, onLane, road } from '../maps/course.js';
 import { awayAt, landAt, looseAt } from '../maps/land.js';
 import { cuts, rampAt } from '../maps/tricks.js';
 
@@ -46,7 +46,7 @@ export const heightAt = (d, s, x, z) => under(d, s, x, z) + rampAt(x, z);
 function under(d, s, x, z) {
   if (M.open) return landAt(x, z);
   const a = abs(d), h = flat(d, s, x, z);
-  if (M.snow) return h + (a > 4 && lakeAt(d, s) > 1 ? 0.2 * smooth(4.1, 5.5, a) : 0);
+  if (M.snow) return h + (a > BANK && lakeAt(d, s) > 1 ? 0.3 * smooth(BANK, BANK + 0.9, a) : 0);
   if (a < ROAD + 0.95) return kerbAt(d, s) ? h + 0.035 * (0.5 + 0.5 * sin(s * 7)) * smooth(ROAD - 0.1, ROAD + 0.2, a) : h;
   if (M.id === 'city' || M.paved) return h;
   return h + smooth(ROAD + 1, ROAD + 7, a) * (1 - onLane(d, s, x, z)) * (M.id === 'desert' ? 0.4 * fbm(x / 9 + 90, z / 9 + 90) : 0.35 * fbm(x / 6 + 90, z / 6 + 90));
