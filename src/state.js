@@ -29,10 +29,14 @@ export function setLook(id, look) { looks[id] = cleanLook(look) ?? undefined; st
 /** What was saved here. Until `helps` 2, strong help was what everybody had without asking for it: it drove the car like a train on rails. */
 const saved = { ...store.get('settings') };
 if (saved.helps !== 2) { if (saved.road) saved.road = 'light'; if (saved.braking) saved.braking = 'light'; }
+// Music was off, quiet or loud before there were sliders.
+if (saved.music) { saved.tunes ??= { off: 0, quiet: 60, loud: 95 }[saved.music] ?? 60; delete saved.music; }
 /** How the player likes it. `physics`: 'new' has tires, springs and gears, 'classic' is the first, simple handling. `level`: the computer cars. */
-export const settings = { physics: 'new', level: 'easy', road: 'light', braking: 'light', gears: 'auto', abs: true, traction: true, stability: true, steering: true, rumble: true, shake: true, music: 'quiet', scenes: true, damage: true, hands: 'gloves', skin: 'tan', units: 'km/h', ...saved, helps: 2 };
+export const settings = { physics: 'new', level: 'easy', road: 'light', braking: 'light', gears: 'auto', abs: true, traction: true, stability: true, steering: true, rumble: true, shake: true, sfx: 80, around: 80, tunes: 60, play: 'game', scenes: true, damage: true, hands: 'gloves', skin: 'tan', units: 'km/h', ...saved, helps: 2 };
 if (['new', 'classic'].includes(asked.get('physics'))) settings.physics = asked.get('physics');
 export function saveSettings(change) { Object.assign(settings, change); store.set('settings', settings); }
+/** How loud a slider is set: 1 where the effects and the surroundings begin. Ears hear it evenly when it grows with the square. */
+export const volume = (key) => (Math.min(100, Math.max(0, +settings[key] || 0)) / 80) ** 2;
 /** Metres a second in the unit the player likes. */
 export const inUnits = (v) => v * (settings.units === 'mph' ? 2.23694 : 3.6);
 /** The handling of this race. In a room the host decides for everybody. The festival only knows the new one. */

@@ -113,7 +113,7 @@ export function createServer({ secret, sendCode = null, secure = false, trustPro
 
   const HEADERS = {
     'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin',
-    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://dl.polyhaven.org; frame-ancestors 'none'",
+    'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss: https://cdn.jsdelivr.net https://dl.polyhaven.org; frame-ancestors 'none'",
   };
   async function readBody(req) {
     let text = '';

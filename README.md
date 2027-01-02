@@ -32,7 +32,9 @@ Open a room and send the link: friends pick a name and they're in. The room stay
 - **Slipstream:** close behind another car you go faster. The bar over the dial shows how much it pulls.
 - **Damage:** crashes leave dents, scratches, cracked glass and sparks, and friends see them too. The car drives as before, and is like new in the next race. Settings can turn it off.
 - **You at the wheel:** the camera inside the car shows your hands at work, in gloves or bare, in four skin colours (Settings, Hands and Skin).
-- **Music:** seven songs the game makes itself while you drive. They open up the faster you go. Nothing is recorded or borrowed.
+- **Music:** fifteen songs the game makes itself while you drive, eight of them dark and hard. They open up the faster you go. Nothing is recorded or borrowed.
+  You can also add songs from your own device: they stay in your browser and are never sent anywhere.
+- **Sound:** effects, surroundings and music each have their own slider in Settings.
 - **Scenes:** the camera goes round your car before the start, and the winner gets confetti and a victory spin. Settings can turn them off.
 - **Ways to play:** race, cup over all maps, time trial against the ghost of your best lap, knockout, drift, checkpoint
   rush, and a career with credits, cars and parts. Friends can play race, free drive, knockout, drift and checkpoint rush together.

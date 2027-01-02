@@ -5,7 +5,7 @@ import { M } from '../maps/course.js';
 import { hearPeople } from '../maps/people.js';
 import { camera } from '../render/renderer.js';
 import { me } from '../cars/cars.js';
-import { cam, race } from '../state.js';
+import { cam, race, volume } from '../state.js';
 
 const MORE = 0.1;           // what a loop has more at each end
 /** Loops and how loud, then calls from somewhere around: how loud, and how many seconds lie between them. */
@@ -52,7 +52,7 @@ let shoutAt = 0, hitsWere = 0;
 export function playPlaces(x, out, on, dt) {
   if (!places.gain) { places.gain = x.createGain(); places.gain.gain.value = 0; places.gain.connect(out); }
   const t = x.currentTime, to = (p, v, slow = 0.25) => p.setTargetAtTime(v, t, slow);
-  to(places.gain.gain, on ? 1 : 0, 0.1);
+  to(places.gain.gain, on ? volume('around') : 0, 0.1);
   if (!on) return;
   const look = `${M.id} ${M.look ?? ''}`;
   if (places.look !== look) {

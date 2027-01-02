@@ -1,7 +1,7 @@
 // The physics without a page: how fast, how far, how round, and always the same.
 import { cutNear, cuts, HALF, ramps } from '../src/maps/tricks.js';
 import { judge } from '../src/modes/judge.js';
-import { SONGS } from '../src/audio/songs.js';
+import { SCALES, SONGS } from '../src/audio/songs.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TUNING } from '../src/physics/tuning/index.js';
@@ -479,9 +479,13 @@ test('strong road help does not let a held key push the car off the road', () =>
 
 test('every song is complete: full bars of drums, chords we know, and a speed one can drive to', () => {
   assert.equal(new Set(SONGS.map((s) => s.name)).size, SONGS.length);
+  assert.ok(SONGS.filter((s) => s.hard).length >= 8);
   for (const s of SONGS) {
     for (const line of ['kick', 'snare', 'hat', 'bass']) assert.match(s[line], /^[xo.]{16}$/, `${s.name} ${line}`);
     for (const [, kind] of s.chords) assert.ok(['min', 'maj'].includes(kind), s.name);
     assert.ok(s.bpm >= 80 && s.bpm <= 180 && s.root >= 36 && s.root <= 55, s.name);
+    if (!s.hard) continue;
+    assert.match(s.shout, /^[x.]{16}$/, s.name); assert.equal(SCALES[s.scale].length, 10, s.name); assert.equal(s.tune.length, 4, s.name);
+    for (const bar of s.tune) assert.match(bar, /^[0-9.]{16}$/, s.name);
   }
 });
