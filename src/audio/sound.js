@@ -1,7 +1,7 @@
 // The sound of driving, made in code, all but the engines, which were recorded (engine.js, tapes.js): tires, wind, the ground and hits. Places and people are in places.js. M turns it all off.
 import { abs, clamp, exp, hypot, max, min, mix } from '../util/math.js';
 import { M, ROAD } from '../maps/course.js';
-import { race, cam } from '../state.js';
+import { race, cam, volume } from '../state.js';
 import { me, racers } from '../cars/cars.js';
 import { camera } from '../render/renderer.js';
 import { SURFACES, surfaceAt } from '../physics/surface.js';
@@ -77,7 +77,7 @@ export function playSound(dt = 1 / 60, gas = 0) {
   const x = sound.ctx;
   if (!x) return;
   const t = x.currentTime, to = (p, v, slow = 0.05) => p.setTargetAtTime(v, t, slow), v = abs(me.u), b = me.sim, running = race.state === 'count' || race.state === 'go', loud = sound.on && running && !document.hidden;
-  to(sound.master.gain, loud ? 0.75 : 0);
+  to(sound.master.gain, loud ? 0.75 * volume('sfx') : 0);
   playPlaces(x, sound.out, sound.on && !document.hidden, dt);
   if (!loud) return;
   const inside = cam.view === 3, p = camera.position, m = camera.matrixWorld.elements;

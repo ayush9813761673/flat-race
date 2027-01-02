@@ -1,4 +1,5 @@
 // The sounds of the menus and of what happens in a race: clicks, sweeps, lights, places won and lost. All made in code, like every other sound.
+import { volume } from '../state.js';
 import { sound } from './sound.js';
 
 const LOUD = 0.5, last = {};
@@ -8,12 +9,13 @@ function desk() {
   if (!x || !sound.on || document.hidden) return null;
   if (x.state !== 'running') { if (x.state === 'suspended') x.resume(); }          // right after the first press: the clock starts in a moment
   if (!sound.desk) {
-    sound.desk = x.createGain(); sound.desk.gain.value = LOUD; sound.desk.connect(x.destination);
+    sound.desk = x.createGain(); sound.desk.connect(x.destination);
     // A short room around them.
     const n = x.sampleRate * 0.9 | 0, b = x.createBuffer(2, n, x.sampleRate);
     for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.5; }
     const room = x.createConvolver(), wet = x.createGain(); room.buffer = b; wet.gain.value = 0.28; room.connect(wet); wet.connect(sound.desk); sound.room = room;
   }
+  sound.desk.gain.value = LOUD * volume('sfx');
   return x;
 }
 /** One note: from a pitch to another, with a sharp start and a soft end. */
