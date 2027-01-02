@@ -39,12 +39,12 @@ export function follow(dt) {
   cam.fast = mix(cam.rush ? smooth(48, 54, me.u) + 0.8 * smooth(60, 95, me.u) : 0, cam.fast, exp(-1.6 * dt));        // above 110 mph
   const wide = 7 * smooth(12, 92, me.u);                    // the faster, the wider
   if (race.state === 'ready') {
-    // In the menu the camera walks around your car.
-    cam.walk = (cam.walk ?? 0) + dt;
+    // In the menu the camera walks around your car, from where the player turned it to (ui/mouse.js).
+    if (!cam.held) cam.walk = (cam.walk ?? 0) + dt;
     cam.swish = (cam.swish ?? 0) * exp(-4.5 * dt);
-    const a = r.a + 0.62 + 0.75 * sin(cam.walk * 0.16) - 1.5 * cam.swish, far_ = (innerWidth < 620 ? 7.6 : 6.4) + 2.2 * cam.swish;
+    const a = r.a + 0.62 + 0.75 * sin(cam.walk * 0.16) - 1.5 * cam.swish + (cam.turn ?? 0), far_ = ((innerWidth < 620 ? 7.6 : 6.4) + 2.2 * cam.swish) * (cam.zoom ?? 1), rise = cam.tilt ?? 0.145, out = far_ * cos(rise);
     cam.yaw = a + PI;
-    camera.position.set(p.x + sin(a) * far_, p.y + 1.55, p.z - cos(a) * far_);
+    camera.position.set(p.x + sin(a) * out, p.y + 0.62 + sin(rise) * far_, p.z - cos(a) * out);
     camera.lookAt(p.x, p.y + 0.62, p.z);
     setLens(42, true);
   } else if (introOn() || finaleOn()) {

@@ -51,6 +51,8 @@ Open a room and send the link: friends pick a name and they're in. To try it alo
 | &larr; &rarr; in the menu | next car |
 | C / R / Esc | camera / start again / menu |
 | B / P | look back / photo mode |
+| Mouse in a race | hold the left button: drive to where the cursor is; right: brake; wheel button: nitro |
+| Mouse in the menu | drag: turn the car; wheel: closer; click the nose, a door or the back: lights, doors, dance |
 | M / H | sound / show the picture switches |
 | Tab / Enter / R | in free drive: big map / start the race you stand at / back to the road |
 | F3 | driving data |

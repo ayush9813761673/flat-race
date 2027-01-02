@@ -19,6 +19,7 @@ import { playMusic } from './audio/music.js';
 import { nextView } from './render/camera.js';
 import { draw, pic, shadePass, beamPass, join, grade } from './render/passes.js';
 import { touch, horn, readButtons, pedal, shakePad } from './ui/input.js';
+import { readMouse } from './ui/mouse.js';
 import './ui/settings.js';
 import './ui/looks.js';
 import './modes/clip.js';
@@ -69,7 +70,7 @@ renderer.setAnimationLoop((now) => {
   last = now;
   if (paused) return;
   if (measuring) countPicture(dt); else keepUp(dt);
-  readButtons(); me.horn = horn();
+  readButtons(); readMouse(dt); me.horn = horn();
   if (photo.on) { photoCamera(); draw(); return; }
   advance(dt);
   if (online.room && race.state === 'go') race.clock = max(race.clock, (now - race.zero) / 1000);   // everyone shares real time

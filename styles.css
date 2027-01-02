@@ -7,7 +7,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--asphalt); color: var(--text); font: 500 15px/1.4 "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
-canvas { display: block; } body > canvas:first-child { position: fixed; inset: 0; }
+canvas { display: block; } body > canvas:first-child { position: fixed; inset: 0; touch-action: none; }
 button { font: inherit; color: inherit; -webkit-user-select: none; user-select: none; }
 .num { font-variant-numeric: tabular-nums; }
 h1, #speed b, #speed i, #race, #note, #count, .turn b, #code, #title, #song b, .lead { font-family: var(--sport); font-stretch: condensed; font-weight: 800; font-style: italic; }

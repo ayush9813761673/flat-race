@@ -12,6 +12,7 @@ import { closeTitle, showSong, titled, wipe } from './feel.js';
 import { turnCar } from './menu.js';
 import { quit } from './card.js';
 import { pad, readPad, rumble } from './gamepad.js';
+import { mouse } from './mouse.js';
 import { me } from '../cars/cars.js';
 import { SURFACES } from '../physics/surface.js';
 import { openPhoto, photo } from '../modes/photo.js';
@@ -29,15 +30,15 @@ export function player() {
   const turn = +(keys.has('ArrowRight') || keys.has('KeyD')) - +(keys.has('ArrowLeft') || keys.has('KeyA')), gear = shift;
   shift = 0;
   return {
-    gas: max(touch.gas, pad.gas, +(keys.has('ArrowUp') || keys.has('KeyW'))), brake: max(touch.brake, pad.brake, +(keys.has('ArrowDown') || keys.has('KeyS'))),
-    steer: clamp(touch.steer + pad.steer + turn, -1, 1), hand: max(touch.hand, pad.hand, +keys.has('Space')), analog: !turn, shift: gear,
-    nitro: +(touch.nitro || pad.nitro || keys.has('KeyN') || keys.has('ShiftLeft') || keys.has('ShiftRight')),
+    gas: max(touch.gas, pad.gas, mouse.gas, +(keys.has('ArrowUp') || keys.has('KeyW'))), brake: max(touch.brake, pad.brake, mouse.brake, +(keys.has('ArrowDown') || keys.has('KeyS'))),
+    steer: clamp(touch.steer + pad.steer + mouse.steer + turn, -1, 1), hand: max(touch.hand, pad.hand, +keys.has('Space')), analog: !turn, shift: gear,
+    nitro: +(touch.nitro || mouse.nitro || pad.nitro || keys.has('KeyN') || keys.has('ShiftLeft') || keys.has('ShiftRight')),
   };
 }
 /** Is the horn pressed? */
 export const horn = () => !!(touch.horn || pad.horn || keys.has('KeyG'));
 /** How far the gas is pressed. */
-export const pedal = () => max(touch.gas, pad.gas, +(keys.has('ArrowUp') || keys.has('KeyW')));
+export const pedal = () => max(touch.gas, pad.gas, mouse.gas, +(keys.has('ArrowUp') || keys.has('KeyW')));
 /** Lets the gamepad feel hits, kerbs and slides. */
 export function shakePad() {
   const b = me.sim;
