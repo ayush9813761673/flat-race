@@ -1,11 +1,11 @@
-// The Flat race server: hands out the game, signs players in and passes cars between them.
+// The Turbo Yeti server: hands out the game, signs players in and passes cars between them.
 //
 // Settings (environment variables):
 //   PORT             where to listen (3000)
 //   NODE_ENV         "production" when it runs online, over https
 //   SESSION_SECRET   a long random text that signs the login cookie; without it, a restart signs everyone out
 //   RESEND_API_KEY   key from resend.com, sends login codes
-//   MAIL_FROM        sender, such as "Flat race <play@example.com>"
+//   MAIL_FROM        sender, such as "Turbo Yeti <play@example.com>"
 //                    With these two, players sign in by email. Without them, they only pick a name.
 //   LOGIN            "email" tries the email login on your own computer: codes are printed here
 //   TRUST_PROXY      "1" when a host such as Render stands in front (then the visitor's address comes from it)
@@ -18,15 +18,15 @@ import { cleanChat, cleanLook, MAPS, OPEN, FINISH, CARS, LAPS, HANDLING, TIMES, 
 const LONGEST = 8192;      // a message that connects two voices is long, all others stay under 2048
 const SEATS = 4, COUNTDOWN = 3000, TOP_SPEED = 115, DAY = 86400_000;
 /** The files of the game. Only plain names in these folders are handed out, so nobody can walk to another one. */
-const FILE = /^\/(?:styles\.css|(?:src|shared)\/(?:[\w-]+\/)*[\w-]+\.js|assets\/(?:[\w-]+\/)*[\w-]+\.(?:glb|bin|jpg|webp|png|hdr|mp3))$/;
-const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', glb: 'model/gltf-binary', bin: 'application/octet-stream', jpg: 'image/jpeg', webp: 'image/webp', mp3: 'audio/mpeg', png: 'image/png', hdr: 'application/octet-stream' };
+const FILE = /^\/(?:styles\.css|(?:src|shared)\/(?:[\w-]+\/)*[\w-]+\.js|assets\/(?:[\w-]+\/)*[\w-]+\.(?:glb|bin|jpg|webp|png|svg|hdr|mp3))$/;
+const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', glb: 'model/gltf-binary', bin: 'application/octet-stream', jpg: 'image/jpeg', webp: 'image/webp', mp3: 'audio/mpeg', png: 'image/png', svg: 'image/svg+xml', hdr: 'application/octet-stream' };
 
 /** Sends the code by email, through Resend. */
 async function resend({ key, from }, to, code) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ from, to, subject: `${code} is your Flat race code`, text: `Your code is ${code}. It works for 10 minutes.\n\nIf you didn't ask for it, you can ignore this email.` }),
+    body: JSON.stringify({ from, to, subject: `${code} is your Turbo Yeti code`, text: `Your code is ${code}. It works for 10 minutes.\n\nIf you didn't ask for it, you can ignore this email.` }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Resend answered ${res.status}`);
@@ -358,5 +358,5 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     ? (to, code) => resend({ key: RESEND_API_KEY, from: MAIL_FROM }, to, code)
     : LOGIN === 'email' && (async (to, code) => console.log(`\n  No email is set up, so here is the code for ${to}: ${code}\n`));
   createServer({ secret: SESSION_SECRET || randomBytes(32).toString('hex'), sendCode: mail || null, secure: live, trustProxy: TRUST_PROXY === '1' })
-    .listen(PORT, () => console.log(`Flat race is on http://localhost:${PORT} (sign in by ${mail ? 'email' : 'name'})`));
+    .listen(PORT, () => console.log(`Turbo Yeti is on http://localhost:${PORT} (sign in by ${mail ? 'email' : 'name'})`));
 }

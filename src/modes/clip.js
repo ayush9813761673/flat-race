@@ -22,7 +22,7 @@ export function saveClip() {
     const blob = new Blob(parts, { type: kind }), a = document.createElement('a');
     film = null; say(); clip.last = { size: blob.size, type: kind };
     if (!blob.size) return;
-    a.href = URL.createObjectURL(blob); a.download = `flat-race.${kind.startsWith('video/mp4') ? 'mp4' : 'webm'}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
+    a.href = URL.createObjectURL(blob); a.download = `turbo-yeti.${kind.startsWith('video/mp4') ? 'mp4' : 'webm'}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   };
   film.start(500); left = LONG; say();
   timer = setInterval(() => { left--; if (left <= 0 || race.state !== 'replay') { if (film?.state !== 'inactive') film?.stop(); } else say(); }, 1000);

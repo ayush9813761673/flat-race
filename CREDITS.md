@@ -15,4 +15,5 @@ Everything here that was not made for this game, and its licence.
 
 Changes to the car: all textures, logos and hidden parts were removed, the rest was thinned out (`tools/car.mjs`), and the game stretches it into fifteen different cars and adds its own parts and paint. The Khronos Group does not endorse this game.
 No real car brands are shown. The names of the cars and makers are invented.
+The yeti was drawn for this game (`tools/logo.py`).
 The shape of the mountains was computed for this game (`tools/mountains.mjs`), and the palms were drawn for it.

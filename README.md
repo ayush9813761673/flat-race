@@ -1,4 +1,6 @@
-# Flat race
+# Turbo Yeti
+
+<img src="assets/logo.svg" width="160" alt="A yeti with a racing helmet">
 
 An arcade racer in three.js: sixteen cars, eight maps and an open festival map to drive around on, on a computer or a phone. Race alone, or with up to three friends.
 
@@ -75,7 +77,7 @@ To have players sign in with a code sent by email instead, also set:
 | Setting | What it is |
 |---|---|
 | `RESEND_API_KEY` | key from resend.com, sends the login codes |
-| `MAIL_FROM` | sender on a domain you verified there, such as `Flat race <play@example.com>` |
+| `MAIL_FROM` | sender on a domain you verified there, such as `Turbo Yeti <play@example.com>` |
 | `SESSION_SECRET` | needed in this case |
 
 `LOGIN=email npm start` tries the email login on your own computer; the code is printed in the terminal.
@@ -85,7 +87,7 @@ positions and times, so this is made for friends, not for prizes.
 
 ## On itch.io
 
-`node tools/itch.mjs` makes `dist/flat-race-itch.zip`, the whole game without the server, ready to upload as an HTML game. *Race friends* opens the online version there.
+`node tools/itch.mjs` makes `dist/turbo-yeti-itch.zip`, the whole game without the server, ready to upload as an HTML game. *Race friends* opens the online version there.
 
 ## The picture
 

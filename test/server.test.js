@@ -134,7 +134,7 @@ test('every sound that a place asks for is there', () => {
 test('the server hands out the game and nothing else', async (t) => {
   const { host } = await setup(t), get = (path, headers) => fetch(`http://${host}${path}`, { headers });
   for (const [, path] of (await (await get('/')).text()).matchAll(/modulepreload" href="([^"]+)"/g)) assert.equal((await get('/' + path)).status, 200, path);
-  for (const [path, type] of [['/', 'text/html'], ['/styles.css', 'text/css'], ['/src/main.js', 'text/javascript'], ['/shared/catalog.js', 'text/javascript'], ['/assets/sound/roar.mp3', 'audio/mpeg']]) {
+  for (const [path, type] of [['/', 'text/html'], ['/styles.css', 'text/css'], ['/src/main.js', 'text/javascript'], ['/shared/catalog.js', 'text/javascript'], ['/assets/sound/roar.mp3', 'audio/mpeg'], ['/assets/logo.svg', 'image/svg+xml']]) {
     const res = await get(path);
     assert.equal(res.status, 200, path);
     assert.ok(res.headers.get('content-type').startsWith(type), path);
