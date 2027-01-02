@@ -9,10 +9,10 @@ import { ASSISTS, createBody, placeBody, STEP, stepBody } from '../src/physics/b
 import { SURFACES, surfaceAt } from '../src/physics/surface.js';
 import { dressed, setWeather } from '../src/maps/weather.js';
 import { hitCars } from '../src/physics/contact.js';
-import { M, road, setCourse } from '../src/maps/course.js';
+import { BANK, M, road, setCourse, setDeep } from '../src/maps/course.js';
 import { MAPS, mapOf } from '../src/maps/data.js';
 import { CARS } from '../src/cars/specs.js';
-import { brakeHelp, LEVELS, pilot } from '../src/race/ai.js';
+import { brakeHelp, LEVELS, pilot, STUCK } from '../src/race/ai.js';
 import { firstGate, kind, par } from '../src/modes/gates.js';
 
 /** A round, flat course: `wide` metres of road to both sides. */
@@ -399,6 +399,47 @@ test('with the help a new player has, a clumsy driver stays on the road and beat
     assert.ok(me.t < t * 0.98, `${car} on ${id}: ${me.t.toFixed(0)} s, the easy car ${t.toFixed(0)} s`);
   }
   setCourse(mapOf('winter')); setWeather(dressed(mapOf('winter')));
+});
+
+test('every computer driver gets away from the line on snow and ice, and does not roll back', () => {
+  setCourse(mapOf('winter')); setWeather(dressed(mapOf('winter'))); setDeep(1);
+  for (const id of Object.keys(TUNING)) for (const [lane, s] of [[-1.7, -8], [1.3, -16], [1.3, 8]]) {
+    const b = createBody(TUNING[id], { ...ASSISTS }), c = { d: lane, s, psi: 0, u: 0, w: 0, skill: 0.9, sim: b, stuck: 0, lane, grid: { d: lane, skill: 0.9 }, done: 0, spec: CARS.find((x) => x.id === id) };
+    placeBody(b, lane, s, 0, 0);
+    let input;
+    for (let i = 0; i < 240 * 8; i++) {
+      if (i % 4 === 0) { Object.assign(c, { d: b.d, s: b.s, psi: b.psi, u: b.u, w: b.w }); input = pilot(c, [c], c, LEVELS.normal); }
+      stepBody(b, input);
+      assert.ok(b.gear > 0, `${id} goes backwards after ${(i / 240).toFixed(1)} s`);
+    }
+    assert.ok(b.u > 7, `${id} on lane ${lane} at ${s} m: only ${b.u.toFixed(1)} m/s after 8 s`);
+  }
+  setDeep(0);
+});
+
+test('a computer driver that cannot get away tries backwards, then asks to be put back on the road', () => {
+  setCourse(mapOf('winter'));
+  const b = createBody(TUNING.rally), c = { d: 1.3, s: 20, psi: 0, u: 0, w: 0, skill: 0.9, sim: b, stuck: 0, done: 0, grid: { d: 1.3, skill: 0.9 }, spec: CARS.find((x) => x.id === 'rally') };
+  const back = [];
+  for (let i = 0; i < 60 * (STUCK + 1); i++) if (pilot(c, [c], c, LEVELS.normal).brake === 1) back.push(i / 60);
+  assert.ok(back[0] > 1.5 && back.at(-1) < STUCK - 2, `backwards from ${back[0]} to ${back.at(-1)} s`);
+  assert.ok(c.stuck > STUCK);
+});
+
+test('a bank of snow stops the side of a car before it is buried, and the car slides on', () => {
+  setCourse(mapOf('winter')); setDeep(1);
+  for (const id of Object.keys(TUNING)) for (const e of [-1, 1]) for (const steer of [0.15, 0.5]) {
+    const b = createBody(TUNING[id], { ...ASSISTS, road: false }), { half, long } = b.tune;
+    placeBody(b, 0, 300, 0, 30);
+    for (let i = 0; i < 240 * 4; i++) {
+      stepBody(b, { gas: 0.8, brake: 0, hand: 0, steer: e * steer });
+      const a = road(b.s).a, x = Math.abs(b.X[0] * Math.cos(a) + b.X[2] * Math.sin(a)) * half, z = Math.abs(b.Z[0] * Math.cos(a) + b.Z[2] * Math.sin(a)) * long;
+      assert.ok(Math.abs(b.d) + x + z < BANK + 0.5, `${id}: a corner is ${(Math.abs(b.d) + x + z).toFixed(2)} m from the middle`);
+      assert.ok(!b.flipped, `${id} turned over`);
+    }
+    assert.ok(b.speed > 12, `${id} is stuck: ${b.speed.toFixed(1)} m/s`);
+  }
+  setDeep(0);
 });
 
 test('strong road help does not let a held key push the car off the road', () => {

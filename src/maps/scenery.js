@@ -103,9 +103,9 @@ export function furnish() {
     row(220, 420, [0.3, 0.9], 7.6, 34, either, 1.1, 2, 0.45, 0.7);           // the dark forest
     addProps('spruce', mat.tree, trees);
     addProps('stone', mat.rock, stones(260, 8.5, 68, 1.5));
-    addProps('stick', mat.pole, even(25, 5.1, () => ({ up: 0.6 })));
+    addProps('stick', mat.pole, even(25, 5.7, () => ({ up: 0.6 })));
     // Lumps of snow the plough left on the banks.
-    props.lumps = addProps('lump', mat.lump, scatter(9000, 4.25, 6.85, 1.3, () => { const r = mix(0.03, 0.12, rnd() ** 3); return { up: -r * 0.1, tilt: rnd() * 0.5, size: [r * mix(0.8, 1.8, rnd()), r * mix(0.45, 0.8, rnd()), r] }; }, (d, s) => lakeAt(d, s) > 1.15), true);
+    props.lumps = addProps('lump', mat.lump, scatter(9000, 4.85, 6.95, 1.3, () => { const r = mix(0.03, 0.12, rnd() ** 3); return { up: -r * 0.1, tilt: rnd() * 0.5, size: [r * mix(0.8, 1.8, rnd()), r * mix(0.45, 0.8, rnd()), r] }; }, (d, s) => lakeAt(d, s) > 1.15), true);
   }
   if (M.id === 'desert') {
     addProps('mesa', mat.cliff, scatter(130, 45, 140, 0.8, () => { const r = mix(8, 24, rnd()); return { up: -1.5, size: [r, r * mix(0.8, 1.7, rnd()), r * mix(0.8, 1.2, rnd())], color: gray(mix(0.8, 1.1, rnd())) }; }, (d, s) => abs(d) < roomAt(d, s) - 25 && s > 90));

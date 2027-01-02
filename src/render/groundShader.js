@@ -1,6 +1,6 @@
 // How the ground looks: snow, tarmac, lines, kerbs, ice and puddles.
 import * as THREE from 'three';
-import { gravel, LOOP, lakeAt, icy, M, ROAD } from '../maps/course.js';
+import { BANK, gravel, LOOP, lakeAt, icy, M, ROAD } from '../maps/course.js';
 import { sunUniform, SUN_GLSL } from './sky.js';
 import { mat } from './materials.js';
 import { cuts, HALF } from '../maps/tricks.js';
@@ -75,12 +75,12 @@ mat.snow.onBeforeCompile = mat.road.onBeforeCompile = mat.crossing.onBeforeCompi
       vec2 icePic_ = texture2D(uIcePic, vec2(vDs.x / ${ICE_W.toFixed(1)} + 0.5, vDs.y / uLoop)).rg; float dirt = (uOpen > 0.5 ? vThin : icePic_.g) * uLoose * step(uSnowy, 0.5);
       float ice = icePic_.r * uShine * step(side, uRoad + 0.6);
       float wobble = (grainA - 0.5) * 0.5 + (grainB - 0.5) * 0.7;
-      float onRoad = mix(1.0 - step(uRoad, side), soil * (1.0 - uSnowy) + uSnowy * (1.0 - smoothstep(3.7, 4.35, side + wobble)), uNoise * mix(0.0, 1.0, uSnowy));
+      float onRoad = mix(1.0 - step(uRoad, side), soil * (1.0 - uSnowy) + uSnowy * (1.0 - smoothstep(4.0, 4.6, side + wobble * 0.7)), uNoise * mix(0.0, 1.0, uSnowy));
       vec3 fresh = mix(uSnow, mix(vec3(0.80, 0.87, 0.95), vec3(0.97, 0.98, 1.0), smoothstep(0.3, 0.62, grainB * 0.65 + grainA * 0.35)), uNoise);
       vec3 packed_ = uPacked * mix(1.0, 0.86 + 0.26 * grainA, uNoise);
       vec3 snowCol = mix(fresh, packed_, onRoad);
       // Snow in the crease at the foot of the bank gets less light.
-      float crease = (side - 4.4 + wobble) / 0.42;
+      float crease = (side - ${(BANK + 0.15).toFixed(2)} + wobble * 0.4) / 0.42;
       snowCol *= 1.0 - uNoise * 0.2 * exp(-crease * crease);
       // The worn tracks of everybody who drove here before.
       float worn = roadPic.b * uBump * step(side, 3.0) * (1.0 - ice) * uSnowy;

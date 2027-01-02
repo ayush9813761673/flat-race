@@ -163,6 +163,8 @@ export function flat(d, s, x, z) {
 }
 /** How much of a place is a shortcut, from 0 to 1. */
 export const onLane = (d, s, x, z) => cuts.length ? laneAt(cutNear(s, x, z), abs(d) - ROAD) : 0;
+/** Where the ploughed banks of snow begin, in metres from the middle of the road. */
+export const BANK = 4.7;
 /** What lies on top. Snow: crumbs on the road, a ploughed bank on each side, drifts in the fields. Elsewhere dunes and tufts. */
 export function depth(d, s, x, z) {
   const a = abs(d);
@@ -176,10 +178,10 @@ export function depth(d, s, x, z) {
   }
   const shore = smooth(1.02, 1.3, lakeAt(d, s)), crumbs = fbm(x * 1.6, z * 1.6) * 0.03 * min(1, shore * 4);
   if (a < 3.9 || !shore) return crumbs;
-  const foot = a + (noise(x * 0.4 + 9, z * 0.4) - 0.5) * 0.7, lumpy = fbm(x * 0.8 + 50, z * 0.8);
+  const foot = a + (noise(x * 0.4 + 9, z * 0.4) - 0.5) * 0.3, lumpy = fbm(x * 0.8 + 50, z * 0.8);
   // 0.4 to 1 m high, and 1.4 m from 90 to 210 m after the start, where the sun shines through it.
   const w = wrap(s), tall = mix(mix(0.62, 0.92, noise(x / 9, z / 9 + 7)) * (0.6 + 0.8 * lumpy), 1.4 * (0.75 + 0.5 * lumpy), smooth(80, 95, w) * smooth(222, 206, w));
-  const bank = smooth(4.1, 5.5, foot) * tall * (1 - 0.35 * smooth(6, 9, a));
+  const bank = smooth(BANK, BANK + 0.9, foot) * tall * (1 - 0.35 * smooth(6, 9, a));
   const drift = smooth(6, 14, a) * (2.6 * max(0, fbm(x / 21 + 9, z / 21) - 0.22) + 0.22 * fbm(x / 2.6, z / 2.6));
   return crumbs + (bank + drift) * (1 - smooth(95, 138, a)) * shore;
 }
@@ -202,5 +204,7 @@ export function firm(d, s) {
   const r = road(s), x = r.x + cos(r.a) * d, z = r.z + sin(r.a) * d;
   return flat(d, s, x, z) + (deep && min(depth(d, s, x, z), 0.2));
 }
-/** How far from the middle of the road a car can get. */
-export const wallAt = () => M.open ? 1e4 : M.snow && !deep ? 7.5 : M.wall;
+/** How far from the middle of the road the side of a car can get. A bank of snow gives way a little, then it holds. On the lake there is none. */
+export const sideAt = (d, s) => M.snow && deep ? mix(M.wall + 0.95, BANK + 0.25, smooth(1.02, 1.3, lakeAt(d, s))) : M.wall + 0.95;
+/** The same for the middle of a car that is turned by psi. */
+export const wallAt = (d, s, psi) => M.open ? 1e4 : !M.snow ? M.wall : deep ? sideAt(d, s) - 0.95 * abs(cos(psi)) - 2.1 * abs(sin(psi)) : 7.5;

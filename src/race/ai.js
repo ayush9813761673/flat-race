@@ -15,6 +15,8 @@ function laneOf(c, far, all) {
   for (const o of all) if (o !== c && !o.gone && o.s > c.s && o.s - c.s < 22 && abs(o.d - lane) < 2 && o.u < c.u + 1) lane = o.d > 0 ? o.d - 3 : o.d + 3;
   return c.done ? c.grid.d : clamp(lane, -inner, inner);
 }
+/** After this many seconds of hardly moving a car needs help. */
+export const STUCK = 7;
 /**
  * How strong the computer cars are. pace: share of their speed in bends, for the slower and the fast cars.
  * power: the most gas they give. tow: how much a slipstream helps them. catchUp: how much they speed up when behind you. wait: how far they slow down when ahead.
@@ -96,8 +98,9 @@ export function pilot(c, all, you, level = LEVELS.hard) {
   if (ahead < 0) angle = clamp(right, -1, 1) * t.lock;
   const over = c.u - speed;
   // Turned round or against a wall: backwards for a moment.
-  c.stuck = c.u < 1.5 && !c.done ? c.stuck + 1 / 60 : max(0, c.stuck - 1 / 20);
-  if (c.stuck > 1.2 && c.stuck < 3) return { gas: 0, brake: 1, hand: 0, steer: 0, angle: b.gear < 0 ? -clamp(right, -1, 1) * t.lock : angle };
+  // It gives the car two seconds to get going, for on ice that takes a while. If going backwards does not help either, it is put back on the road after STUCK seconds.
+  c.stuck = c.done || c.u >= 1.5 ? 0 : c.stuck + 1 / 60;
+  if (c.stuck > 2 && c.stuck < 3.8) return { gas: 0, brake: 1, hand: 0, steer: 0, angle: b.gear < 0 ? -clamp(right, -1, 1) * t.lock : angle };
   // On hills and gravel: sliding sideways, it eases off both pedals until the tires hold again.
   const calm = M.open ? clamp(1 - (abs(c.w) - 2) / 3, 0.15, 1) : 1;
   return { gas: over < 0 ? clamp(-over / 1.5, 0.15, 1) * level.power * calm : 0, brake: over > 0.6 ? clamp(over / 5, 0.1, 1) * max(calm, 0.35) : 0, hand: 0, steer: 0, angle };
