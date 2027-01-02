@@ -85,9 +85,9 @@ export function growWoods(world) {
   woods.clear(); world.add(woods);
   const plan = WOODS[M.open ? 'festival' : M.id];
   if (!plan || !country.high) return;
-  const [sorts, hues] = plan, rnd = dice(77), squares = new Map(), [cx, cz] = country.middle, colours = hues.map((h) => new THREE.Color(h)), reach = M.open ? 2300 : 2000;
+  const [sorts, hues] = plan, rnd = dice(77), squares = new Map(), [cx, cz] = country.middle, colours = hues.map((h) => new THREE.Color(h)), wide = M.open ? 2300 : 2000;
   for (let i = 0; i < (phone ? 9000 : 42000); i++) {
-    const x = cx + (rnd() - 0.5) * 2 * reach, z = cz + (rnd() - 0.5) * 2 * reach, away = countryAt(x, z, country.away), luck = rnd();
+    const x = cx + (rnd() - 0.5) * 2 * wide, z = cz + (rnd() - 0.5) * 2 * wide, away = countryAt(x, z, country.away), luck = rnd();
     if (away < 158 || away > 1200 || luck > mix(1, 0.25, away / 1200)) continue;
     const thick = countryAt(x, z, country.wood); if (thick < 0.36 + 0.3 * rnd()) continue;
     const a = floor(x / SQUARE), b = floor(z / SQUARE), sort = sorts[Math.abs(a * 3 + b * 5 + (rnd() < 0.2 ? 1 : 0)) % sorts.length], key = `${sort} ${a} ${b}`;
@@ -98,6 +98,9 @@ export function growWoods(world) {
   for (const { sort, list } of squares.values()) {
     const mesh = plantMesh(sort, 'far', list.length), dyed = sort.startsWith('leafy') || M.id === 'winter';
     list.forEach(([x, y, z, h, turn, v], i) => { mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromAxisAngle(up, turn), s.set(h, h, h))); mesh.setColorAt(i, dyed ? c.copy(colours[floor(v * colours.length)]) : c.setScalar(mix(0.8, 1.2, v))); });
-    mesh.computeBoundingSphere(); woods.add(mesh);
+    mesh.computeBoundingSphere(); mesh.userData.all = list.length; woods.add(mesh);
   }
+  thinWoods();
 }
+/** Leaves trees on the hills out. They were planted in random order, so the woods get thinner everywhere. */
+export function thinWoods() { for (const m of woods.children) m.count = Math.ceil(m.userData.all * reach.woods); }
